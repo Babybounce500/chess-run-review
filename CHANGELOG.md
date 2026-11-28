@@ -1,5 +1,8 @@
 # Änderungsprotokoll
 
+## 2026-11-28 (Sturmkompass Prototyp)
+- Segeln, Handel zwischen zwei Häfen und Seegefechte (sturmkompass/).
+
 ## 2026-11-28 (Eleven Nights und Neon Bay, Phase 1 zum Testen)
 - Eleven Nights (eleven/): Fußball elf gegen elf gegen den Computer.
 - Neon Bay (neonbay/): Stadtviertel zu Fuß und mit dem Auto.
