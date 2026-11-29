@@ -111,7 +111,7 @@ export function createHud({ onPick, onConfirm, onTag }) {
     }
     // Anzeigezeile
     const togo = s.line >= FIELD.goal - 0.1 ? 'Tor' : String(Math.max(1, Math.ceil(s.line - s.los - 0.01)));
-    const series = s.ot ? 'Verlängerung ' + s.ot : 'Serie ' + Math.max(1, Math.min(MATCH.drives, s.drv[s.off] + (s.res && s.res.over && s.ph !== 'pick' ? 0 : 1))) + '/' + MATCH.drives;
+    const quota = s.q || MATCH.drives, series = s.ot ? 'Verlängerung ' + s.ot : 'Serie ' + Math.max(1, Math.min(quota, s.drv[s.off] + (s.res && s.res.over && s.ph !== 'pick' ? 0 : 1))) + '/' + quota;
     if (!roles) roles = [0, 1].map((k) => make('small', 'role', document.getElementById('side' + k)));
     for (let k = 0; k < 2; k++) { text(roles[k], s.off === k ? 'ANGRIFF' : 'ABWEHR'); roles[k].dataset.off = s.off === k ? '1' : '0'; }
     // Statusfeld

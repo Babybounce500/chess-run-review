@@ -111,15 +111,17 @@ function newDrive(s, off, from = 0) {
 }
 // Nach einem Touchdown: Zusatzversuch von kurz vor der Endzone
 function setupTry(s) { s.pat = 1; s.los = MATCH.tryLine; s.line = FIELD.goal; s.down = 1; emit(s, 'try', { s: s.off }); setupPlay(s); }
+// Notbremse wächst mit der Zahl der Serien
+const capOf = (s) => MATCH.timeCap * (s.q || MATCH.drives) / MATCH.drives;
 // Steht der Sieger fest? Bei Gleichstand beginnt hier die nächste Verlängerung.
 export function decide(s) {
-  const quota = MATCH.drives + s.ot, rem = [quota - s.drv[0], quota - s.drv[1]], [a, b] = s.sc;
+  const quota = (s.q || MATCH.drives) + s.ot, rem = [quota - s.drv[0], quota - s.drv[1]], [a, b] = s.sc;
   const byYards = () => { s.yardWin = true; return s.yd[0] > s.yd[1] + 0.05 ? 0 : s.yd[1] > s.yd[0] + 0.05 ? 1 : -1; };
   // Vorzeitiges Ende erst, wenn auch mit den höchsten Werten nichts mehr geht: eigene Serien bringen bis zu 8, Serien des Gegners höchstens ein Safety
   const reach = (k) => Math.max(0, rem[k]) * MAX_DRIVE + Math.max(0, rem[1 - k]) * POINTS.safety;
   if (a > b + reach(1)) return 0;
   if (b > a + reach(0)) return 1;
-  if (s.t > MATCH.timeCap) return a > b ? 0 : b > a ? 1 : byYards();
+  if (s.t > capOf(s)) return a > b ? 0 : b > a ? 1 : byYards();
   if (rem[0] <= 0 && rem[1] <= 0) {
     if (a !== b) return a > b ? 0 : 1;
     if (s.ot < MATCH.otRounds) { s.ot++; emit(s, 'overtime', { k: s.ot }); return null; }
@@ -488,7 +490,7 @@ function finish(s, type, spot, who) {
         if (!dead && r.spot >= s.line - 0.01) { r.first = true; s.down = 1; s.line = Math.min(FIELD.goal, r2(r.spot + MATCH.gain)); emit(s, 'first', { s: off }); }
         else if (s.down >= MATCH.downs) { r.over = true; emit(s, 'downs', { s: off }); }
         else s.down++;
-        if (!r.over && (s.plays >= MATCH.maxDrivePlays || s.t > MATCH.timeCap)) { r.over = true; emit(s, 'downs', { s: off }); }
+        if (!r.over && (s.plays >= MATCH.maxDrivePlays || s.t > capOf(s))) { r.over = true; emit(s, 'downs', { s: off }); }
       }
     }
   }
@@ -688,8 +690,8 @@ const int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
 const BALLS = ['held', 'air', 'loose', 'kick'];
 
 export const sim = {
-  create(seed) {
-    const s = { seed: seed >>> 0, rng: ((seed >>> 0) ^ 0x9e3779b9) >>> 0, tick: 0, t: 0, ph: 'pick', pt: 0, play: 0, off: 0, pat: 0, first: 0, drv: [0, 0], sc: [0, 0], yd: [0, 0], ot: 0, down: 1, los: MATCH.start, line: 0, plays: 0, win: null, yardWin: false, pending: null,
+  create(seed, opts) {
+    const s = { q: opts && opts.drives === 3 ? 3 : MATCH.drives, seed: seed >>> 0, rng: ((seed >>> 0) ^ 0x9e3779b9) >>> 0, tick: 0, t: 0, ph: 'pick', pt: 0, play: 0, off: 0, pat: 0, first: 0, drv: [0, 0], sc: [0, 0], yd: [0, 0], ot: 0, down: 1, los: MATCH.start, line: 0, plays: 0, win: null, yardWin: false, pending: null,
       bot: [null, null], prev: [{}, {}], buf: [{ a: 0, b: 0, c: 0, d: 0, r: 0, rk: 0, kt: 0, ks: 0 }, { a: 0, b: 0, c: 0, d: 0, r: 0, rk: 0, kt: 0, ks: 0 }], events: [], eventId: 0, throwId: 0 };
     s.first = rand(s) < 0.5 ? 0 : 1; newDrive(s, s.first); return s;
   },
@@ -778,7 +780,7 @@ export const sim = {
     // Verdeckte Wahl: Solange gewählt wird, geht die Wahl des Gastgebers (Spieler 0) nicht an den Gast
     if (s.ph === 'pick') { const k = s.off === 0 ? 0 : 1; if (call[k] >= 0) call[k] = PICK_HIDDEN; }
     return {
-      v: 2, tr: s.pat, sg: s.sg, rt: r2(s.rt), ps: s.passed ? 1 : 0, k: s.tick, t: r2(s.t), ph: PHASES.indexOf(s.ph), pt: r2(s.pt), n: s.play, o: s.off, f: s.first, dr: s.drv.slice(), sc: s.sc.slice(), yd: [r2(s.yd[0]), r2(s.yd[1])], ot: s.ot, dn: s.down, los: r2(s.los), ln: r2(s.line), call,
+      v: 2, q: s.q, tr: s.pat, sg: s.sg, rt: r2(s.rt), ps: s.passed ? 1 : 0, k: s.tick, t: r2(s.t), ph: PHASES.indexOf(s.ph), pt: r2(s.pt), n: s.play, o: s.off, f: s.first, dr: s.drv.slice(), sc: s.sc.slice(), yd: [r2(s.yd[0]), r2(s.yd[1])], ot: s.ot, dn: s.down, los: r2(s.los), ln: r2(s.line), call,
       dc: s.dc, scr: s.scr ? 1 : 0, h: [s.hold.k, r2(s.hold.t)], win: s.win, yw: s.yardWin ? 1 : 0,
       b: [BALLS.indexOf(b.m), r2(b.x), r2(b.y), r2(b.z), b.own, b.tgt, r2(b.t), r2(b.T), r2(b.fx), r2(b.fy), r2(b.fz), r2(b.tx), r2(b.ty), r2(b.tz), r2(b.apex), b.high ? 1 : 0, b.lat ? 1 : 0],
       kk: s.kick ? [s.kick.st, r2(s.kick.t), s.kick.aim, s.kick.pow, s.kick.wind, s.kick.d, s.kick.z0, s.kick.dev, s.kick.res] : null,
@@ -821,7 +823,7 @@ export const sim = {
         for (const k of Object.keys(e)) { if (k === 'id' || k === 'type') c[k] = e[k]; else if (EVENT_FIELDS.includes(k)) { if (!fin(e[k], -200, 200)) return null; c[k] = e[k]; } }
         events.push(c);
       }
-      return { tick: d.k, pat: d.tr, sg: d.sg, rt: d.rt, passed: !!d.ps, kick, t: d.t, ph: PHASES[d.ph], pt: d.pt, play: d.n, off: d.o, first: d.f, drv: d.dr.slice(), sc: d.sc.slice(), yd: d.yd.slice(), ot: d.ot, down: d.dn, los: d.los, line: d.ln, call: { o: d.call[0], d: d.call[1] }, dc: d.dc, scr: !!d.scr, hold: { k: d.h[0], t: d.h[1] }, win: d.win, yardWin: !!d.yw, res,
+      return { q: d.q === 3 ? 3 : MATCH.drives, tick: d.k, pat: d.tr, sg: d.sg, rt: d.rt, passed: !!d.ps, kick, t: d.t, ph: PHASES[d.ph], pt: d.pt, play: d.n, off: d.o, first: d.f, drv: d.dr.slice(), sc: d.sc.slice(), yd: d.yd.slice(), ot: d.ot, down: d.dn, los: d.los, line: d.ln, call: { o: d.call[0], d: d.call[1] }, dc: d.dc, scr: !!d.scr, hold: { k: d.h[0], t: d.h[1] }, win: d.win, yardWin: !!d.yw, res,
         ball: { m: BALLS[b[0]], x: b[1], y: b[2], z: b[3], own: b[4], tgt: b[5], t: b[6], T: b[7], fx: b[8], fy: b[9], fz: b[10], tx: b[11], ty: b[12], tz: b[13], apex: b[14], high: !!b[15], lat: !!b[16], vx: 0, vy: 0, vz: 0 },
         pl, eventId: d.eid, events, bot: [null, null] };
     } catch (e) { return null; }
@@ -844,7 +846,7 @@ export function cpuGoesForTwo(s, level) {
   const lead = s.sc[s.off] - s.sc[1 - s.off], roll = hash(s.seed, s.play, 31);
   if (level === 'easy') return roll < 0.25;
   const chart = [-10, -5, -2, 1, 5, 12].includes(lead);
-  const lastChance = MATCH.drives + s.ot - s.drv[s.off] <= 1;
+  const lastChance = (s.q || MATCH.drives) + s.ot - s.drv[s.off] <= 1;
   if (lead === -2 && lastChance) return true;
   return chart ? roll < (level === 'hard' ? 0.92 : 0.75) : roll < 0.08;
 }
@@ -853,7 +855,7 @@ export function cpuKicks(s, level) {
   if (s.pat) return !cpuGoesForTwo(s, level);
   if (!fgOk(s)) return false;
   const L = CPU[level] || CPU.normal, d = kickDist(s.los), lead = s.sc[s.off] - s.sc[1 - s.off], roll = hash(s.seed, s.play, 32), togo = s.line - s.los;
-  const last = MATCH.drives + s.ot - s.drv[s.off] <= 1, late = s.t > MATCH.timeCap - 25;
+  const last = (s.q || MATCH.drives) + s.ot - s.drv[s.off] <= 1, late = s.t > capOf(s) - 25;
   if ((last || late) && lead < -POINTS.fg) return false;                           // drei Punkte helfen nicht mehr
   const tying = (last || late) && lead <= 0;
   if (s.down >= MATCH.downs) { if (tying) return true; if (togo <= 2.5 && s.los > FIELD.goal - 8 && roll < 0.55) return false; return d <= L.fg; }

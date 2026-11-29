@@ -7,6 +7,8 @@ import { sim, canPass, controlled, canKick, CALL_KICK, passerOf, targetsOf, scri
 import { TIME, PLAYS, FORMATIONS } from './config.js';
 import { createView, TAG } from './view.js';
 import { createHud, callout } from './hud.js';
+import { createPlayoffsUi } from './playoffs-ui.js';
+import { team } from './playoffs.js';
 
 const $ = (id) => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -39,6 +41,9 @@ catch (e) { $('boot').textContent = '3D wird von diesem Browser nicht unterstüt
 // Örtlicher Zustand: nur Bedienung, nichts davon entscheidet das Spiel
 const ui = { sel: 0, locked: false, play: -1, tag: -1, playing: false, insets: { top: 60, bottom: 20, left: 0, right: 0 }, call: null, seen: {}, last: [0, 0] };
 let rt, current = null;
+// Playoffs: null = freies Spiel; sonst die laufende Paarung
+let pending = null, match = null, playoffs = null;
+const game = { ...sim, create: (seed, o) => sim.create(seed, match ? { ...o, drives: match.drives } : o) };
 const hud = createHud({
   onPick(i) { if (ui.locked || !current || current.ph !== 'pick' || !allowed(i)) return; audio.unlock(); if (ui.sel === i && ui.touched) return confirm(); ui.sel = i; ui.touched = true; audio.play('tick'); },      // erst das zweite Antippen legt fest
   onConfirm: confirm,
@@ -55,11 +60,19 @@ const shell = createShell({
   <p><b>Angriff:</b> Spielzug wählen, SNAP. Pass: Knopf 1, 2, 3 oder den Empfänger antippen. Kurz = flach und schnell, halten = hoch über die Abwehr. Grün ist frei. Als Läufer: HAKEN weicht aus, STOSS schiebt Gegner weg.</p>
   <p><b>Abwehr:</b> Aufstellung verdeckt wählen. HECHT tackelt, BALL! kurz vor der Ankunft fängt oder blockt den Pass, WECHSEL nimmt den Verteidiger am Ball. Ohne Stick läuft dein Mann von selbst mit.</p>
   <p><b>Tastatur:</b> WASD/Pfeile laufen, Leertaste/J, K, L (oder 1, 2, 3) für die Knöpfe, Shift Sprint. <b>Gamepad:</b> Stick, A, B, X, rechter Trigger.</p>`,
-  onSolo: ({ seed, level }) => { fresh(); rt.solo(seed, level); },
-  onOnline: ({ role, seed }) => { fresh(); rt.online(role, seed); },
+  onSolo: ({ seed, level }) => { fresh(); setUp(pending); rt.solo(seed, level); },
+  onOnline: ({ role, seed }) => { fresh(); setUp(null); rt.online(role, seed); },
   onMenu: () => stop(), onLost: () => stop()
 });
 function fresh() { ui.sel = 0; ui.touched = false; ui.locked = false; ui.play = -1; ui.tag = -1; ui.call = null; ui.seen = {}; view.reset(); }
+// Namen, Farben und Knöpfe je nach Art des Spiels
+function setUp(m) {
+  match = m; pending = null;
+  if (m) { const a = team(m.you), b = team(m.foe); shell.state.names = [a.name, b.name]; $('name0').textContent = a.name; $('name1').textContent = b.name; view.setTeams(a.color, b.color); }
+  else view.setTeams();
+  $('btnAgain').hidden = !!m; $('btnMenu').textContent = m ? 'Weiter zu den Playoffs' : 'Ins Menü'; $('btnQuit').textContent = m ? 'Abbrechen (zählt nicht)' : 'Ins Menü';
+  if (m && m.final) setTimeout(() => { if (match === m && shell.playing()) shell.banner('GITTERPOKAL-FINALE', 'role', 2200); }, 150);
+}
 function stop() { rt.stop(); current = null; hud.setVisible(false); view.reset(); }
 
 // Stick und Knöpfe -> Logik: Die Richtung folgt dem Bild. Der Angriff blickt nach +z, die Abwehr nach -z.
@@ -88,7 +101,24 @@ function onEvent(e, s) {
   const c = callout(e, s, me);
   if (c && (!ui.call || c[0] >= ui.call[0])) { if (!ui.call) queueMicrotask(() => { const x = ui.call; ui.call = null; if (x && shell.playing()) shell.banner(x[1], x[2], x[3] / SPEED); }); ui.call = c; }
 }
-rt = createRealtime({ shell, sim, readInput, onEvent });
+// Spielende: erst das Ergebnisbild, dann in den Turnierbaum eintragen
+const endShell = { ...shell, end: (r) => {
+  if (shell.state.over) return; shell.end(r);
+  if (!match || !playoffs) return;
+  const s = rt.state(), me = shell.state.me;
+  if (r.winner !== 0 && r.winner !== 1) { $('endRecord').textContent = match.title + ': unentschieden, das Spiel wird wiederholt.'; return; }
+  const ok = playoffs.result(s.sc[me], s.sc[1 - me], r.winner === me);
+  $('endRecord').textContent = match.title + (ok ? r.winner === me ? match.final ? ' · Du bist Champion!' : ' · weiter in die nächste Runde' : ' · ausgeschieden' : '');
+  if (match.final && r.winner === me) $('endTitle').textContent = '🏆 CHAMPION!';
+} };
+rt = createRealtime({ shell: endShell, sim: game, readInput, onEvent });
+playoffs = createPlayoffsUi({ audio, level: () => shell.state.level, onPlay: (m) => { pending = m; const keep = shell.state.level; shell.state.level = m.level; $('btnSolo').click(); shell.state.level = keep; } });
+{
+  const b = document.createElement('button'); b.type = 'button'; b.id = 'btnPlayoffs'; b.innerHTML = '🏆 Playoffs & Finale';
+  b.addEventListener('click', () => { audio.unlock(); audio.play('ui'); playoffs.open(); });
+  $('btnSolo').after(b);
+  for (const id of ['btnMenu', 'btnQuit']) $(id).addEventListener('click', () => { if (match) { match = null; view.setTeams(); playoffs.resume(); } });
+}
 
 /* ---------- Anzeige je Phase ---------- */
 const root = document.body;
@@ -188,6 +218,7 @@ shell.start();
 
 /* Zugang für Tests: ablesen; raw schickt eine Nachricht an den Mitspieler, um Unsinn zu prüfen */
 window.__game = {
+  playoffs: () => playoffs.info(), match: () => match,
   shell: () => shell.snapshot(), sim: () => rt.state(), controls: () => controls.read(), sounds: () => audio.log.slice(),
   view: () => {
     const s = current || backdrop, me = current ? shell.state.me : 0;

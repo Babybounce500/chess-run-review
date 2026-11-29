@@ -5,6 +5,7 @@ import { FIELD, ACT, ACTION, PASS, FORMATIONS, PLAYS, LINEUP, KICK } from './con
 import { clamp, canPass, controlled, routePoints, passPlan, ballArc, kickAim, passerOf, targetsOf } from './sim.js';
 
 export const TEAM = [0xff8a30, 0x3fb8ff];
+const HOME = TEAM.slice();
 export const TAG = ['#35f0ff', '#ffd34d', '#ff6fd0'];                 // Farben der Passziele 1, 2, 3
 const SCALE = 1.34;
 const mix = (a, b, t) => a + (b - a) * t;
@@ -497,6 +498,8 @@ export function createView(container, opts = {}) {
   }
 
   return {
+    // Teamfarben für Playoff-Spiele; ohne Angabe wieder die Standardfarben
+    setTeams(a = HOME[0], b = HOME[1]) { TEAM[0] = a; TEAM[1] = b; paintedOff = -1; for (const [i, c] of TEAM.entries()) document.documentElement.style.setProperty('--team' + i, '#' + c.toString(16).padStart(6, '0')); },
     canvas: renderer.domElement, resize, frame, event,
     reset() { cam.ready = false; lastPlay = -1; pAge.fill(0); pPos.fill(-50); pGeo.attributes.position.needsUpdate = true; },
     // Logikpunkt -> Bildschirmpunkt

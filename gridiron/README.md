@@ -42,3 +42,7 @@ Stellwerte in `src/config.js`, Logik in `src/sim.js` (ohne Grafik), Szene in `sr
 
 ## Lizenzen
 three.js 0.160.0 (MIT) unter `vendor/`. Figuren, Texturen und Töne werden im Code erzeugt.
+
+## Playoffs
+
+Menü „Playoffs & Finale“: acht erfundene Teams, Viertelfinale, Halbfinale, Gitterpokal-Finale (drei Angriffsserien je Seite). Test: `node tests/playoffs-test.mjs`.

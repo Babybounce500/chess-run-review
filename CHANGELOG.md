@@ -1,5 +1,8 @@
 # Änderungsprotokoll
 
+## 2026-11-29 (Neon Gridiron Playoffs)
+- Neon Gridiron: Playoffs mit acht Teams, Turnierbaum und Gitterpokal-Finale.
+
 ## 2026-11-29 (Eleven Nights Online)
 - Eleven Nights: online gegen einen Freund spielen (Einladungslink und Antwort-Code, direkte Verbindung zwischen den Browsern).
 
