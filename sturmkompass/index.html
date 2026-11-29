@@ -181,6 +181,7 @@
 
     <!-- Top Right: Sturmkompass Radar & Wind -->
     <div class="fixed top-3 right-3 z-20 flex flex-col items-end gap-2 pointer-events-none">
+        <button id="btn-fencing" type="button" class="navy-btn px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer pointer-events-auto order-last" title="Säbelduell üben">⚔ Fechtboden</button>
         <div class="maritime-panel rounded-2xl p-2.5 pointer-events-auto flex flex-col items-center">
             <div class="flex items-center justify-between w-full px-1 mb-1">
                 <span id="compass-title" class="font-cinzel text-[11px] font-bold text-amber-300 tracking-wider">STURMKOMPASS</span>
@@ -216,8 +217,9 @@
             <div id="enemy-hp-bar" class="h-full bg-gradient-to-r from-rose-700 to-rose-400 transition-all duration-150" style="width: 100%"></div>
         </div>
         <div id="enemy-status-hint" class="text-[10px] text-rose-200/80 mt-1 text-center">
-            Nutze den Wind für optimale Breitseiten!
+            Nutze den Wind für optimale Breitseiten! Ab 70 Rumpf und aus der Nähe: Entern.
         </div>
+        <button id="btn-board" type="button" class="hidden brass-btn glow-prompt w-full mt-1.5 py-2 rounded-lg text-sm font-bold cursor-pointer pointer-events-auto">⚔ Entern und fechten [B]</button>
     </div>
 
     <!-- Kontext-Aktion (Hafen anlegen) -->
@@ -366,6 +368,7 @@
 
     <script type="module">
         import * as THREE from 'three';
+        import { createDuelMode } from './duel/ui.js';
 
         // ============================================================================
         // 1. SPIELZUSTAND & KONFIGURATION
@@ -1638,7 +1641,7 @@
             const diff = Math.atan2(Math.sin(desiredHeading - state.enemy.heading), Math.cos(desiredHeading - state.enemy.heading));
             state.enemy.heading += Math.sign(diff) * Math.min(Math.abs(diff), 0.75 * dt);
 
-            state.enemy.speed = Math.max(4, 13 * sailEfficiency(offWind(state.enemy.heading)));
+            state.enemy.speed = Math.max(4, 13 * sailEfficiency(offWind(state.enemy.heading))) * (state.enemy.hp <= 70 ? 0.55 : 1);   // zerschossene Segel
             const eFwd = new THREE.Vector3(Math.sin(state.enemy.heading), 0, Math.cos(state.enemy.heading));
             state.enemy.pos.addScaledVector(eFwd, state.enemy.speed * dt);
 
@@ -1820,7 +1823,41 @@
         }
         setInterval(save, 5000);
         window.addEventListener('pagehide', save);
-        window.__sturm = { state, trade, buyPrice, sellPrice, sailEfficiency, cannonballs, particles, renderer, save, load };
+        /* ---------- Säbelduell ---------- */
+        const duel = createDuelMode(renderer);
+        const BOARD_RANGE = 34, BOARD_HULL = 70;
+        let boardWait = 0;
+        const canBoard = () => !state.paused && !duel.active() && boardWait <= 0 && state.enemy.active && !state.inPortZone && state.enemy.hp <= BOARD_HULL && state.enemy.pos.distanceTo(state.player.pos) <= BOARD_RANGE;
+        const calmKeys = () => { for (const k in keys) keys[k] = false; };
+        function clearShots() { for (const c of cannonballs) scene.remove(c.mesh); cannonballs.length = 0; }
+        function boardEnemy() {
+            if (!canBoard()) return false;
+            calmKeys(); clearShots();
+            const strong = state.reputation >= 40;
+            duel.open({ title: 'Enterkampf an Deck', levels: [strong ? 'kapitaen' : 'maat'], rematch: false, onClose: (result) => {
+                calmKeys(); boardWait = 20; state.enemy.fireCooldown = 8;
+                if (result === 'gewonnen') {
+                    state.enemy.hp = 20; state.paused = true; document.getElementById('mercy-modal').classList.remove('hidden');
+                } else {
+                    const hull = result === 'verloren' ? 25 : 10, gold = result === 'verloren' ? Math.floor(state.gold * 0.15) : 0;
+                    state.player.hp = Math.max(1, state.player.hp - hull); state.gold -= gold;
+                    const away = state.enemy.pos.clone().sub(state.player.pos).setY(0); if (away.lengthSq() < 0.1) away.set(1, 0, 0);
+                    state.enemy.pos.copy(state.player.pos).add(away.normalize().multiplyScalar(70));
+                    showToast(result === 'verloren' ? '⚔ Zurückgeschlagen: Rumpf −' + hull + ', ' + gold + ' Gold verloren.' : '⛵ Rückzug unter Feuer: Rumpf −' + hull + '.');
+                    save();
+                }
+            } });
+            return true;
+        }
+        function openFencing() {
+            if (state.paused || duel.active()) return;
+            calmKeys();
+            duel.open({ title: 'Fechtboden: Übungsduell ohne Folgen', levels: ['matrose', 'maat', 'kapitaen'], rematch: true, onClose: calmKeys });
+        }
+        document.getElementById('btn-board').addEventListener('click', (e) => { e.currentTarget.blur(); boardEnemy(); });
+        document.getElementById('btn-fencing').addEventListener('click', (e) => { e.currentTarget.blur(); openFencing(); });
+        window.addEventListener('keydown', (e) => { if (e.code === 'KeyB' && !e.repeat) boardEnemy(); });
+        window.__sturm = { duel, boardEnemy, state, trade, buyPrice, sellPrice, sailEfficiency, cannonballs, particles, renderer, save, load };
 
         function layout() {
             const h = document.getElementById('controls-bar').offsetHeight, dock = document.getElementById('dock-prompt'), toasts = document.getElementById('toast-container');
@@ -1845,10 +1882,13 @@
             requestAnimationFrame(animate);
             const dt = Math.min(clock.getDelta(), 0.05);
 
+            if (duel.active()) { duel.frame(dt); return; }                  // die See ruht, solange gefochten wird
+            if (boardWait > 0) boardWait -= dt;
             if (!state.paused) {
                 updateSimulation(dt);
             }
             updateHUD();
+            document.getElementById('btn-board').classList.toggle('hidden', !canBoard());
             renderer.render(scene, camera);
         }
 

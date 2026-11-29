@@ -1,5 +1,11 @@
 # Änderungsprotokoll
 
+## 2026-11-29 (Eleven Nights Hosen)
+- Eleven Nights: Spieler tragen jetzt sichtbare Hosen.
+
+## 2026-11-29 (Sturmkompass Säbelduell)
+- Sturmkompass: Säbelduell eins gegen eins beim Entern und auf dem Fechtboden, drei Gegner.
+
 ## 2026-11-29 (Neon Bay Navigation)
 - Neon Bay: Navigation zum Missionsziel mit gelbem Weg auf der Karte, gelben Winkeln auf der Straße und Lichtsäule am Ziel.
 

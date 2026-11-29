@@ -155,7 +155,7 @@ export function createView(container, opts = {}) {
     head: [join(oval(0.158, 0.18, 0.165, 0, 0.005, 0, 11, 8), oval(0.115, 0.095, 0.12, 0, -0.065, 0.032, 7, 5), oval(0.026, 0.045, 0.032, -0.155, -0.005, 0, 5, 3), oval(0.026, 0.045, 0.032, 0.155, -0.005, 0, 5, 3),
       oval(0.023, 0.034, 0.028, 0, -0.025, 0.163, 5, 3), new THREE.CylinderGeometry(0.068, 0.082, 0.16, 7, 1, true).translate(0, -0.17, -0.01)), 1],
     hair: [join(new THREE.SphereGeometry(0.178, 11, 5, 0, Math.PI * 2, 0, Math.PI * 0.47).scale(0.97, 1.05, 1.02).rotateX(-0.32), oval(0.15, 0.13, 0.12, 0, 0.01, -0.062, 7, 5), oval(0.1, 0.05, 0.085, 0.028, 0.158, 0.075, 6, 4)), 1],
-    uarm: [limb(0.09, 0.066, 0.31), 2], farm: [limb(0.066, 0.045, 0.27), 2], thigh: [limb(0.128, 0.083, 0.45), 2], shin: [limb(0.088, 0.055, 0.41), 2],
+    uarm: [limb(0.09, 0.066, 0.31), 2], farm: [limb(0.066, 0.045, 0.27), 2], trunk: [turned([[0.001, -0.29], [0.108, -0.285], [0.12, -0.2], [0.14, -0.06], [0.135, 0.02], [0.001, 0.08]], 8), 2], thigh: [limb(0.128, 0.083, 0.45), 2], shin: [limb(0.088, 0.055, 0.41), 2],
     hand: [oval(0.047, 0.07, 0.057, 0, -0.335, 0.006, 6, 4), 2],
     boot: [join(oval(0.087, 0.065, 0.17, 0, 0.012, 0.018, 8, 5), oval(0.072, 0.07, 0.085, 0, 0.045, -0.045, 6, 4)), 2]
   };
@@ -170,7 +170,7 @@ export function createView(container, opts = {}) {
   node('torso', chest, 0, 0.32, 0); const neck = node('neck', chest, 0, 0.8, 0); node('head', neck, 0, 0, 0); node('hair', neck, 0, 0.02, -0.012);
   for (const [i, side] of [[0, -1], [1, 1]]) {
     const sh = node('sh' + i, chest, side * 0.3, 0.55, 0), el = node('el' + i, sh, 0, -0.32, 0); node('uarm' + i, sh, 0, 0, 0); node('farm' + i, el, 0, 0, 0);
-    const hp = node('hp' + i, hips, side * 0.13, -0.04, 0), kn = node('kn' + i, hp, 0, -0.45, 0); node('thigh' + i, hp, 0, 0, 0); node('shin' + i, kn, 0, 0, 0); node('hand' + i, el, 0, 0, 0); node('boot' + i, kn, 0, -0.45, 0.07);
+    const hp = node('hp' + i, hips, side * 0.13, -0.04, 0), kn = node('kn' + i, hp, 0, -0.45, 0); node('thigh' + i, hp, 0, 0, 0); node('shin' + i, kn, 0, 0, 0); node('hand' + i, el, 0, 0, 0); node('trunk' + i, hp, 0, 0, 0); node('boot' + i, kn, 0, -0.45, 0.07);
   }
   const phase = Array.from({ length: N }, (_, i) => (i * 1.7) % 6.28);
   // Weiche Übergänge: jede Figur gleitet von ihrer letzten Haltung zur neuen, statt umzuspringen
@@ -202,7 +202,7 @@ export function createView(container, opts = {}) {
     for (let i = 0; i < N; i++) {
       const team = line.kits[i < 11 ? 0 : 1], gk = i % 11 === 0, shirt = gk ? team.gk : team.shirt, shorts = gk ? 0x1a1a28 : team.shorts, skin = SKIN[(i * 7 + 3) % SKIN.length], hair = HAIR[(i * 5 + 1) % HAIR.length];
       set('torso', i, shirt); set('shorts', i, shorts); set('head', i, skin); set('hair', i, hair);
-      for (let k = 0; k < 2; k++) { const j = i * 2 + k; set('uarm', j, gk ? shirt : team.trim); set('farm', j, gk ? shirt : skin); set('hand', j, gk ? 0xf4f4f4 : skin); set('thigh', j, skin); set('shin', j, gk ? shorts : shirt); set('boot', j, 0x15151c); }
+      for (let k = 0; k < 2; k++) { const j = i * 2 + k; set('uarm', j, gk ? shirt : team.trim); set('farm', j, gk ? shirt : skin); set('hand', j, gk ? 0xf4f4f4 : skin); set('thigh', j, skin); set('trunk', j, shorts); set('shin', j, gk ? shorts : shirt); set('boot', j, 0x15151c); }
     }
     for (const m of Object.values(meshes)) if (m.instanceColor) m.instanceColor.needsUpdate = true;
   }
@@ -247,7 +247,7 @@ export function createView(container, opts = {}) {
     root.updateMatrixWorld(true);
     placeNumber(i);
     for (const n of ['torso', 'shorts', 'head', 'hair']) meshes[n].setMatrixAt(i, J[n].matrixWorld);
-    for (const n of ['uarm', 'farm', 'hand', 'thigh', 'shin', 'boot']) for (let k = 0; k < 2; k++) meshes[n].setMatrixAt(i * 2 + k, J[n + k].matrixWorld);
+    for (const n of ['uarm', 'farm', 'hand', 'trunk', 'thigh', 'shin', 'boot']) for (let k = 0; k < 2; k++) meshes[n].setMatrixAt(i * 2 + k, J[n + k].matrixWorld);
     faces.setMatrixAt(i, J.head.matrixWorld); faces.instanceMatrix.needsUpdate = true;
   }
 

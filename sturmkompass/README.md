@@ -29,3 +29,8 @@ Test: `node tests/smoke-test.cjs` (puppeteer-core im NODE_PATH, Chrome).
 - three.js 0.160.0 (MIT), `vendor/`
 - `tailwind.css`: einmal mit Tailwind CSS (MIT) erzeugte Regeln
 - Erster Entwurf mit einem KI-Assistenten erstellt, danach überarbeitet.
+
+## Säbelduell
+
+Enterkampf gegen angeschlagene Gegner (Knopf oder B) und Fechtboden zum Üben. Parade HOCH (W), Parade MITTE (S), Ausweichen (Leertaste), Hieb (J), Wuchthieb (U); am Handy Knöpfe, am Gamepad Tasten.
+Tests: `node tests/duel-test.mjs` (Logik) und `node tests/duel-browser-test.cjs` (Browser).
