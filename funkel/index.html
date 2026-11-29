@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#150f30">
+<title>Funkel und der Klangwald</title>
+<meta name="description" content="Funkel und der Klangwald: Bewegungsprobe. Springen, gleiten und mit Gummiarmen schwingen, direkt im Browser.">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-screen="start">
+<canvas id="scene" aria-label="Spielfeld"></canvas>
+<p id="boot">Der Klangwald lädt …</p>
+<noscript><p>Dieses Spiel braucht JavaScript.</p></noscript>
+
+<header id="hud" hidden>
+  <div class="chip"><span class="label">Klangsamen</span> <b id="seedCount">0 / 29</b></div>
+  <div class="chip"><span class="label">Verstecke</span> <b id="goldCount">0 / 3</b></div>
+  <div class="chip"><b id="clock">0:00.0</b></div>
+  <button id="btnMenu" type="button">Menü</button>
+</header>
+<p id="hint" hidden></p>
+<pre id="stats" hidden></pre>
+
+<aside id="legend" hidden>
+  <h2>Tasten</h2>
+  <dl>
+    <dt>← → / A D</dt><dd>Laufen</dd>
+    <dt>Leertaste / K</dt><dd>Springen, in der Luft nochmal</dd>
+    <dt>halten</dt><dd>Nach dem Luftsprung: Gleiten</dd>
+    <dt>J / X / Shift</dt><dd>Arm: schlagen, ziehen, Ring greifen</dd>
+    <dt>↑ + Arm</dt><dd>Nach oben schlagen</dd>
+    <dt>↓ + Sprung</dt><dd>Durch Zweige fallen</dd>
+    <dt>R · Esc</dt><dd>Zum Lichtpunkt · Pause</dd>
+  </dl>
+  <p>Gamepad: Stick, A springen, X Arm, Start Pause</p>
+  <button id="legendClose" type="button">Ausblenden (H)</button>
+</aside>
+
+<section id="start" class="screen">
+  <div class="card">
+    <p class="kicker">Bewegungsprobe</p>
+    <h1>Funkel <small>und der Klangwald</small></h1>
+    <p>Der Wald hat seine Musik verloren. Probiere in der Lichtung alles aus und sammle die <b>29 Klangsamen</b>. Drei sind gut versteckt.</p>
+    <button id="btnStart" type="button" class="primary">Los geht's</button>
+    <p id="bestStart" class="quiet"></p>
+  </div>
+</section>
+
+<section id="menu" class="screen" hidden>
+  <div class="card" role="dialog" aria-label="Pause">
+    <h2>Pause</h2>
+    <p id="best" class="quiet"></p>
+    <button id="btnResume" type="button" class="primary">Weiter</button>
+    <fieldset><legend>Grafik</legend>
+      <div class="seg">
+        <button type="button" data-quality="niedrig">Niedrig</button>
+        <button type="button" data-quality="mittel">Mittel</button>
+        <button type="button" data-quality="hoch">Hoch</button>
+        <button type="button" data-quality="auto">Auto</button>
+      </div>
+    </fieldset>
+    <label><input id="optSound" type="checkbox"> Töne</label>
+    <label><input id="optStats" type="checkbox"> Bilder pro Sekunde und Ladegröße</label>
+    <label class="desk"><input id="optLegend" type="checkbox"> Tastenlegende</label>
+    <div class="row">
+      <button id="btnCheckpoint" type="button">Zum Lichtpunkt</button>
+      <button id="btnRestart" type="button">Raum neu starten</button>
+    </div>
+  </div>
+</section>
+
+<section id="finish" hidden role="status">
+  <h2>Alle Klangsamen gesammelt!</h2>
+  <p id="finishTime"></p>
+  <div class="row"><button id="btnAgain" type="button" class="primary">Nochmal</button><button id="btnContinue" type="button">Weiterspringen</button></div>
+</section>
+
+<script src="vendor/babylon.js"></script>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

@@ -1,5 +1,8 @@
 # Änderungsprotokoll
 
+## 2026-11-29 (Funkel)
+- Neu: Funkel und der Klangwald unter funkel/, eine Bewegungsprobe als 3D-Jump-and-Run (Babylon.js): Laufen, Doppelsprung, Gleiten, Schlagarm, Ringe, 29 Klangsamen, Tastatur, Gamepad, Touch.
+
 ## 2026-11-28 (Sturmkompass Prototyp)
 - Segeln, Handel zwischen zwei Häfen und Seegefechte (sturmkompass/).
 

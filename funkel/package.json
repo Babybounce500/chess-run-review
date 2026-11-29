@@ -1,0 +1,1 @@
+{ "name": "funkel-klangwald", "private": true, "type": "module", "scripts": { "start": "node server.js", "update:sw": "node tools/update-sw.mjs", "test": "node tools/update-sw.mjs --check && node tests/sim-test.mjs && node tests/browser-test.mjs && node tests/perf-test.mjs" } }
