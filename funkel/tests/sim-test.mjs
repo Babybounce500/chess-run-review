@@ -85,7 +85,7 @@ let bot = null;
     const s = bot.s;
     ok('Durchlauf ohne Hänger', true);
     ok('Alle ' + ROOM.seeds.length + ' Klangsamen eingesammelt, davon 3 Verstecke', s.count === ROOM.seeds.length && s.gold === 3, [s.count, s.gold]);
-    const surfaces = [...ROOM.solids.filter((b) => !b.id.startsWith('rand')).map((b) => b.id), ...ROOM.ledges.map((l) => l.id), ...ROOM.movers.map((m) => m.id), 'kiste'];
+    const surfaces = [...ROOM.solids.filter((b) => !b.id.startsWith('rand')).map((b) => b.id), ...ROOM.ledges.map((l) => l.id), ...ROOM.movers.filter((m) => m.id !== 'faehre').map((m) => m.id), 'kiste']; // die Fähre ist der Rückweg und wird eigens geprüft
     const missing = surfaces.filter((id) => !bot.landed.has(id));
     ok('Auf jeder der ' + surfaces.length + ' Flächen gestanden', missing.length === 0, missing);
     const count = (t, f = () => true) => bot.events.filter((e) => e.type === t && f(e)).length;
@@ -128,6 +128,41 @@ console.log('Ring mit gehaltenem Arm, Wegweiser, Ziel ohne Verstecke');
   ok('Jeder Samen hat einen gültigen Lichtpunkt', ROOM.seeds.every((q) => ROOM.checkpoints[q.cp]));
   const behind = ROOM.seeds.map((q, i) => i).filter((i) => !ROOM.seeds[i].gold && ROOM.checkpoints[ROOM.seeds[i].cp].x > ROOM.seeds[i].x + 0.5);
   ok('Kein Lichtpunkt liegt hinter seinem Klangsamen', behind.length === 0, behind);
+}
+
+console.log('Keine Sackgassen: von jeder Station führt ein Weg zurück');
+{
+  // Zielgerichtete Suche über kurze Eingabeblöcke: zuerst die Zustände, die dem Ziel am nächsten sind
+  const acts = []; for (const x of [-1, 0, 1]) for (const jump of [false, true]) for (const arm of [false, true]) acts.push({ x, y: 0, jump, arm });
+  function route(from, goal, target, limit = 60000) {
+    const s = createGame(ROOM); Object.assign(s.p, from); run(s, ROOM, 3, N);
+    const key = (g) => { const p = g.p, a = p.arm; return [Math.round(p.x * 2), Math.round(p.y * 2), Math.round(p.vx / 3), Math.round(p.vy / 5), p.air, p.on, a ? a.mode + (a.ring ?? '') + Math.round((a.th || 0) * 3) + ':' + Math.round(a.w || 0) : '', p.glideArmed ? 1 : 0, g.prev.jump ? 1 : 0, g.prev.arm ? 1 : 0, Math.floor((g.tick % 5040) / 60)].join('|'); };
+    const heap = [], push = (n) => { heap.push(n); let i = heap.length - 1; while (i) { const j = (i - 1) >> 1; if (heap[j].c <= heap[i].c) break; [heap[i], heap[j]] = [heap[j], heap[i]]; i = j; } };
+    const pop = () => { const top = heap[0], end = heap.pop(); if (heap.length) { heap[0] = end; let i = 0; for (;;) { let m = 2 * i + 1; if (m >= heap.length) break; if (m + 1 < heap.length && heap[m + 1].c < heap[m].c) m++; if (heap[i].c <= heap[m].c) break; [heap[i], heap[m]] = [heap[m], heap[i]]; i = m; } } return top; };
+    const seen = new Set([key(s)]); push({ s, c: 0, d: 0 });
+    for (let n = 0; heap.length && n < limit; n++) {
+      const cur = pop();
+      for (const a of acts) {
+        const g = structuredClone(cur.s); let dead = false;
+        for (let i = 0; i < 8; i++) { step(g, a, ROOM); if (g.p.dead) { dead = true; break; } if (g.p.ground && goal.includes(g.p.on)) return n + 1; }
+        if (dead) continue;
+        const k = key(g); if (seen.has(k)) continue; seen.add(k);
+        push({ s: g, d: cur.d + 1, c: Math.hypot(g.p.x - target[0], g.p.y - target[1]) + cur.d * 0.04 });
+      }
+    }
+    return 0;
+  }
+  for (const [name, from, goal, target] of [
+    ['Insel -> Turm', { x: 87.2, y: 5 }, ['turm'], [66.5, 11]],
+    ['Turm -> Grund oder Aufzug', { x: 66, y: 11 }, ['grund', 'aufzug'], [58, 0]],
+    ['Grund -> Klippe', { x: 58, y: 0 }, ['klippe'], [54, 8]],
+    ['Klippe -> Aussicht', { x: 53, y: 8 }, ['rindeRechts'], [37.4, 9.5]],
+    ['Aussicht -> Ufer', { x: 37.6, y: 9.5 }, ['ufer'], [30, 0]],
+    ['Nest -> Ufer', { x: 28.4, y: 12.2 }, ['ufer'], [30, 0]],
+    ['Ufer -> Wiese', { x: 24.8, y: 0 }, ['wiese'], [12, 0]],
+    ['Ast -> Wiese', { x: 1.2, y: 6.4 }, ['wiese'], [6, 0]]
+  ]) { const n = route(from, goal, target); ok('Rückweg ' + name, n > 0, n); }
+  ok('Insel -> Turm führt über die Fähre', (() => { const s = createGame(ROOM); Object.assign(s.p, { x: 86, y: 5 }); run(s, ROOM, 2, N); const seenOn = []; for (let t = 0; t < 2400 && s.p.on !== 'turm'; t++) { const f = moverAt(ROOM.movers[2], s.tick); let x = 0; if (s.p.on === 'insel') x = f.x > 82.2 && f.x + 3 > s.p.x - 1.6 ? -1 : 0; else if (s.p.on === 'faehre') { x = f.x < 68.35 ? -1 : Math.max(-1, Math.min(1, f.x + 1.5 - s.p.x)); } else x = -1; step(s, { ...N, x }, ROOM); if (s.p.on && !seenOn.includes(s.p.on)) seenOn.push(s.p.on); } return s.p.on === 'turm' && seenOn.includes('faehre') && s.falls === 0; })(), 'nur laufen, ohne Sprung');
 }
 
 console.log('1000 Zufallsläufe: nie durch Boden oder Wände');

@@ -32,7 +32,9 @@ export const ROOM = {
   // Bewegte Plattformen: pendeln gleichmäßig zwischen zwei Punkten (x, y = linke Kante, Oberseite)
   movers: [
     { id: 'floss', x0: 16.2, y0: 0, x1: 20.8, y1: 0, w: 3, period: 300 },
-    { id: 'aufzug', x0: 60, y0: 0.4, x1: 60, y1: 10.4, w: 3, period: 420 }
+    { id: 'aufzug', x0: 60, y0: 0.4, x1: 60, y1: 10.4, w: 3, period: 420 },
+    // Rückweg: Von der schwebenden Insel trägt die Fähre wieder zum Turm
+    { id: 'faehre', x0: 82.3, y0: 5, x1: 68.2, y1: 11, w: 3, period: 720 }
   ],
   // Federpflanzen: von oben drauffallen schleudert hoch, mit gehaltenem Sprung noch höher
   feathers: [{ id: 'feder', x: 25.9, y: 0.7, w: 1.8 }],
@@ -42,6 +44,7 @@ export const ROOM = {
   checkpoints: [{ x: 3.4, y: 0 }, { x: 24.8, y: 0 }, { x: 37.6, y: 9.5 }, { x: 53, y: 8 }, { x: 66, y: 11 }],
   // Kurze Erklärungen je Ecke des Raums (die erste passende gilt)
   hints: [
+    { x0: 82, x1: 92, y0: -1, y1: 16, text: 'Zurück geht es mit der Schwebeplattform links: warten, aufsteigen, mitfahren.' },
     { x0: 0, x1: 3, y0: 6, y1: 12, text: 'Versteck gefunden!' },
     { x0: 0, x1: 7.2, y0: -1, y1: 5, text: 'Lauf und spring. Mit Arm triffst du die Übungsglocke.' },
     { x0: 7.2, x1: 12, y0: -1, y1: 6, text: 'Neben der Kiste Arm halten und weglaufen: du ziehst sie mit.' },

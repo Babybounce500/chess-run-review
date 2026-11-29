@@ -1,5 +1,8 @@
 # Änderungsprotokoll
 
+## 2026-11-29 (Funkel Rückweg)
+- Funkel: keine Sackgasse mehr, eine Schwebeplattform führt von der Insel zurück zum Turm.
+
 ## 2026-11-29 (Funkel Ringe und Wegweiser)
 - Funkel: Ringe greifen mit gehaltenem Arm, berichtigte Hinweise, Wegweiser zu fehlenden Samen, geschafft auch ohne Verstecke.
 
