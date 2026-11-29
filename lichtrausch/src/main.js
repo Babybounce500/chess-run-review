@@ -1,7 +1,7 @@
 // Einstieg: verbindet Simulation, Darstellung, Eingabe, Ton, Menüs und Speichern.
 import { createRace, stepRace, ranking, MODE_NAMES } from './race.js';
 import { DT, respawn } from './physics.js';
-import { getTrack } from './tracks.js';
+import { getTrack, timeKey } from './tracks.js';
 import { EVENTS, COLORS, raceConfig, freeConfig, applyResult, buyUpgrade, eventById, isUnlocked, unlockedTracks, totalMedals } from './campaign.js';
 import { createStore, freshProgress } from './save.js';
 import { createView } from './render/view.js';
@@ -32,7 +32,7 @@ const hud = createHud(root);
 const menus = createMenus(root, app);
 const input = createInput({ root, onAction: (a) => action(a), onNav: (d) => menus.nav(d) });
 
-let screen = 'menu', prev = [], acc = 0, last = 0, active = null, doneAt = 0, demoBrain = null, autopilot = null, speed = 1, wrongShown = 0, frames = [], back = [];
+let screen = 'menu', prev = [], acc = 0, last = 0, active = null, doneAt = 0, demoBrain = null, autopilot = null, speed = 1, wrongShown = 0, loopHint = '', frames = [], back = [];
 const free = { mode: 'race', track: 'hafen', count: 3 };
 
 function applySettings() { const s = app.settings; view.setQuality(s.quality); view.setCamera(s.camera); view.setShake(s.shake); input.setAutogas(s.autogas); }
@@ -55,7 +55,7 @@ function startRace(setup) {
   const race = createRace(cfg);
   app.race = race; doneAt = 0; wrongShown = 0; autopilot = null;
   view.setRace(race, race.mode === 'time' ? store.ghost(race.track.id) : null);
-  hud.setRace(race); prev = []; acc = 0; back = [];
+  hud.setRace(race); prev = []; acc = 0; back = []; loopHint = '';
   menus.hide(); setScreen('play');
   hud.message(MODE_NAMES[race.mode] + ' · ' + race.track.name, 2.8);
   audio.unlock();
@@ -98,7 +98,7 @@ function action(a) {
 }
 function resetPlayer() {
   const r = app.race, c = r.player;
-  if (r.state !== 'racing' || r.track.arena || c.finished || c.ghost > 0) return;
+  if (r.state !== 'racing' || r.track.arena || c.finished || c.ghost > 0 || c.loop >= 0) return;
   const events = []; respawn(c, r.track, events, 'reset'); hud.message('Zurück auf der Bahn', 1.2);
 }
 
@@ -180,6 +180,9 @@ function handle(race, events) {
       case 'pad': if (mine) { audio.play('pad'); view.shake(0.25); } break;
       case 'land': if (mine) { audio.play('land'); view.shake(Math.min(0.7, e.air * 0.5)); view.burst(me.x, me.y + 0.2, me.z, me.color, 14); } break;
       case 'respawn': if (mine) { hud.message(e.why === 'fall' ? 'Abgestürzt – mehr Tempo vor der Kante' : 'Zurück auf der Bahn', 2); audio.play('bad'); } break;
+      case 'loop': if (mine) { audio.play('pad'); hud.message('Looping!', 1); } break;
+      case 'loopassist': if (mine) { hud.message('Haftfeld schiebt an', 1.8); audio.play('driftboost'); } break;
+      case 'loopexit': if (mine) view.shake(0.3); break;
       case 'lap': if (mine && e.car.lap < race.laps) { audio.play('lap'); hud.message((race.laps - e.car.lap === 1 && race.mode !== 'elim' ? 'Letzte Runde · ' : 'Runde · ') + fmtTime(e.time), 2); } break;
       case 'done': doneAt = performance.now(); audio.play(e.result.won ? 'good' : 'bad'); hud.count(e.result.won ? (e.result.place === 1 ? 'SIEG' : 'ZIEL') : 'AUS', 1.6); break;
       default: break;
@@ -192,8 +195,8 @@ function showResult() {
   p.races++; if (r.won) p.wins++;
   let record = false;
   if (r.mode === 'time' && race.player.finished) {
-    const old = p.times[track];
-    if (!old || r.time < old) { p.times[track] = r.time; record = true; store.saveGhost(track, r.time, race.ghost); }
+    const key = timeKey(track), old = p.times[key];
+    if (!old || r.time < old) { p.times[key] = r.time; record = true; store.saveGhost(track, r.time, race.ghost); }
   }
   let reward = null; const event = active.event || null;
   if (event) { reward = applyResult(p, event, r); if (reward.finished) p.finished = true; }
@@ -227,6 +230,7 @@ function frame(now) {
     if (steps >= max) acc = 0;
   }
   const me = race.player;
+  if (screen === 'play' && active && me.loop < 0 && !race.track.arena) for (const l of race.track.loops) { const to = l.s0 - me.s, key = me.lap + ':' + l.first; if (to > 40 && to < 120 && loopHint !== key) { loopHint = key; hud.message('Looping voraus · Haftfeld ab 120 km/h', 1.4); } }
   view.render(race, prev, running ? Math.min(1, acc / DT) : 1, running ? dt : 0, { intro: active && race.state === 'countdown' ? Math.max(0, (-race.t - 0.6) / 2.6) : 0 });
   if (screen === 'play') {
     hud.update(race, dt);
@@ -249,7 +253,7 @@ requestAnimationFrame(frame);
 // Fenster für Tests: nur Lesen, außer mit ?test
 window.__game = {
   shell: () => ({ screen, panel: menus.current, slot: app.slot, touch: input.isTouch() }),
-  sim: () => { const r = app.race; if (!r) return null; const c = r.player; return { demo: !active, mode: r.mode, track: r.track.id, state: r.state, t: r.t, result: r.result, event: active && active.event ? active.event.id : null, player: { x: c.x, y: c.y, z: c.z, h: c.h, v: c.v, d: c.d, lap: c.lap, prog: c.prog, energy: c.energy, drift: c.drift, boosting: c.boosting, trail: c.trailOn, resets: c.resets, walls: c.wallHits, steer: c.steer }, cars: r.cars.length }; },
+  sim: () => { const r = app.race; if (!r) return null; const c = r.player; return { demo: !active, mode: r.mode, track: r.track.id, state: r.state, t: r.t, result: r.result, event: active && active.event ? active.event.id : null, player: { x: c.x, y: c.y, z: c.z, h: c.h, v: c.v, d: c.d, lap: c.lap, prog: c.prog, energy: c.energy, loop: c.loop, grounded: c.grounded, s: c.s, drift: c.drift, boosting: c.boosting, trail: c.trailOn, resets: c.resets, walls: c.wallHits, steer: c.steer }, cars: r.cars.length }; },
   view: () => view.info(), sounds: () => audio.log.slice(), engine: () => ({ running: audio.engineRunning(), enabled: audio.engineEnabled() }),
   progress: () => JSON.parse(JSON.stringify(app.progress))
 };
@@ -262,6 +266,6 @@ if (TEST) window.__test = {
   unlock() { for (const e of EVENTS) app.progress.medals[e.id] = app.progress.medals[e.id] || 1; saveProgress(); },
   set(patch) { Object.assign(app.race.player, patch); },
   skipCount() { if (app.race.state === 'countdown') app.race.t = -0.01; },
-  race: () => app.race, getTrack
+  race: () => app.race, getTrack, screen: (x, y, z) => view.project(x, y, z)
 };
 if ('serviceWorker' in navigator && !query.has('nosw') && !TEST) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

@@ -1,10 +1,12 @@
 // Fahrphysik des Lichtrenners (Arcade): Gas, Bremse, Haftungsgrenze, Drift, Nitro, Sprünge, Wände.
 import { clamp, approach, wrapAngle } from './util.js';
-import { locate, pointAt } from './track.js';
+import { locate, pointAt, frameAt } from './track.js';
 
 export const DT = 1 / 60;
 export const RADIUS = 1.3;
 export const GRAVITY = 28;
+// Mindesttempo im Looping (m/s, rund 122 km/h). Wer langsamer ist, wird vom Haftfeld angeschoben.
+export const LOOP_MIN = 34;
 
 export const BASE_STATS = { top: 56, accel: 25, grip: 40, boost: 22, energyMax: 100, regen: 2.2, shield: 0 };
 
@@ -16,13 +18,13 @@ export function createCar(entry, stats) {
     path: -1, idx: 0, bidx: 0, s: 0, d: 0, lap: -1, prog: 0, best: 0,
     grounded: true, airTime: 0, drift: 0, driftTime: 0, energy: 40, boosting: false, boostT: 0, stun: 0, ghost: 0, wallT: 0,
     trailOn: false, out: false, finished: false, place: 0, time: 0, lapStart: 0, laps: [], stall: 0, stallProg: 0, wrong: 0, draft: 0,
-    hp: 100, resets: 0, wallHits: 0, kills: 0, hitCool: 0
+    hp: 100, resets: 0, wallHits: 0, kills: 0, hitCool: 0, loop: -1, lu: 0, frame: null, loopsDone: 0
   };
 }
 
 export function placeOnTrack(car, track, s, d) {
   const L = track.length, p = pointAt(track, s, d);
-  car.x = p.x; car.z = p.z; car.y = p.y; car.h = p.h; car.path = -1; car.idx = p.i; car.s = ((s % L) + L) % L; car.d = d; car.vy = 0; car.grounded = true; car.slip = 0; car.steer = 0; car.drift = 0;
+  car.loop = -1; car.frame = null; car.x = p.x; car.z = p.z; car.y = p.y; car.h = p.h; car.path = -1; car.idx = p.i; car.s = ((s % L) + L) % L; car.d = d; car.vy = 0; car.grounded = true; car.slip = 0; car.steer = 0; car.drift = 0;
 }
 
 const maxYaw = (car, drifting) => {
@@ -80,8 +82,32 @@ export function driveCar(car, input, events, dt = DT) {
 }
 
 // Zuordnung zur Strecke (Hauptbahn oder Abkürzung), Wände, Höhe, Rundenzählung
+// Im Looping fährt der Renner wie auf einer Schiene: Weg und seitliche Lage, nie ein Absturz.
+function rideLoop(car, track, events, dt) {
+  const l = track.loops[car.loop], len = l.s1 - l.s0;
+  // Schwerkraft entlang der Bahn; darunter hält und schiebt das Haftfeld
+  car.v -= 11 * frameAt(track, l.s0 + car.lu).f[1] * dt;
+  if (car.v < LOOP_MIN) car.v = Math.min(LOOP_MIN, car.v + 48 * dt);
+  car.lu += Math.max(car.v, 8) * dt;
+  const done = car.lu >= len, s = done ? l.s1 : l.s0 + car.lu;
+  const hw = frameAt(track, s).hw - RADIUS;
+  car.d = clamp(car.d + car.steer * 9 * dt, -hw, hw);
+  const q = frameAt(track, s, car.d);
+  car.x = q.x; car.y = q.y; car.z = q.z; car.h = Math.atan2(l.fx, l.fz); car.drift = 0; car.slip = 0;
+  car.s = Math.min(s, track.length - 0.001); car.grounded = true; car.vy = 0; car.wrong = 0; car.wallT = 0; car.idx = track.main.idx(Math.floor(car.s / track.main.ds));
+  car.frame = { f: q.f, u: q.u };
+  if (done) {
+    const over = car.lu - len;
+    car.s = l.s1 + over; car.idx = track.main.idx(l.last + 1); car.loop = -1; car.frame = null; car.loopsDone++;
+    car.x += l.fx * over; car.z += l.fz * over;
+    events.push({ type: 'loopexit', car });
+  }
+  car.prog = car.lap * track.length + car.s; if (car.prog > car.best) car.best = car.prog;
+}
+
 export function settleCar(car, track, events, dt = DT) {
   const P = track.main, L = track.length;
+  if (car.loop >= 0) return rideLoop(car, track, events, dt);
   let main = null, br = null, brIndex = -1;
   const mainHint = car.path < 0 ? car.idx : P.idx(Math.round(car.s / P.ds));
   main = locate(P, car.x, car.z, mainHint);
@@ -109,6 +135,20 @@ export function settleCar(car, track, events, dt = DT) {
   if (path < 0) { car.idx = use.i; car.s = ((use.i * P.ds + use.along) % L + L) % L; }
   else { const B = track.branches[path]; car.bidx = use.i; const j = B.path.idx(use.i + (use.along >= 0 ? 1 : -1)), f = Math.min(1, Math.abs(use.along) / B.path.ds); car.s = B.smap[use.i] + (B.smap[j] - B.smap[use.i]) * f; }
   car.d = use.d;
+
+  // Looping: an der Einfahrt auf die Schiene, an der Ausfahrt nicht rückwärts hinein
+  if (path < 0) for (let k = 0; k < track.loops.length; k++) {
+    const l = track.loops[k];
+    const inAlong = (car.x - l.ex) * l.fx + (car.z - l.ez) * l.fz, inSide = -(car.x - l.ex) * l.fz + (car.z - l.ez) * l.fx;
+    if (car.s > l.s0 - 30 && car.s < l.s0 + 4 && inAlong >= 0 && inAlong < 14 && Math.abs(inSide) < use.hw + 3 && car.v > 0 && Math.cos(car.h - Math.atan2(l.fx, l.fz)) > 0.2) {
+      car.loop = k; car.lu = inAlong; car.d = clamp(inSide, -(use.hw - RADIUS), use.hw - RADIUS); car.drift = 0;
+      events.push({ type: 'loop', car });
+      if (car.v < LOOP_MIN) { car.v = Math.max(car.v, LOOP_MIN * 0.8); events.push({ type: 'loopassist', car }); }
+      return rideLoop(car, track, events, 0);
+    }
+    const outAlong = (car.x - l.hx) * l.fx + (car.z - l.hz) * l.fz;
+    if (car.s >= l.s1 - 3 && car.s < l.s1 + 20 && outAlong < 0 && outAlong > -14) { car.x -= l.fx * outAlong; car.z -= l.fz * outAlong; car.v = Math.max(0, car.v); car.s = l.s1; car.idx = P.idx(l.last + 1); car.prog = car.lap * L + car.s; }
+  }
 
   // Wand
   const lim = use.hw - RADIUS;
@@ -142,7 +182,7 @@ export function settleCar(car, track, events, dt = DT) {
       if (ground - car.y > 2.2) respawn(car, track, events, 'fall');
       else { car.y = ground; car.grounded = true; if (car.airTime > 0.28) events.push({ type: 'land', car, air: car.airTime }); if (car.airTime > 0.4) car.energy = Math.min(car.stats.energyMax, car.energy + car.airTime * 10); car.vy = 0; }
     } else if (ground === -Infinity) {
-      const j = track.jumps.find((q) => car.s >= q.s0 - 4 && car.s <= q.s1 + 4);
+      const j = track.jumps.find((q) => !q.kicker && car.s >= q.s0 - 4 && car.s <= q.s1 + 4);
       if (!j || car.y < pointAt(track, j.s1 + 2).y - 5) respawn(car, track, events, 'fall');
     }
   }
@@ -158,8 +198,9 @@ export function settleCar(car, track, events, dt = DT) {
 export function respawn(car, track, events, why = 'reset') {
   const L = track.length;
   let s = car.s, lapAdd = 0;
+  for (const l of track.loops) if (s >= l.s0 - 4 && s <= l.s1 + 2) s = l.s1 + 10;
   if (why === 'fall') { const j = track.jumps.find((q) => s >= q.s0 - 30 && s <= q.s1 + 30); if (j) s = j.s1 + 14; }
-  for (const j of track.jumps) if (s > j.s0 - 45 && s <= j.s1 + 6) s = j.s1 + 14;
+  for (const j of track.jumps) if (!j.kicker && s > j.s0 - 45 && s <= j.s1 + 6) s = j.s1 + 14;
   for (const b of track.blocks) if (b.branch < 0 && Math.abs(b.s - s) < 10) s = b.s + 12;
   if (s - car.s < -L / 2) lapAdd = 1;
   if (s >= L) { s -= L; lapAdd = 1; }

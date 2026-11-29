@@ -150,7 +150,7 @@ export function createView(canvas, room) {
     if (glow) { glow.dispose(); glow = null; }
     if (pipeline) { pipeline.dispose(); pipeline = null; }
     if (level.post) {
-      pipeline = new B.DefaultRenderingPipeline('nachbearbeitung', false, scene, [camera]);
+      pipeline = new B.DefaultRenderingPipeline('nachbearbeitung', true, scene, [camera]);
       pipeline.samples = 1; pipeline.fxaaEnabled = true; pipeline.bloomEnabled = true; pipeline.bloomThreshold = 0.72; pipeline.bloomWeight = 0.32; pipeline.bloomKernel = 48; pipeline.bloomScale = 0.5;
     }
     ip.applyByPostProcess = !!pipeline;

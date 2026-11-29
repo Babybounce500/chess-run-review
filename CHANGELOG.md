@@ -1,5 +1,11 @@
 # Änderungsprotokoll
 
+## 2026-11-29 (Funkel Helligkeit)
+- Funkel: Grafikstufe Hoch ist nicht mehr zu dunkel.
+
+## 2026-11-29 (Lichtrausch Loopings)
+- Lichtrausch: sieben Loopings, Rampen und die neue Strecke Wirbelwerk.
+
 ## 2026-11-29 (Die flüsternde Brise Etappe 2)
 - Die flüsternde Brise: Insel 1 komplett mit Pfannenschmiede, Kartenstube, Wortgefecht und Säbelkampf.
 

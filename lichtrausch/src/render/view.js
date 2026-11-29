@@ -4,6 +4,8 @@ import { buildTrackScene, disposeGroup } from './trackmesh.js';
 import { makeBike } from './bikes.js';
 import { createBuilder, glowMaterial, solidMaterial, matrix } from './geo.js';
 import { clamp, lerp, wrapAngle } from '../util.js';
+import { loopFrameNear } from '../track.js';
+import { loopWeight, loopCamera } from '../loopcam.js';
 
 const TRAIL_POINTS = 240, SPARKS = 260, STREAKS = 56;
 
@@ -41,23 +43,30 @@ export function createView(container) {
   }
   function updateTrail(T, pts, now, life, car, on, cx, cy, cz) {
     let v = 0;
+    // h = Höhe entlang der Oberseite des Punkts (im Looping zeigt sie zur Kreismitte)
+    const up = (p, h) => [p.x + (p.ux || 0) * h, p.y + (p.uy === undefined ? 1 : p.uy) * h, p.z + (p.uz || 0) * h];
     const put = (x, y, z, k) => { T.pos[v] = x; T.col[v++] = T.color.r * k; T.pos[v] = y; T.col[v++] = T.color.g * k; T.pos[v] = z; T.col[v++] = T.color.b * k; };
     // flaches Band, damit die Spur auch genau von hinten zu sehen ist (die Wand steht dann auf Kante)
     const flat = (a, b, ka, kb, h, w) => {
-      const l = Math.hypot(b.x - a.x, b.z - a.z) || 1, ox = -(b.z - a.z) / l * w, oz = (b.x - a.x) / l * w;
-      put(a.x - ox, a.y + h, a.z - oz, ka); put(a.x + ox, a.y + h, a.z + oz, ka); put(b.x + ox, b.y + h, b.z + oz, kb);
-      put(a.x - ox, a.y + h, a.z - oz, ka); put(b.x + ox, b.y + h, b.z + oz, kb); put(b.x - ox, b.y + h, b.z - oz, kb);
+      const ox = a.nx * w, oz = a.nz * w, p = up(a, h), q = up(b, h);
+      put(p[0] - ox, p[1], p[2] - oz, ka); put(p[0] + ox, p[1], p[2] + oz, ka); put(q[0] + ox, q[1], q[2] + oz, kb);
+      put(p[0] - ox, p[1], p[2] - oz, ka); put(q[0] + ox, q[1], q[2] + oz, kb); put(q[0] - ox, q[1], q[2] - oz, kb);
     };
     const seg = (a, b, ka, kb) => {
       flat(a, b, ka * 0.9, kb * 0.9, 1.25, 0.14); flat(a, b, ka * 0.3, kb * 0.3, 0.12, 0.5);
-      put(a.x, a.y + 0.15, a.z, ka * 0.75); put(b.x, b.y + 0.15, b.z, kb * 0.75); put(b.x, b.y + 1.15, b.z, kb * 0.3); put(a.x, a.y + 0.15, a.z, ka * 0.75); put(b.x, b.y + 1.15, b.z, kb * 0.3); put(a.x, a.y + 1.15, a.z, ka * 0.3);
-      put(a.x, a.y + 1.15, a.z, ka); put(b.x, b.y + 1.15, b.z, kb); put(b.x, b.y + 1.32, b.z, kb); put(a.x, a.y + 1.15, a.z, ka); put(b.x, b.y + 1.32, b.z, kb); put(a.x, a.y + 1.32, a.z, ka);
+      const wall = (p, h, k) => put(...up(p, h), k);
+      wall(a, 0.15, ka * 0.75); wall(b, 0.15, kb * 0.75); wall(b, 1.15, kb * 0.3); wall(a, 0.15, ka * 0.75); wall(b, 1.15, kb * 0.3); wall(a, 1.15, ka * 0.3);
+      wall(a, 1.15, ka); wall(b, 1.15, kb); wall(b, 1.32, kb); wall(a, 1.15, ka); wall(b, 1.32, kb); wall(a, 1.32, ka);
     };
     const fade = (p) => clamp((life - (now - p.t)) / (life * 0.35), 0, 1);
     const from = Math.max(1, pts.length - TRAIL_POINTS + 2);
     for (let i = from; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; if (!a.end) seg(a, b, fade(a), fade(b)); }
     const last = pts[pts.length - 1];
-    if (on && last && !last.end) { const e = { x: cx - Math.sin(car.h) * 1.4, y: cy, z: cz - Math.cos(car.h) * 1.4 }; if (Math.hypot(e.x - last.x, e.z - last.z) < 8) seg(last, e, fade(last), 1); }
+    if (on && last && !last.end) {
+      const f = car.frame ? car.frame.f : [Math.sin(car.h), 0, Math.cos(car.h)], u = car.frame ? car.frame.u : [0, 1, 0];
+      const e = { x: cx - f[0] * 1.4, y: cy - f[1] * 1.4, z: cz - f[2] * 1.4, ux: u[0], uy: u[1], uz: u[2], nx: last.nx, nz: last.nz };
+      if (Math.hypot(e.x - last.x, e.y - last.y, e.z - last.z) < 8) seg(last, e, fade(last), 1);
+    }
     const g = T.mesh.geometry; g.setDrawRange(0, v / 3); g.attributes.position.needsUpdate = true; g.attributes.color.needsUpdate = true;
   }
 
@@ -98,6 +107,8 @@ export function createView(container) {
   function resize() { camera.aspect = innerWidth / Math.max(1, innerHeight); camera.updateProjectionMatrix(); applyRatio(); }
   addEventListener('resize', resize); resize();
 
+  const basis = new THREE.Matrix4(), bx = new THREE.Vector3(), by = new THREE.Vector3(), bz = new THREE.Vector3();
+  function orient(group, fr) { bz.set(...fr.f).normalize(); by.set(...fr.u); bx.crossVectors(by, bz).normalize(); by.crossVectors(bz, bx); basis.makeBasis(bx, by, bz); group.quaternion.setFromRotationMatrix(basis); }
   let camInit = false;
   const camPos = new THREE.Vector3(), look = new THREE.Vector3(), want = new THREE.Vector3(), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), zero = new THREE.Vector3(0, 0, 0), v3 = new THREE.Vector3();
 
@@ -108,7 +119,8 @@ export function createView(container) {
     race.cars.forEach((c, i) => {
       const b = bikes[i], p = P[i];
       b.group.visible = !c.out && !(c.ghost > 0 && Math.floor(now * 12) % 2 === 0);
-      b.group.position.set(p.x, p.y, p.z); b.group.rotation.y = p.h;
+      b.group.position.set(p.x, p.y, p.z);
+      if (c.frame) orient(b.group, c.frame); else b.group.rotation.set(0, p.h, 0);
       const lean = clamp(c.steer * Math.abs(c.v) / 90 + c.drift * 0.12, -0.55, 0.55);
       b.tilt.rotation.set(c.grounded ? 0 : clamp(-c.vy * 0.018, -0.3, 0.3), -c.slip, lean, 'YXZ');
       b.ground.visible = c.grounded;
@@ -125,7 +137,11 @@ export function createView(container) {
     if (ghost) {
       const f = Math.max(0, now * 10), i = Math.floor(f), a = ghost.data[i], b = ghost.data[i + 1];
       ghost.group.visible = !!(a && b);
-      if (a && b) { const k = f - i; ghost.group.position.set(lerp(a[0], b[0], k) / 10, lerp(a[1], b[1], k) / 10, lerp(a[2], b[2], k) / 10); ghost.group.rotation.y = a[3] / 100 + wrapAngle(b[3] / 100 - a[3] / 100) * k; }
+      if (a && b) {
+        const k = f - i, g = ghost.group.position; g.set(lerp(a[0], b[0], k) / 10, lerp(a[1], b[1], k) / 10, lerp(a[2], b[2], k) / 10);
+        const fr = loopFrameNear(race.track, g.x, g.y, g.z);
+        if (fr) orient(ghost.group, fr); else ghost.group.rotation.set(0, a[3] / 100 + wrapAngle(b[3] / 100 - a[3] / 100) * k, 0);
+      }
     }
     // Funken
     for (let i = 0; i < SPARKS; i++) { const q = sparks[i]; if (q.life <= 0) { sc[i * 3] = sc[i * 3 + 1] = sc[i * 3 + 2] = 0; continue; } q.life -= dt; q.vy -= 18 * dt; sp[i * 3] += q.vx * dt; sp[i * 3 + 1] += q.vy * dt; sp[i * 3 + 2] += q.vz * dt; const k = clamp(q.life * 2.4, 0, 1); sc[i * 3] = q.r * k; sc[i * 3 + 1] = q.g * k; sc[i * 3 + 2] = q.b * k; }
@@ -143,11 +159,18 @@ export function createView(container) {
     if (spectate) want.set(p.x * 0.6, 60, p.z * 0.6 - 60);
     if (!camInit) { camPos.copy(want); camInit = true; }
     else { camPos.x = lerp(camPos.x, want.x, Math.min(1, dt * 14)); camPos.z = lerp(camPos.z, want.z, Math.min(1, dt * 14)); camPos.y = lerp(camPos.y, want.y, Math.min(1, dt * (me.grounded ? 7 : 3.5))); }
+    // an Loopings läuft die Kamera auf der Bahn mit; Übergang gleitend
+    const along = me.s - (race.state === 'countdown' ? 0 : me.v * (1 - alpha) / 60);
+    const lw = !track.arena && !spectate && track.loops.length && me.path < 0 ? loopWeight(track, along) : 0;
+    const rail = lw > 0 ? loopCamera(track, along, me.d, back, height) : null;
+    if (rail) { v3.set(...rail.pos); camPos.lerp(v3, lw); V.camH = lw > 0.98 ? p.h : V.camH; }
     camera.position.copy(camPos);
     V.shake = Math.max(0, V.shake - dt * 2.8);
     const jitter = V.shakeOn ? V.shake * 0.35 + (me.boosting || me.boostT > 0 ? 0.045 : 0) : 0;
     if (jitter) { camera.position.x += (Math.random() - 0.5) * jitter; camera.position.y += (Math.random() - 0.5) * jitter; }
     if (spectate) look.set(0, 0, 0); else look.set(p.x + Math.sin(V.camH) * 7, p.y + (portrait ? -0.9 : 1.35), p.z + Math.cos(V.camH) * 7);
+    camera.up.set(0, 1, 0);
+    if (rail) { v3.set(...rail.look); look.lerp(v3, lw); v3.set(...rail.up); camera.up.lerp(v3, lw).normalize(); }
     camera.lookAt(look);
     camera.rotateZ(clamp(-me.steer * speed * 0.055 - me.drift * 0.03, -0.08, 0.08));
     const fov = (portrait ? 82 : 64) + speed * speed * 16 + (me.boosting || me.boostT > 0 ? 9 : 0);

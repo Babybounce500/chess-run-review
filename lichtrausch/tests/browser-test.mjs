@@ -86,7 +86,8 @@ try {
   await shot(p, '09-spielstaende'); await click(p, act('use:1')); await click(p, act('back'));
 
   console.log('\nFahren mit der Tastatur');
-  await click(p, act('free')); await shot(p, '10-freies-rennen'); await click(p, act('fmode:time')); await click(p, act('ftrack:hafen')); await click(p, act('fstart')); await p.evaluate(() => window.__test.skipCount()); await racing(p);
+  await click(p, act('free')); await shot(p, '10-freies-rennen');
+  ok('Wirbelwerk ist ohne Kampagne wählbar', await p.$eval(act('ftrack:wirbel'), (e) => !e.disabled)); await click(p, act('fmode:time')); await click(p, act('ftrack:hafen')); await click(p, act('fstart')); await p.evaluate(() => window.__test.skipCount()); await racing(p);
   await hold(p, ['KeyW'], 2500); let s = (await sim(p)).player;
   ok('W gibt Gas', s.v > 30, s.v);
   const h0 = s.h; await hold(p, ['KeyW', 'KeyD'], 350); s = (await sim(p)).player;
@@ -136,6 +137,38 @@ try {
     await p.evaluate((what) => { const r = window.__test.race(), tr = r.track, c = r.player, P = tr.main; const s = what === 'sprung' ? tr.jumps[0].s0 - 45 : P.length * 0.12; const i = Math.round(s / P.ds); Object.assign(c, { x: P.x[i], z: P.z[i], y: P.y[i], h: P.h[i], idx: i, s, path: -1, v: 52, lap: 0 }); window.__test.auto('ace'); }, what);
     await sleep(what === 'sprung' ? 700 : 600); await shot(p, '22-' + what + '-a'); await sleep(450); await shot(p, '22-' + what + '-b');
   }
+  console.log('\nLoopings und Rampen');
+  await p.evaluate(() => window.__test.speed(1));
+  const put = (what, k, back, v) => p.evaluate((what, k, back, v) => { const r = window.__test.race(), t = r.track, P = t.main, c = r.player; const i = (what === 'loop' ? t.loops[k].first : t.jumps.filter((j) => j.kicker)[k].i0) - back; Object.assign(c, { x: P.x[i], z: P.z[i], y: P.y[i], h: P.h[i], idx: i, s: i * P.ds, path: -1, v, lap: 0, loop: -1, frame: null, grounded: true, vy: 0 }); window.__test.auto('ace'); }, what, k, back, v);
+  for (const [track, k] of [['wirbel', 0], ['wirbel', 1], ['sprungwerk', 0], ['glasfaser', 0], ['kern', 0], ['himmel', 0]]) {
+    await start(p, 'time', track); await sleep(300); await put('loop', k, 26, 42);
+    await sleep(80); await shot(p, `40-${track}${k}-a-anfahrt`);
+    const seen = []; let top = false, errorsCam = 0;
+    for (let n = 0; n < 40; n++) {
+      const a = await p.evaluate(() => { const c = window.__test.race().player; return { loop: c.loop, uy: c.frame ? c.frame.u[1] : 1, y: c.y, s: c.s }; });
+      const v = await p.evaluate(() => window.__game.view());
+      if (a.loop >= 0) { seen.push(a.uy); const q = await p.evaluate(() => { const c = window.__test.race().player, s = window.__test.screen(c.x, c.y, c.z); return s.front && s.x > 0 && s.x < innerWidth && s.y > 0 && s.y < innerHeight; }); if (!q) errorsCam++; }
+      if (a.loop >= 0 && seen.length === 4) await shot(p, `40-${track}${k}-b-aufstieg`);
+      if (a.loop >= 0 && a.uy < -0.6 && !top) { top = true; await shot(p, `40-${track}${k}-c-kopfueber`); }
+      if (a.loop < 0 && seen.length) break;
+      void v; await sleep(60);
+    }
+    await sleep(150); await shot(p, `40-${track}${k}-d-ausfahrt`);
+    ok(`${track} Looping ${k + 1}: durchfahren, über Kopf, Renner bleibt im Bild`, seen.length > 4 && Math.min(...seen) < -0.5 && errorsCam === 0, { n: seen.length, min: Math.min(...seen), errorsCam });
+  }
+  for (const [track, k] of [['schlucht', 1], ['wirbel', 1], ['kern', 1]]) {
+    await start(p, 'time', track); await sleep(300); await put('rampe', k, 26, 52);
+    await sleep(120); await shot(p, `41-${track}-rampe-a`);
+    const air = await until(async () => !(await sim(p)).player.grounded, 4000, 'Flug');
+    await sleep(250); await shot(p, `41-${track}-rampe-b-flug`);
+    ok(track + ': Rampe hebt ab und landet', !!air && !!(await until(async () => (await sim(p)).player.grounded, 4000, 'Landung')) && (await sim(p)).player.resets === 0);
+  }
+  await start(p, 'time', 'wirbel'); await sleep(300); await put('loop', 0, 14, 5);
+  await p.evaluate(() => window.__test.auto(null)); await p.keyboard.down('KeyW');
+  ok('zu langsam in den Looping: Haftfeld bringt durch', !!(await until(async () => await p.evaluate(() => window.__test.race().player.loopsDone === 1), 15000, 'Haftfeld')));
+  await p.keyboard.up('KeyW');
+  await p.evaluate(() => { window.__test.free('race', 'wirbel', 5); window.__test.skipCount(); window.__test.auto('weaver'); }); await sleep(4200); await shot(p, '42-wirbel-feld');
+
   await start(p, 'race', 'nadel'); await p.evaluate(() => { const r = window.__test.race(), tr = r.track, c = r.player, P = tr.main; const s = tr.branches[0].s0 - 30; const i = Math.round(s / P.ds); Object.assign(c, { x: P.x[i], z: P.z[i], y: P.y[i], h: P.h[i], idx: i, s, path: -1, v: 30, lap: 0 }); }); await sleep(500); await shot(p, '23-abkuerzung');
   ok('keine Fehler, keine fehlenden Dateien, keine fremden Adressen', !p.errors.length && !p.bad.length && !p.external.length, [p.errors, p.bad, p.external]);
 

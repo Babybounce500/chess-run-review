@@ -1,5 +1,5 @@
 // Kampagne: Figuren, Kapitel, Dialoge, Ereignisse, Aufrüstung und Freischaltungen. Alles frei erfunden.
-import { getTrack } from './tracks.js';
+import { getTrack, TRACKS } from './tracks.js';
 import { BASE_STATS } from './physics.js';
 
 export const CHARACTERS = {
@@ -69,7 +69,7 @@ export const EVENTS = [
   E('k5a', 5, 'Aufstieg', 'race', 'himmel', { laps: 2, tier: 4, foes: [['liora', 1.0], ['jax', 1.02], ['nyx', 0.98], ['omikron', 0.95], ['rook', 0.97]],
     intro: [['vesna', 'Da oben ist die Luft dünn und die Bahn schmal. Wer die Abkürzung sauber trifft, gewinnt.']],
     outro: [['pix', 'Ich habe ein Signal! Schwach, aber das ist sie.']] }),
-  E('k5b', 5, 'Sendezeit', 'time', 'himmel', { laps: 2, tier: 4, times: [67, 71, 78],
+  E('k5b', 5, 'Sendezeit', 'time', 'himmel', { laps: 2, tier: 4, times: [69, 73, 80],
     intro: [['pix', 'Der Sender öffnet ein kurzes Fenster. Du musst die Zeit unterbieten.']],
     outro: [['kurator', 'Ein Funke auf meinem Dach. Wie unordentlich.']] }),
   E('k5c', 5, 'Verfolgung: Omikron', 'chase', 'himmel', { tier: 5, limit: 115, foes: [['omikron', 1.0]],
@@ -120,7 +120,7 @@ export const totalMedals = (progress) => EVENTS.reduce((n, e) => n + (progress.m
 export function isUnlocked(progress, id) { const i = EVENTS.findIndex((e) => e.id === id); return i === 0 || (i > 0 && (progress.medals[EVENTS[i - 1].id] || 0) > 0); }
 export const nextEvent = (progress) => EVENTS.find((e) => !(progress.medals[e.id] > 0)) || null;
 export function unlockedTracks(progress) {
-  const set = new Set(['hafen', 'schlucht', 'ring']);
+  const set = new Set(['hafen', 'schlucht', 'ring', ...TRACKS.filter((t) => t.open).map((t) => t.id)]);
   for (const e of EVENTS) if (isUnlocked(progress, e.id)) set.add(e.track);
   return set;
 }

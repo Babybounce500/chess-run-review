@@ -1,6 +1,6 @@
 // Alle Menüs, Gespräche und Ergebnisseiten. Zeigt an und meldet Klicks; der Zustand liegt in main.js.
 import { CHAPTERS, EVENTS, CHARACTERS, UPGRADES, COSTS, MAX_LEVEL, COLORS, MEDAL_NAMES, FREE_MODES, DIFFICULTY, isUnlocked, nextEvent, totalMedals, unlockedTracks, playerStats } from '../campaign.js';
-import { TRACKS } from '../tracks.js';
+import { TRACKS, timeKey } from '../tracks.js';
 import { MODE_NAMES } from '../race.js';
 import { SLOTS } from '../save.js';
 import { fmtTime } from '../util.js';
@@ -22,6 +22,8 @@ export const HELP = `
 <li><b>Energie</b> speist Nitro und Lichtspur. Sie lädt beim Driften, in der Luft, im Windschatten und an den grünen Kristallen.</li>
 <li><b>Drift:</b> lenken und Drift halten. Engere Kurven, und beim Loslassen ein Stoß nach vorn.</li>
 <li><b>Lichtspur:</b> Wer hineinfährt, wird gebremst. In der Arena ist man dann raus, auch an der eigenen.</li>
+<li><b>Loopings</b> brauchen rund 120 km/h. Wer langsamer ankommt, wird vom Haftfeld angeschoben, verliert aber Zeit. Oben nur lenken, abstürzen kann man nicht.</li>
+<li><b>Rampen</b> werfen dich in die Luft. Flug lädt Energie.</li>
 <li><b>Gelbe Pfeilfelder</b> beschleunigen, <b>gelbe Nebenbahnen</b> sind Abkürzungen.</li>
 </ul>`;
 
@@ -80,7 +82,7 @@ export function createMenus(root, app) {
       const arena = sel.mode === 'arena';
       const list = TRACKS.filter((t) => !!t.arena === arena);
       if (!list.some((t) => t.id === sel.track && open.has(t.id))) sel.track = (list.find((t) => open.has(t.id)) || list[0]).id;
-      const t = TRACKS.find((x) => x.id === sel.track), best = app.progress.times[sel.track];
+      const t = TRACKS.find((x) => x.id === sel.track), best = app.progress.times[timeKey(sel.track)];
       panel('free', head('Freies Rennen') + `<h3>Modus</h3><div class="chips">${FREE_MODES.map((m) => btn('fmode:' + m, MODE_NAMES[m], sel.mode === m ? 'on' : '')).join('')}</div>
         <h3>Strecke</h3><div class="chips">${list.map((x) => btn('ftrack:' + x.id, open.has(x.id) ? x.name : x.name + ' (gesperrt)', sel.track === x.id ? 'on' : '', open.has(x.id) ? '' : 'disabled')).join('')}</div>
         <p>${t.info}${sel.mode === 'time' && best ? `<br>Deine Bestzeit: <b>${fmtTime(best)}</b>` : ''}</p>

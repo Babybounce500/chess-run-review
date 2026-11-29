@@ -13,12 +13,15 @@ function corridorTest(P, margin) {
 function ribbon(track, P, th, solid, glow, others, lift) {
   const edge = C(th.edge), edge2 = C(th.edge2), road = C(th.road), warn = C('#ffd23c');
   const n = P.closed ? P.n : P.n - 1;
-  const at = (i, d, h = 0) => [P.x[i] - P.tz[i] * d, P.y[i] + h + lift, P.z[i] + P.tx[i] * d];
+  const at = (i, d, h = 0) => [P.x[i] + P.nx[i] * d + P.ux[i] * (h + lift), P.y[i] + P.uy[i] * (h + lift), P.z[i] + P.nz[i] * d + P.uz[i] * (h + lift)];
   for (let i = 0; i < n; i++) {
     const j = P.idx(i + 1);
     if (P.gap[i] || P.gap[j]) continue;
     const a = P.hw[i], b = P.hw[j], band = Math.floor(i / 3) % 2;
-    solid.quad(at(i, -a), at(i, a), at(j, b), at(j, -b), road, band ? 1.18 : 0.95);
+    const inLoop = P.loop[i] >= 0;
+    solid.quad(at(i, -a), at(i, a), at(j, b), at(j, -b), road, (band ? 1.18 : 0.95) * (inLoop ? 1.7 : 1));
+    // Außenseite des Loopings mit Leuchtkanten, damit er von weitem als Ring zu lesen ist
+    if (inLoop) { for (const s of [-1, 1]) glow.quad(at(i, s * a * 0.82, -2.25), at(j, s * b * 0.82, -2.25), at(j, s * (b * 0.82 - 0.5), -2.25), at(i, s * (a * 0.82 - 0.5), -2.25), s < 0 ? edge : edge2, 0.9); if (i % 3 === 0) glow.quad(at(i, -a + 0.8, 0.08), at(i, a - 0.8, 0.08), at(j, b - 0.8, 0.08), at(j, -b + 0.8, 0.08), edge, 0.22); }
     // Seitenschürze, damit die Bahn Körper hat
     for (const s of [-1, 1]) solid.quad(at(i, s * a), at(j, s * b), at(j, s * b * 0.82, -2.2), at(i, s * a * 0.82, -2.2), road, 0.9, 0.9, 0.25, 0.25);
     // Querstreifen und Mittelmarke geben das Tempogefühl
@@ -92,6 +95,45 @@ export function buildTrackScene(track, quality = 'high') {
       for (let k = 2; k < 6; k += 1.6) glow.quad(at(-w + 1, k, 0.09), at(w - 1, k, 0.09), at(w - 1, k + 0.5, 0.09), at(-w + 1, k + 0.5, 0.09), warn, 0.55);
       for (const s of [-1, 1]) solid.add(new THREE.BoxGeometry(0.5, 5, 0.5), warn, matrix(...at(s * (w + 0.6), 0, 2.5)));
     }
+    // Rampen: Flanken bis zum Boden, Pfeile und helle Abbruchkante
+    for (const j of track.jumps) {
+      const prof = (k) => { const t = k / j.ramp; return j.height * t * t * t * (3 - 2 * t); };
+      for (let k = 0; k < j.ramp; k++) {
+        const i = P.idx(j.i0 - j.ramp + k), n2 = P.idx(i + 1), a = prof(k), c = prof(k + 1);
+        const q = (idx, d, h) => [P.x[idx] + P.nx[idx] * d, P.y[idx] + h, P.z[idx] + P.nz[idx] * d];
+        for (const s of [-1, 1]) {
+          const w0 = s * (P.hw[i] + 0.15), w1 = s * (P.hw[n2] + 0.15);
+          solid.quad(q(i, w0, -a), q(n2, w1, -c), q(n2, w1, 0), q(i, w0, 0), warn, 0.28, 0.28, 0.75, 0.75);
+          solid.quad(q(i, w0, 1.5), q(n2, w1, 1.5), q(n2, w1, 1.8), q(i, w0, 1.8), warn);
+        }
+        if (k % 4 === 1) { const w = P.hw[i] * 0.55; for (const s of [-1, 1]) glow.quad(q(i, s * w, 0.14), q(P.idx(i + 2), 0, 0.14 + c - a), q(P.idx(i + 3), 0, 0.14 + (c - a) * 1.5), q(P.idx(i + 1), s * w, 0.14 + (c - a) * 0.5), warn, 0.85); }
+      }
+      const e = j.i0, w = P.hw[e];
+      const q = (d, h) => [P.x[e] + P.nx[e] * d, P.y[e] + h, P.z[e] + P.nz[e] * d];
+      solid.quad(q(-w, 0.05), q(w, 0.05), q(w, 0.32), q(-w, 0.32), white);
+      if (j.kicker) {
+        solid.quad(q(-w, -j.height), q(w, -j.height), q(w, 0.05), q(-w, 0.05), warn, 0.2, 0.2, 0.55, 0.55);
+        for (const s of [-1, 1]) solid.add(new THREE.BoxGeometry(0.5, 5, 0.5), warn, matrix(...q(s * (w + 0.7), 2.5)));
+      }
+    }
+    // Loopings: Anlauffeld (Haftfeld), Torpfosten und Stützen
+    for (const l of track.loops) {
+      for (let m = 36; m > 4; m -= 6) {
+        const i = P.idx(l.first - Math.round(m / P.ds)), w = 4.5, q = (d, f) => [P.x[i] + P.nx[i] * d + P.tx[i] * f, P.y[i] + 0.13, P.z[i] + P.nz[i] * d + P.tz[i] * f];
+        for (const s of [-1, 1]) glow.quad(q(s * w, 0), q(0, 2.4), q(0, 3.4), q(s * w, 1), white, 0.75);
+      }
+      const i = P.idx(l.first), w = P.hw[i];
+      for (const s of [-1, 1]) solid.add(new THREE.BoxGeometry(0.7, 7, 0.7), white, matrix(P.x[i] + P.nx[i] * s * (w + 8.5), P.y[i] + 3.5, P.z[i] + P.nz[i] * s * (w + 8.5), 0, P.h[i]));
+      let top = l.first; for (let k = l.first; k <= l.last; k++) if (P.y[k] > P.y[top]) top = k;
+      const floorY = track.bounds.minY - 14;
+      for (const s of [-1, 1]) {
+        const x = P.x[top] + P.nx[top] * s * (P.hw[top] + 12), z = P.z[top] + P.nz[top] * s * (P.hw[top] + 12), h = P.y[top] + 2 - floorY;
+        solid.add(new THREE.BoxGeometry(1.1, h, 1.1), C(th.road), matrix(x, floorY + h / 2, z, 0, P.h[top]), 0.5);
+        solid.add(new THREE.BoxGeometry(1.3, 0.4, 1.3), edge, matrix(x, floorY + h, z, 0, P.h[top]));
+        const ix = P.x[top] + P.nx[top] * s * (P.hw[top] + 0.3), iz = P.z[top] + P.nz[top] * s * (P.hw[top] + 0.3), len = Math.hypot(x - ix, z - iz);
+        solid.add(new THREE.BoxGeometry(len, 0.35, 0.35), edge2, matrix((x + ix) / 2, P.y[top] + 1.6, (z + iz) / 2, 0, Math.atan2(-(iz - z), ix - x)));
+      }
+    }
     // Startlinie und Torbogen
     {
       const i = 0, w = P.hw[0], at = (d, m, h) => [P.x[i] - P.tz[i] * d + P.tx[i] * m, P.y[i] + h, P.z[i] + P.tx[i] * d + P.tz[i] * m];
@@ -115,7 +157,7 @@ export function buildTrackScene(track, quality = 'high') {
     // Stützen unter hohen Abschnitten
     const base = track.bounds.minY - 14;
     for (let i = 0; i < P.n; i += 22) {
-      if (P.gap[i]) continue; const h = P.y[i] - 2 - base; if (h < 4) continue;
+      if (P.gap[i] || P.loop[i] >= 0) continue; const h = P.y[i] - 2 - base; if (h < 4) continue;
       solid.add(new THREE.BoxGeometry(1.4, h, 1.4), C(th.road), matrix(P.x[i], base + h / 2, P.z[i], 0, P.h[i]), 0.5);
       glow.add(new THREE.BoxGeometry(1.6, 0.25, 1.6), edge2, matrix(P.x[i], base + h - 2, P.z[i], 0, P.h[i]));
     }

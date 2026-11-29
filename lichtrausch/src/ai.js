@@ -1,6 +1,7 @@
 // Gegnersteuerung. Dieselbe Physik wie der Spieler, nur Tasten werden berechnet.
 import { clamp, wrapAngle, rng } from './util.js';
 import { yawLimit } from './physics.js';
+import { pointAt } from './track.js';
 
 // Persönlichkeiten: corner = Kurvenmut, line = Ideallinie, drift, boost = ab welcher Energie, aggro = Rempeln,
 // trail = Spur als Waffe, cut = Lust auf Abkürzungen, wobble = Unruhe, pace = Motorfaktor, dodge = Ausweichen
@@ -22,7 +23,7 @@ export function createBrain(personaId, seed, skill = 1) {
 // Punkt in dist Metern voraus entlang der gewählten Route
 function route(track, car, brain, dist) {
   const P = track.main, L = track.length;
-  const onMain = (s) => { const i = P.idx(Math.round((((s % L) + L) % L) / P.ds)); return { x: P.x[i], z: P.z[i], k: P.k[i], hw: P.hw[i], tx: P.tx[i], tz: P.tz[i], gap: P.gap[i], branch: -1 }; };
+  const onMain = (s) => { const i = P.idx(Math.round((((s % L) + L) % L) / P.ds)); if (P.loop[i] >= 0) { const q = pointAt(track, s); return { x: q.x, z: q.z, k: 0, hw: 6.5, tx: P.tx[i], tz: P.tz[i], gap: 0, loop: true, branch: -1 }; } return { x: P.x[i], z: P.z[i], k: P.k[i], hw: P.hw[i], tx: P.tx[i], tz: P.tz[i], gap: P.gap[i], branch: -1 }; };
   const onBranch = (b, m) => { const Q = track.branches[b].path, i = clamp(Math.round(m / Q.ds), 0, Q.n - 1); return { x: Q.x[i], z: Q.z[i], k: Q.k[i], hw: Q.hw[i], tx: Q.tx[i], tz: Q.tz[i], gap: 0, branch: b }; };
   if (car.path >= 0) {
     const B = track.branches[car.path], m = car.bidx * B.path.ds + dist;
@@ -39,6 +40,8 @@ export function aiDrive(car, race, brain, dt) {
   const input = { steer: 0, gas: 1, brake: 0, drift: false, boost: false, trail: false };
   if (race.track.arena) return arenaDrive(car, race, brain, dt, input);
   const track = race.track, p = brain.p, skill = brain.skill;
+  // im Looping: Gas geben und zur Mitte
+  if (car.loop >= 0) { input.steer = clamp(-car.d * 0.3, -1, 1); input.boost = car.energy > Math.max(30, p.boost); return input; }
   // Abkürzung: einmal je Anfahrt entscheiden
   for (let b = 0; b < track.branches.length; b++) {
     const to = track.branches[b].s0 - car.s;
@@ -110,6 +113,7 @@ export function aiDrive(car, race, brain, dt) {
   if (hunted) off = race.player.d > 0 ? -room * 0.85 : room * 0.85;
   if (prey && preyGap < -3) vmax = Math.min(vmax, Math.max(22, prey.v - 9));
   off = clamp(off, -room, room);
+  if (aim.loop || far.loop) off = clamp(off * 0.2, -2.5, 2.5);
   if (aim.gap) off *= 0.3;
 
   const tx = aim.x - aim.tz * off, tz = aim.z + aim.tx * off;

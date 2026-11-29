@@ -13,7 +13,7 @@ ok('6 Kapitel mit je mindestens 3 Ereignissen, ' + EVENTS.length + ' insgesamt',
 ok('jedes Ereignis hat Gespräche vorher und nachher mit bekannten Figuren', EVENTS.every((e) => [...e.intro, ...e.outro].length >= 2 && [...e.intro, ...e.outro].every(([w, t]) => CHARACTERS[w] && t.length > 3 && t.length < 200)));
 ok('alle Strecken und Gegner gibt es', EVENTS.every((e) => TRACKS.some((t) => t.id === e.track && !!t.arena === (e.mode === 'arena')) && (e.foes || []).every(([c]) => CHARACTERS[c] && CHARACTERS[c].persona)));
 ok('alle Modi, Bossrennen in mindestens 4 Kapiteln, ein Finale', new Set(EVENTS.map((e) => e.mode)).size === 6 && new Set(EVENTS.filter((e) => e.boss).map((e) => e.chapter)).size >= 4 && EVENTS.filter((e) => e.final).length === 1);
-ok('alle 7 Rennstrecken kommen vor', TRACKS.filter((t) => !t.arena).every((t) => EVENTS.some((e) => e.track === t.id)));
+ok('alle 7 Kampagnenstrecken kommen vor', TRACKS.filter((t) => !t.arena && !t.open).every((t) => EVENTS.some((e) => e.track === t.id)));
 {
   const p = freshProgress();
   ok('am Anfang nur das erste Ereignis offen', EVENTS.filter((e) => isUnlocked(p, e.id)).length === 1 && unlockedTracks(p).has('hafen') && !unlockedTracks(p).has('kern'));
@@ -87,9 +87,9 @@ const fake = (init = {}) => { const m = new Map(Object.entries(init)); return { 
   ok('kaputte Daten ergeben einen frischen Stand, kein Absturz', damaged);
   const f = fake({ lightgrid_slot_1: 'kaputt' }); createStore(f).load(1);
   ok('Beschädigtes wird aufgehoben', f.m.get('lightgrid_rettung_1') === 'kaputt');
-  const evil = JSON.parse('{"v":1,"medals":{"k1a":99,"k1b":-3,"fremd":3,"__proto__":{"x":1},"k1c":"3"},"credits":-50,"upgrades":{"antrieb":50,"schub":"2","constructor":1},"color":"<img>","times":{"hafen":1e99,"kern":80},"wins":null,"extra":"<script>"}');
+  const evil = JSON.parse('{"v":1,"medals":{"k1a":99,"k1b":-3,"fremd":3,"__proto__":{"x":1},"k1c":"3"},"credits":-50,"upgrades":{"antrieb":50,"schub":"2","constructor":1},"color":"<img>","times":{"hafen":1e99,"kern@2":80},"wins":null,"extra":"<script>"}');
   const c = sanitize(evil);
-  ok('Fremdwerte werden begrenzt oder verworfen', c.medals.k1a === 3 && !('k1b' in c.medals) && !('fremd' in c.medals) && !('k1c' in c.medals) && c.credits === 0 && c.upgrades.antrieb === 3 && !('schub' in c.upgrades) && c.color === 'cyan' && c.times.kern === 80 && c.times.hafen === 3600 && !('extra' in c) && ({}).x === undefined, c);
+  ok('Fremdwerte werden begrenzt oder verworfen', c.medals.k1a === 3 && !('k1b' in c.medals) && !('fremd' in c.medals) && !('k1c' in c.medals) && c.credits === 0 && c.upgrades.antrieb === 3 && !('schub' in c.upgrades) && c.color === 'cyan' && c.times['kern@2'] === 80 && c.times.hafen === 3600 && !('extra' in c) && ({}).x === undefined, c);
 }
 {
   const s = createStore(fake()), p = freshProgress(); p.credits = 5; p.medals.k1a = 1;

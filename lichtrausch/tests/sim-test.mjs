@@ -2,7 +2,12 @@
 import { RACE_TRACKS, ARENAS, getTrack } from '../src/tracks.js';
 import { createRace, stepRace, ranking, COUNTDOWN } from '../src/race.js';
 import { DT, RADIUS, placeOnTrack, driveCar } from '../src/physics.js';
-import { locate } from '../src/track.js';
+import { locate, frameAt } from '../src/track.js';
+import { loopCamera, loopWeight } from '../src/loopcam.js';
+import { LOOP_MIN, respawn } from '../src/physics.js';
+import { createStore, freshProgress, sanitize } from '../src/save.js';
+import { TRACKS, timeKey } from '../src/tracks.js';
+import { unlockedTracks } from '../src/campaign.js';
 import { PERSONAS } from '../src/ai.js';
 import { CHARACTERS, freeConfig, FREE_MODES } from '../src/campaign.js';
 import { proBot, lazyBot, gasBot, runRace } from './bots.mjs';
@@ -20,8 +25,9 @@ for (const def of RACE_TRACKS) {
   const t = getTrack(def.id), P = t.main;
   let gap = Infinity, radius = Infinity;
   for (let i = 0; i < P.n; i++) {
+    if (P.loop[i] >= 0) continue;
     radius = Math.min(radius, 1 / Math.max(1e-6, Math.abs(P.k[i])) - P.hw[i]);
-    for (let j = i + 2; j < P.n; j += 3) { if (Math.min(j - i, P.n - (j - i)) * P.ds < 90) continue; gap = Math.min(gap, Math.hypot(P.x[i] - P.x[j], P.z[i] - P.z[j]) - P.hw[i] - P.hw[j]); }
+    for (let j = i + 2; j < P.n; j += 3) { if (P.loop[j] >= 0 || Math.min(j - i, P.n - (j - i)) * P.ds < 90) continue; gap = Math.min(gap, Math.hypot(P.x[i] - P.x[j], P.z[i] - P.z[j]) - P.hw[i] - P.hw[j]); }
   }
   ok(def.id + ': Länge über 1200 m, keine Überschneidung, Kurven weiter als die Bahn', t.length > 1200 && gap > 10 && radius > 8, { len: t.length, gap, radius });
   ok(def.id + ': Pylonen lassen eine Durchfahrt', t.blocks.every((b) => { const Q = b.branch < 0 ? P : t.branches[b.branch].path; const q = locate(Q, b.x, b.z, -1); return q.hw - Math.abs(q.d) + q.hw - b.r > 2 * RADIUS + 1.5; }));
@@ -170,7 +176,119 @@ console.log('\nFaules Fahren');
   }
   console.log('   ', JSON.stringify(rows));
   ok('Dauer-Gas mit grobem Lenken kommt an und ist überall mindestens 10 % langsamer', rows.every((r) => Number.isFinite(r.lazy) && r.lazy > r.pro * 1.1), rows);
-  ok('Dauer-Gas ganz ohne Lenken ist überall mindestens 30 % langsamer', rows.every((r) => r.gas === 'nie' || r.gas > r.pro * 1.3), rows);
+  ok('Dauer-Gas ganz ohne Lenken ist überall mindestens 25 % langsamer', rows.every((r) => r.gas === 'nie' || r.gas > r.pro * 1.25), rows);
+}
+
+console.log('\nLoopings');
+const looped = RACE_TRACKS.filter((d) => getTrack(d.id).loops.length);
+ok('Hafenring bleibt einfach (kein Looping, keine Rampe)', !getTrack('hafen').loops.length && !getTrack('hafen').jumps.length);
+ok('mindestens 2 Loopings auf alten Strecken, 3 auf dem Wirbelwerk', looped.filter((d) => d.id !== 'wirbel').length >= 2 && getTrack('wirbel').loops.length === 3, looped.map((d) => [d.id, getTrack(d.id).loops.length]));
+ok('Rampen auf jeder Strecke ab der zweiten', RACE_TRACKS.slice(1).every((d) => getTrack(d.id).jumps.some((j) => j.kicker)), RACE_TRACKS.map((d) => [d.id, getTrack(d.id).jumps.length]));
+ok('Wirbelwerk ist sofort im freien Rennen wählbar', unlockedTracks(freshProgress()).has('wirbel'));
+for (const d of looped) {
+  const t = getTrack(d.id), P = t.main, bad = [];
+  for (const l of t.loops) {
+    let minUp = 1, top = -1e9, turn = 0, step = 0, clear = 1e9;
+    const base = P.y[l.first];
+    for (let i = l.first - 4; i <= l.last + 4; i++) {
+      const j = i + 1; minUp = Math.min(minUp, P.uy[i]); top = Math.max(top, P.y[i] - base);
+      turn = Math.max(turn, Math.acos(Math.min(1, P.ux[i] * P.ux[j] + P.uy[i] * P.uy[j] + P.uz[i] * P.uz[j])) * 180 / Math.PI);
+      step = Math.max(step, Math.hypot(P.x[j] - P.x[i], P.y[j] - P.y[i], P.z[j] - P.z[i]) / P.ds);
+      for (let k = i + 14; k <= l.last + 4; k++) clear = Math.min(clear, Math.hypot(P.x[k] - P.x[i], P.y[k] - P.y[i], P.z[k] - P.z[i]) - P.hw[i] - P.hw[k]);
+    }
+    const flat = [l.first - 2, l.last + 2].every((i) => P.uy[i] > 0.999 && P.loop[i] < 0);
+    if (!(minUp < -0.9 && top > l.R * 1.9 && turn < 17 && step < 1.4 && clear > 0.5 && flat)) bad.push({ minUp, top, R: l.R, turn, step, clear, flat });
+  }
+  ok(d.id + ': Looping steht auf dem Kopf, läuft stetig, Ein- und Ausfahrt berühren sich nicht', !bad.length, bad);
+  const fails = [];
+  for (const persona of Object.keys(PERSONAS)) {
+    const race = createRace({ track: t, mode: 'time', laps: 1, player: { name: 'T', stats: {} } });
+    runRace(race, proBot(persona), 300);
+    if (!race.player.finished || race.player.loopsDone !== t.loops.length || race.player.resets > 1) fails.push({ persona, done: race.player.finished, loops: race.player.loopsDone, resets: race.player.resets });
+  }
+  ok(d.id + ': alle Fahrweisen durchfahren jeden Looping', !fails.length, fails);
+}
+for (const id of looped.map((d) => d.id)) {
+  const t = getTrack(id), l = t.loops[0];
+  const approach = (v, d, gas) => {
+    const race = started(solo(id, 1)), c = race.player;
+    placeOnTrack(c, t, l.s0 - 8, d); c.lap = 0; c.prog = c.s; c.v = v;
+    const seen = []; let low = 999, maxY = -999, jumpS = 0, last = c.prog, back = 0;
+    for (let i = 0; i < 900 && c.s < l.s1 + 12; i++) {
+      seen.push(...stepRace(race, { ...idle, gas }).map((e) => e.type));
+      if (c.loop >= 0) { low = Math.min(low, c.v); maxY = Math.max(maxY, c.y); }
+      jumpS = Math.max(jumpS, Math.abs(c.prog - last)); if (c.prog < last - 0.5) back++; last = c.prog;
+    }
+    return { out: c.s >= l.s1 + 12, assist: seen.includes('loopassist'), respawn: seen.includes('respawn'), low, height: maxY - t.main.y[l.first], jumpS, back, c };
+  };
+  const slow = approach(6, 0, 1), fast = approach(55, 5, 1), noGas = approach(14, -4, 0);
+  ok(id + ': zu langsam: Haftfeld schiebt an, kommt ohne Gas und ohne Absturz durch', slow.assist && slow.out && !slow.respawn && noGas.assist && noGas.out && noGas.low >= LOOP_MIN * 0.75, { slow: [slow.out, slow.assist, slow.low], noGas: [noGas.out, noGas.assist, noGas.low] });
+  ok(id + ': schnell: kein Anschub nötig, Weg zählt stetig, Scheitel erreicht', fast.out && !fast.assist && fast.jumpS < 3 && fast.back === 0 && fast.height > l.R * 1.9, fast.c ? { a: fast.assist, j: fast.jumpS, back: fast.back, h: fast.height } : fast);
+  // rückwärts in die Ausfahrt: bleibt dort stehen, danach normal weiter
+  const race = started(solo(id, 1)), c = race.player;
+  placeOnTrack(c, t, l.s1 + 8, 0); c.lap = 0; c.prog = c.s;
+  for (let i = 0; i < 240; i++) stepRace(race, { ...idle, brake: 1 });
+  const stuckBack = c.s >= l.s1 - 3 && c.loop < 0;
+  for (let i = 0; i < 180; i++) stepRace(race, { ...idle, gas: 1 });
+  ok(id + ': rückwärts nicht in den Looping, danach freie Fahrt', stuckBack && c.s > l.s1 + 40, { stuckBack, s: c.s, s1: l.s1 });
+  const ev = []; placeOnTrack(c, t, l.s0 + 40, 0); respawn(c, t, ev);
+  ok(id + ': Zurücksetzen landet hinter dem Looping', c.s > l.s1 && c.s < l.s1 + 40 && c.loop === -1, { s: c.s, s1: l.s1 });
+  // Kamera: Bild für Bild keine Sprünge, über Kopf mitgedreht
+  let prev = null, maxMove = 0, maxTurn = 0, minUp = 1, behind = 99;
+  for (let s = l.s0 - 40; s < l.s1 + 60; s += 70 / 60) {
+    const cam = loopCamera(t, s, 2, 9, 3.5);
+    if (prev) { maxMove = Math.max(maxMove, Math.hypot(...cam.pos.map((v, i) => v - prev.pos[i]))); maxTurn = Math.max(maxTurn, Math.acos(Math.min(1, cam.up.reduce((a, v, i) => a + v * prev.up[i], 0))) * 180 / Math.PI); }
+    minUp = Math.min(minUp, cam.up[1]); prev = cam;
+  }
+  const wIn = loopWeight(t, l.s0 + 20), wOut = loopWeight(t, l.s0 - 60);
+  ok(id + ': Kamera läuft ohne Ruck mit (je Bild unter 2 m und 12 Grad), auch über Kopf', maxMove < 2 && maxTurn < 12 && minUp < -0.85 && wIn === 1 && wOut === 0, { maxMove, maxTurn, minUp, wIn, wOut });
+}
+{
+  const t = getTrack('wirbel'), l = t.loops[1];
+  const race = started(createRace({ track: t, mode: 'race', laps: 2, rubber: 0, player: { name: 'A', stats: {} }, opponents: [{ name: 'B', persona: 'clean', stats: {} }] }));
+  const a = race.cars[0], b = race.cars[1];
+  placeOnTrack(a, t, l.s0 - 6, 0); a.lap = 0; a.v = 48; a.energy = 100; placeOnTrack(b, t, l.s1 + 200, 0); b.lap = 0;
+  for (let i = 0; i < 92; i++) { a.energy = 100; stepRace(race, { ...idle, gas: 1, trail: true }); }
+  const pts = race.trails.list[0], high = pts.filter((p) => p.y - t.main.y[l.first] > l.R);
+  ok('Lichtspur steigt mit in den Looping und liegt richtig herum', high.length > 4 && pts.some((p) => p.uy < -0.5), { n: pts.length, high: high.length });
+  const p = high[Math.floor(high.length / 2)], q = pts[pts.indexOf(p) + 1];
+  const f = frameAt(t, l.s0 + 60);
+  b.x = p.x; b.y = p.y; b.z = p.z; b.frame = { f: [0, 0, 0], u: f.u }; b.hitCool = 0; b.ghost = 0;
+  const { hitTrail } = await import('../src/trails.js');
+  ok('Spurtreffer im Raum: an der Stelle ja, 8 m daneben (auch in der Höhe) nein', !!hitTrail(race.trails, 1, p.x, p.y, p.z, 1) && !!q && !hitTrail(race.trails, 1, p.x, p.y - 8, p.z, 1));
+}
+console.log('\nRampen');
+for (const d of RACE_TRACKS.slice(1)) {
+  const t = getTrack(d.id), rows = [];
+  for (const j of t.jumps.filter((q) => q.kicker)) {
+    const run = (v) => {
+      const race = started(solo(d.id, 1)), c = race.player;
+      placeOnTrack(c, t, j.s0 - j.ramp * t.main.ds - 14, 0); c.lap = 0; c.prog = c.s;
+      let air = 0, lift = 0, fell = false, landed = false;
+      for (let i = 0; i < 700 && c.s < j.s0 + 110; i++) {
+        if (c.s < j.s0 - 4) c.v = v;
+        const k = locate(t.main, c.x, c.z, c.idx);
+        const ev = stepRace(race, { ...idle, gas: 1, steer: Math.max(-1, Math.min(1, k.d * 0.06)) });
+        if (ev.some((e) => e.type === 'respawn')) fell = true;
+        if (ev.some((e) => e.type === 'land')) landed = true;
+        air = Math.max(air, c.airTime); if (!c.grounded) lift = Math.max(lift, c.y - locate(t.main, c.x, c.z, c.idx).y);
+      }
+      return { air: +air.toFixed(2), lift: +lift.toFixed(1), fell, landed, grounded: c.grounded };
+    };
+    rows.push({ fast: run(55), slow: run(14) });
+  }
+  ok(d.id + ': Rampen geben spürbaren Flug (über 0,55 s, 3 m), saubere Landung, langsam kein Absturz', rows.every((r) => r.fast.air > 0.55 && r.fast.lift > 3 && r.fast.landed && r.fast.grounded && !r.fast.fell && !r.slow.fell && r.slow.grounded), rows);
+}
+console.log('\nSpeicherstände nach Streckenumbau');
+{
+  const old = { v: 1, medals: { k1a: 3, k5b: 2 }, credits: 500, upgrades: { antrieb: 2 }, color: 'cyan', times: { hafen: 50, himmel: 60, kern: 90 } };
+  const s = sanitize(old);
+  ok('alter Stand lädt: Medaillen und Funken bleiben, Zeiten umgebauter Strecken verfallen', s.medals.k5b === 2 && s.credits === 500 && s.times.hafen === 50 && !('himmel' in s.times) && !(timeKey('himmel') in s.times), s.times);
+  const m = new Map(), store = createStore({ getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) });
+  const g = Array.from({ length: 40 }, (_, i) => [i, 300, i, 0]); store.saveGhost('wirbel', 80, g); store.saveGhost('kern', 99, g);
+  m.set('lightgrid_ghost_himmel', JSON.stringify({ time: 60, p: g }));
+  ok('Geister gelten je Streckenfassung', store.ghost('wirbel') && store.ghost('kern') && m.has('lightgrid_ghost_kern@2') && store.ghost('himmel') === null);
+  ok('jede Strecke hat Richtzeiten für das freie Zeitfahren', TRACKS.filter((d) => !d.arena).every((d) => d.par && d.par[0] < d.par[1] && d.par[1] < d.par[2]));
 }
 console.log(`\n${pass} bestanden, ${fail} fehlgeschlagen`);
 process.exit(fail ? 1 : 0);

@@ -13,9 +13,12 @@ try {
     await p.reload({ waitUntil: 'load' }); await p.waitForFunction(() => window.__game); await sleep(800);
     console.log(`\nStufe ${quality}, Grafik: ${(await p.evaluate(() => window.__game.view())).gpu}`);
     const rows = [];
-    for (const [mode, track] of [['race', 'hafen'], ['race', 'schlucht'], ['race', 'glasfaser'], ['race', 'sprungwerk'], ['race', 'nadel'], ['race', 'himmel'], ['race', 'kern'], ['arena', 'ring'], ['arena', 'quader']]) {
+    for (const [mode, track] of [['race', 'hafen'], ['race', 'schlucht'], ['race', 'glasfaser'], ['race', 'sprungwerk'], ['race', 'nadel'], ['race', 'himmel'], ['race', 'kern'], ['race', 'wirbel'], ['arena', 'ring'], ['arena', 'quader']]) {
       await p.evaluate((m, t) => { window.__test.free(m, t, 5); window.__test.skipCount(); window.__test.auto('daredevil'); }, mode, track);
-      await sleep(1500); await p.evaluate(() => window.__test.frames());
+      await sleep(1500);
+      // auf Looping-Strecken kurz vor dem ersten Looping messen, damit er im Bild ist
+      await p.evaluate(() => { const r = window.__test.race(), t = r.track; if (!t.loops.length) return; const P = t.main, c = r.player, i = t.loops[0].first - 60; Object.assign(c, { x: P.x[i], z: P.z[i], y: P.y[i], h: P.h[i], idx: i, s: i * P.ds, path: -1, v: 45, lap: 0, loop: -1, frame: null }); });
+      await p.evaluate(() => window.__test.frames());
       let calls = 0, tris = 0;
       for (let i = 0; i < (mode === 'arena' ? 5 : 14); i++) { await sleep(700); const v = await p.evaluate(() => window.__game.view()); calls = Math.max(calls, v.calls); tris = Math.max(tris, v.triangles); }
       const m = stats(await p.evaluate(() => window.__test.frames())), v = await p.evaluate(() => window.__game.view());

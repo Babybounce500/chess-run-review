@@ -1,6 +1,6 @@
 # Lichtrausch
 
-Neon-Rennabenteuer im Browser: Lichtrenner, Lichtspuren als Waffe, sieben Strecken, zwei Arenen und eine
+Neon-Rennabenteuer im Browser: Lichtrenner, Lichtspuren als Waffe, acht Strecken mit Loopings und Rampen, zwei Arenen und eine
 Kampagne in sechs Kapiteln. Statisch, ohne Build, three.js 0.160.0 liegt lokal in `vendor/`.
 Figuren, Namen, Strecken, Grafik und Töne sind erfunden bzw. werden im Code erzeugt.
 

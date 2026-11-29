@@ -36,9 +36,11 @@ export function createHud(root) {
       for (const [x, z, pr] of track.arena.pillars) { const [a, c] = tf(x, z); g.beginPath(); g.arc(a, c, pr * k, 0, 7); g.stroke(); }
       return;
     }
-    const draw = (P, color, w) => { g.beginPath(); for (let i = 0; i <= (P.closed ? P.n : P.n - 1); i++) { const j = P.idx(i); const [a, c] = tf(P.x[j], P.z[j]); i ? g.lineTo(a, c) : g.moveTo(a, c); } g.strokeStyle = color; g.lineWidth = w; g.stroke(); };
+    const draw = (P, color, w) => { g.beginPath(); for (let i = 0; i <= (P.closed ? P.n : P.n - 1); i++) { const j = P.idx(i); if (P.loop[j] >= 0) continue; const [a, c] = tf(P.x[j], P.z[j]); i ? g.lineTo(a, c) : g.moveTo(a, c); } g.strokeStyle = color; g.lineWidth = w; g.stroke(); };
     for (const br of track.branches) { g.setLineDash([6, 5]); draw(br.path, '#ffd23c', 4); g.setLineDash([]); }
     draw(track.main, 'rgba(255,255,255,0.18)', 12); draw(track.main, track.theme.edge, 4);
+    // Loopings als Ring auf der Bahn
+    for (const l of track.loops) { const [a, c] = tf((l.ex + l.hx) / 2, (l.ez + l.hz) / 2); g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(a, c, 8, 0, 7); g.stroke(); }
     const [sx, sy] = tf(track.main.x[0], track.main.z[0]); g.fillStyle = '#fff'; g.fillRect(sx - 6, sy - 3, 12, 6);
   }
 

@@ -129,7 +129,8 @@ export function stepRace(race, playerInput = NONE, dt = DT) {
   // Treffer an Lichtspuren
   cars.forEach((c, i) => {
     if (c.out || c.ghost > 0 || c.hitCool > 0) return;
-    const hit = hitTrail(race.trails, i, c.x + Math.sin(c.h) * 1.2, c.y, c.z + Math.cos(c.h) * 1.2, 0.9, track.arena ? 7 : -1);
+    const nose = c.frame ? c.frame.f : [Math.sin(c.h), 0, Math.cos(c.h)];
+    const hit = hitTrail(race.trails, i, c.x + nose[0] * 1.2, c.y + nose[1] * 1.2, c.z + nose[2] * 1.2, c.frame ? 1.1 : 0.9, track.arena ? 7 : -1);
     if (!hit) return;
     const owner = cars[hit.owner];
     if (owner !== c) owner.kills++;

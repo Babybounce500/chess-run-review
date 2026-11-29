@@ -1,6 +1,6 @@
 // Speichern in localStorage (Präfix lightgrid_). Alles wird beim Laden geprüft; drei Plätze, Export und Import.
 import { EVENTS, UPGRADES, MAX_LEVEL, COLORS } from './campaign.js';
-import { TRACKS } from './tracks.js';
+import { TRACKS, timeKey } from './tracks.js';
 
 export const PREFIX = 'lightgrid_';
 export const SLOTS = 3;
@@ -19,7 +19,7 @@ export function sanitize(raw) {
   const out = freshProgress(), medals = obj(raw.medals), up = obj(raw.upgrades), times = obj(raw.times);
   for (const e of EVENTS) if (own(medals, e.id)) { const m = Math.round(num(medals[e.id], 0, 3)); if (m) out.medals[e.id] = m; }
   for (const u of UPGRADES) if (own(up, u.id)) { const l = Math.round(num(up[u.id], 0, MAX_LEVEL)); if (l) out.upgrades[u.id] = l; }
-  for (const t of TRACKS) if (own(times, t.id)) { const v = num(times[t.id], 5, 3600); if (v) out.times[t.id] = v; }
+  for (const t of TRACKS) { const k = timeKey(t.id); if (own(times, k)) { const v = num(times[k], 5, 3600); if (v) out.times[k] = v; } }
   out.credits = Math.round(num(raw.credits, 0, 999999));
   out.color = COLORS.some((c) => c.id === raw.color) ? raw.color : 'cyan';
   out.wins = Math.round(num(raw.wins, 0, 1e6)); out.races = Math.round(num(raw.races, 0, 1e6));
@@ -67,8 +67,8 @@ export function createStore(storage) {
     },
     settings() { return sanitizeSettings(json('settings')); },
     saveSettings(s) { set('settings', JSON.stringify(sanitizeSettings(s))); },
-    ghost(track) { const g = json('ghost_' + track); return g && validGhost(g.p) && Number.isFinite(g.time) ? g : null; },
-    saveGhost(track, time, p) { if (validGhost(p)) set('ghost_' + track, JSON.stringify({ time, p })); }
+    ghost(track) { const g = json('ghost_' + timeKey(track)); return g && validGhost(g.p) && Number.isFinite(g.time) ? g : null; },
+    saveGhost(track, time, p) { if (validGhost(p)) set('ghost_' + timeKey(track), JSON.stringify({ time, p })); }
   };
   return api;
 }

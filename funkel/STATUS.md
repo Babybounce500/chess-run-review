@@ -1,5 +1,7 @@
 # Funkel und der Klangwald: Stand
 
+**29.11.2026: Rückweg von der Insel und hellere Stufe Hoch veröffentlicht.** Browser-Test 98/98, Leistungstest 9/9.
+
 Schritt 1 "Bewegungsprobe" (nur dieser Schritt ist beauftragt). Stufe 1 wurde nicht begonnen. Auf Wunsch des Nutzers veröffentlicht, zuletzt am 29.11.2026.
 
 ## Erledigt
