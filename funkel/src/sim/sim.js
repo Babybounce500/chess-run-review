@@ -29,7 +29,7 @@ export function createGame(room = ROOM) {
   const cp = room.checkpoints[0];
   return {
     room: room.name, tick: 0, time: 0, started: false, finished: false, finishTime: 0,
-    cp: 0, got: room.seeds.map(() => false), count: 0, gold: 0, falls: 0,
+    cp: 0, got: room.seeds.map(() => false), count: 0, gold: 0, falls: 0, assisted: false,
     p: freshPlayer(cp),
     crate: { x: room.crate.x, y: room.crate.y, vy: 0 },
     target: { hits: 0, wobble: 0 },
@@ -110,7 +110,24 @@ function collect(s, room, i) {
   if (s.got[i]) return;
   s.got[i] = true; s.count++; const g = !!room.seeds[i].gold; if (g) s.gold++;
   emit(s, g ? 'secret' : 'seed', { i, n: s.count });
-  if (s.count === room.seeds.length && !s.finished) { s.finished = true; s.finishTime = s.time; emit(s, 'finish', { time: s.time }); }
+  // Geschafft ist der Raum mit allen Klangsamen; die Verstecke sind Zugabe
+  if (!s.finished && room.seeds.every((q, k) => q.gold || s.got[k])) { s.finished = true; s.finishTime = s.time; emit(s, 'finish', { time: s.time }); }
+}
+
+// Nächstes Ziel: erst die Klangsamen, danach die Verstecke. Mit "from" der nächstgelegene, sonst der erste im Raum
+export function nextMissing(s, room = ROOM, from = null) {
+  const open = room.seeds.map((q, i) => i).filter((i) => !s.got[i]);
+  const normal = open.filter((i) => !room.seeds[i].gold), list = normal.length ? normal : open;
+  if (!list.length) return -1;
+  const rank = from ? (i) => Math.hypot(room.seeds[i].x - from.x, room.seeds[i].y - from.y) : (i) => (room.seeds[i].cp || 0) * 1000 + room.seeds[i].x;
+  return list.reduce((a, b) => (rank(b) < rank(a) ? b : a));
+}
+// Reise zum Lichtpunkt vor dem ersten fehlenden Samen; ein solcher Lauf zählt nicht als Bestzeit
+export function travel(s, room = ROOM) {
+  const i = nextMissing(s, room);
+  if (i < 0) return false;
+  s.events = []; s.cp = room.seeds[i].cp || 0; s.assisted = true; respawn(s, room, true);
+  return true;
 }
 
 export function respawn(s, room = ROOM, resetCrate = false) {
@@ -158,6 +175,9 @@ export function step(s, input, room = ROOM) {
       emit(s, 'punch');
     }
   }
+
+  // Gehaltener Arm greift in der Luft den nächsten Ring, sobald er in Reichweite kommt (nicht den eben losgelassenen)
+  if (arm && !armDown && !p.ground && (!p.arm || p.arm.mode === 'punch')) { const ri = ringCandidate(s, room); if (ri >= 0 && ri !== p.ringLast) startSwing(s, room, ri); }
 
   if (p.arm && p.arm.mode === 'ring') { swing(s, room, inX, arm, jumpDown, solids); finishTick(s, room); return s; }
 
@@ -227,7 +247,7 @@ export function step(s, input, room = ROOM) {
       p.vy = jump ? C.BOUNCE_HIGH : C.BOUNCE; leave(p); p.jumping = false; p.air = 1; p.glideArmed = false; p.buffer = 0; if (p.arm && p.arm.mode === 'pull') p.arm = null; emit(s, 'bounce', { id: f.id, high: jump });
     }
   }
-  if (p.ground) { if (!wasGround && fallSpeed < -6) emit(s, 'land', { v: -fallSpeed }); p.air = 1; p.glideArmed = false; p.gliding = false; p.sliding = false; p.jumping = false; p.wall = 0; p.wallCoyote = 0; p.lock = 0; }
+  if (p.ground) { if (!wasGround && fallSpeed < -6) emit(s, 'land', { v: -fallSpeed }); p.ringLast = -1; p.air = 1; p.glideArmed = false; p.gliding = false; p.sliding = false; p.jumping = false; p.wall = 0; p.wallCoyote = 0; p.lock = 0; }
   if (p.vy <= 0) p.jumping = false;
 
   if (p.arm) { if (p.arm.mode === 'punch') punch(s, room, arm); else if (p.arm.mode === 'pull') pull(s, room, arm); }

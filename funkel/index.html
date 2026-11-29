@@ -17,12 +17,13 @@
 <noscript><p>Dieses Spiel braucht JavaScript.</p></noscript>
 
 <header id="hud" hidden>
-  <div class="chip"><span class="label">Klangsamen</span> <b id="seedCount">0 / 29</b></div>
+  <div class="chip"><span class="label">Klangsamen</span> <b id="seedCount">0 / 26</b></div>
   <div class="chip"><span class="label">Verstecke</span> <b id="goldCount">0 / 3</b></div>
   <div class="chip"><b id="clock">0:00.0</b></div>
   <button id="btnMenu" type="button">Menü</button>
 </header>
 <p id="hint" hidden></p>
+<div id="pointer" hidden aria-hidden="true"><i>➤</i><b></b></div>
 <pre id="stats" hidden></pre>
 
 <aside id="legend" hidden>
@@ -31,7 +32,7 @@
     <dt>← → / A D</dt><dd>Laufen</dd>
     <dt>Leertaste / K</dt><dd>Springen, in der Luft nochmal</dd>
     <dt>halten</dt><dd>Nach dem Luftsprung: Gleiten</dd>
-    <dt>J / X / Shift</dt><dd>Arm: schlagen, ziehen, Ring greifen</dd>
+    <dt>J / X / Shift</dt><dd>Arm: schlagen, ziehen, Ring (halten)</dd>
     <dt>↑ + Arm</dt><dd>Nach oben schlagen</dd>
     <dt>↓ + Sprung</dt><dd>Durch Zweige fallen</dd>
     <dt>R · Esc</dt><dd>Zum Lichtpunkt · Pause</dd>
@@ -44,7 +45,7 @@
   <div class="card">
     <p class="kicker">Bewegungsprobe</p>
     <h1>Funkel <small>und der Klangwald</small></h1>
-    <p>Der Wald hat seine Musik verloren. Probiere in der Lichtung alles aus und sammle die <b>29 Klangsamen</b>. Drei sind gut versteckt.</p>
+    <p>Der Wald hat seine Musik verloren. Probiere in der Lichtung alles aus und sammle die <b>26 Klangsamen</b>. Dazu gibt es drei geheime Verstecke.</p>
     <button id="btnStart" type="button" class="primary">Los geht's</button>
     <p id="bestStart" class="quiet"></p>
   </div>
@@ -66,8 +67,10 @@
     <label><input id="optSound" type="checkbox"> Töne</label>
     <label><input id="optStats" type="checkbox"> Bilder pro Sekunde und Ladegröße</label>
     <label class="desk"><input id="optLegend" type="checkbox"> Tastenlegende</label>
+    <label><input id="optPointer" type="checkbox"> Wegweiser zu fehlenden Samen</label>
     <div class="row">
       <button id="btnCheckpoint" type="button">Zum Lichtpunkt</button>
+      <button id="btnTravel" type="button">Zum fehlenden Samen</button>
       <button id="btnRestart" type="button">Raum neu starten</button>
     </div>
   </div>
@@ -76,6 +79,7 @@
 <section id="finish" hidden role="status">
   <h2>Alle Klangsamen gesammelt!</h2>
   <p id="finishTime"></p>
+  <p id="finishGold" class="quiet"></p>
   <div class="row"><button id="btnAgain" type="button" class="primary">Nochmal</button><button id="btnContinue" type="button">Weiterspringen</button></div>
 </section>
 

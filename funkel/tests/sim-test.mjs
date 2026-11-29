@@ -1,5 +1,5 @@
 // Logik-Tests ohne Browser: Messwerte, Erreichbarkeit, 1000 Zufallsläufe.   node tests/sim-test.mjs
-import { createGame, step, respawn, playerBox, crateBox, C, HZ, moverAt } from '../src/sim/sim.js';
+import { createGame, step, respawn, travel, nextMissing, playerBox, crateBox, C, HZ, moverAt } from '../src/sim/sim.js';
 import { ROOM } from '../src/sim/room.js';
 import { createBot, playAll } from './bot.mjs';
 import { createAuto } from '../src/ui/auto.js';
@@ -98,6 +98,36 @@ let bot = null;
     const json = createGame(ROOM); let copy = json; bot.log.forEach((l, i) => { step(copy, { x: l[0], y: l[1], jump: !!l[2], arm: !!l[3] }, ROOM); if (i % 97 === 0) copy = JSON.parse(JSON.stringify(copy)); });
     ok('Zustand ist reines JSON (Speichern und Weiterrechnen)', JSON.stringify(copy) === JSON.stringify(s));
   }
+}
+
+console.log('Ring mit gehaltenem Arm, Wegweiser, Ziel ohne Verstecke');
+{
+  const edge = () => { const s = createGame(ROOM); s.cp = 2; Object.assign(s.p, { x: 36.8, y: 9.5 }); run(s, ROOM, 3, N); return s; };
+  for (const from of [37, 37.8, 38.4]) {
+    const s = edge(); let got = false;
+    for (let t = 0; t < 120 && !got && !s.p.dead; t++) { step(s, { ...N, x: 1, arm: s.p.x >= from, jump: s.p.x > 38.3 }, ROOM); got = !!s.p.arm && s.p.arm.mode === 'ring'; }
+    ok('Arm schon ab x=' + from + ' gehalten: Ring wird in der Luft gegriffen', got, s.p);
+  }
+  // Mit gehaltenem Arm abspringen: der zweite Ring wird von selbst gegriffen, nicht noch einmal der erste
+  const s = edge(); const grabs = []; let hang = 0;
+  for (let t = 0; t < 600 && grabs.length < 2 && !s.p.dead; t++) {
+    const ring = !!s.p.arm && s.p.arm.mode === 'ring'; hang = ring ? hang + 1 : 0;
+    const leapNow = ring && hang > 30 && s.p.arm.th > 0.5 && s.p.arm.w > 0.5;
+    step(s, { ...N, x: ring ? (s.p.vx >= 0 ? 1 : -1) : 1, arm: s.p.x > 38.4 || grabs.length > 0, jump: ring ? leapNow : s.p.x > 38.2 && grabs.length === 0 }, ROOM);
+    for (const e of s.events) if (e.type === 'grab' && e.what === 'ring') grabs.push(e.i);
+  }
+  ok('Arm halten: erst Ring 1, dann Ring 2', grabs.join() === '0,1', grabs);
+  const g = createGame(ROOM); run(g, ROOM, 3, N); run(g, ROOM, 60, { ...N, arm: true }); ok('Am Boden greift der gehaltene Arm nichts von selbst', !g.p.arm || g.p.arm.mode !== 'ring');
+  const f = createGame(ROOM); const last = 25; ROOM.seeds.forEach((q, i) => { if (!q.gold && i !== last) f.got[i] = true; }); f.count = 25;
+  Object.assign(f.p, { x: ROOM.seeds[last].x, y: ROOM.seeds[last].y - 0.5 }); step(f, N, ROOM);
+  ok('Alle 26 Klangsamen ohne Verstecke: geschafft', f.finished && f.gold === 0, [f.finished, f.count]);
+  ok('Danach zeigt der Wegweiser auf ein Versteck', ROOM.seeds[nextMissing(f, ROOM, f.p)].gold === true);
+  const w = createGame(ROOM); w.got = w.got.map((v, i) => i !== 12 && i !== 27); w.count = 27; w.cp = 4;
+  ok('Wegweiser nennt zuerst den normalen Samen', nextMissing(w, ROOM, { x: 28, y: 13 }) === 12);
+  ok('Reise geht zum passenden Lichtpunkt und zählt als Hilfe', travel(w, ROOM) && w.cp === 1 && w.p.x === ROOM.checkpoints[1].x && w.assisted, [w.cp, w.p.x]);
+  ok('Jeder Samen hat einen gültigen Lichtpunkt', ROOM.seeds.every((q) => ROOM.checkpoints[q.cp]));
+  const behind = ROOM.seeds.map((q, i) => i).filter((i) => !ROOM.seeds[i].gold && ROOM.checkpoints[ROOM.seeds[i].cp].x > ROOM.seeds[i].x + 0.5);
+  ok('Kein Lichtpunkt liegt hinter seinem Klangsamen', behind.length === 0, behind);
 }
 
 console.log('1000 Zufallsläufe: nie durch Boden oder Wände');

@@ -17,6 +17,10 @@ button[aria-pressed="true"] { background: var(--mint); color: #12203a; border-co
 #hud b { color: var(--gold); }
 #btnMenu { margin-left: auto; pointer-events: auto; background: var(--panel); border-radius: 999px; min-height: 38px; padding: 6px 14px; }
 #hint { position: fixed; z-index: 4; top: calc(56px + var(--top)); left: 50%; transform: translateX(-50%); width: max-content; max-width: min(560px, calc(100% - 20px)); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 6px 14px; text-align: center; font-size: 14px; pointer-events: none; }
+#pointer { position: fixed; z-index: 5; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+#pointer i { position: absolute; left: -17px; top: -17px; width: 34px; height: 34px; display: grid; place-items: center; font-style: normal; font-size: 17px; color: #12203a; background: var(--mint); border-radius: 50%; box-shadow: 0 0 14px rgba(125, 255, 224, 0.8); }
+#pointer.gold i { background: var(--gold); box-shadow: 0 0 14px rgba(255, 207, 77, 0.8); }
+#pointer b { position: absolute; left: -30px; top: 18px; width: 60px; text-align: center; font-size: 12px; text-shadow: 0 0 4px #000, 0 0 4px #000; }
 #stats { position: fixed; z-index: 6; right: calc(8px + var(--right)); top: calc(108px + var(--top)); font: 12px/1.45 ui-monospace, Consolas, monospace; background: rgba(0, 0, 0, 0.55); border-radius: 8px; padding: 5px 9px; text-align: right; white-space: pre-wrap; max-width: calc(100% - 16px); pointer-events: none; }
 
 #legend { position: fixed; z-index: 4; left: calc(10px + var(--left)); bottom: calc(10px + var(--bottom)); width: 330px; max-width: calc(100% - 20px); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; font-size: 13px; }

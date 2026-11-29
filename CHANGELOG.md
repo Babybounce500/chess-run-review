@@ -1,5 +1,8 @@
 # Änderungsprotokoll
 
+## 2026-11-29 (Funkel Ringe und Wegweiser)
+- Funkel: Ringe greifen mit gehaltenem Arm, berichtigte Hinweise, Wegweiser zu fehlenden Samen, geschafft auch ohne Verstecke.
+
 ## 2026-11-29 (Lichtrausch)
 - Neu: Lichtrausch, Lichtrennen mit sieben Strecken, zwei Arenen und Kampagne.
 

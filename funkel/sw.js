@@ -2,7 +2,7 @@
    damit Updates sofort ankommen; ohne Netz (oder nach 4 s) die gespeicherte Fassung.
    VERSION und SHELL werden von tools/update-sw.mjs geschrieben. */
 const PREFIX = 'funkel-';
-const VERSION = PREFIX + 'ebb74d3a3d';
+const VERSION = PREFIX + 'dec811c71b';
 const SHELL = ["./","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable.png","index.html","manifest.webmanifest","src/main.js","src/sim/room.js","src/sim/sim.js","src/ui/audio.js","src/ui/auto.js","src/ui/controls.js","src/ui/gpu.js","src/view/hero.js","src/view/view.js","src/view/world.js","style.css","vendor/babylon.js"];
 self.addEventListener('install', (e) => {
   // 'no-cache' fragt beim Server nach, lädt aber Unverändertes nicht doppelt

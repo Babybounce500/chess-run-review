@@ -2,6 +2,9 @@
 // Jede Fläche hat eine id, damit die Tests prüfen können, dass sie wirklich erreichbar ist.
 const box = (id, x0, x1, y0, y1, extra = {}) => ({ id, x: x0, y: y0, w: x1 - x0, h: y1 - y0, ...extra });
 
+// Je Samen der Lichtpunkt, von dem aus man ihn erreicht (Reihenfolge wie in "seeds")
+const CP = [0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 0, 1, 4];
+
 export const ROOM = {
   name: 'Probenlichtung',
   minX: 0, maxX: 92, minY: -6, maxY: 22, killY: -5,
@@ -45,8 +48,8 @@ export const ROOM = {
     { x0: 12, x1: 16, y0: -1, y1: 8, text: 'In der Luft nochmal springen. Runter + Sprung fällt durch Zweige.' },
     { x0: 16, x1: 24, y0: -5, y1: 10, text: 'Spring aufs Floß.' },
     { x0: 24, x1: 28, y0: -1, y1: 6, text: 'Auf die Federpflanze fallen und Sprung halten: extra hoch.' },
-    { x0: 31.5, x1: 36, y0: -1, y1: 12, text: 'Leuchtende Rinde: dagegen springen und dort wieder Sprung. Hin und her.' },
-    { x0: 36, x1: 52, y0: 5, y1: 20, text: 'Arm halten greift den Ring. Schwingen, dann Sprung zum Abstoßen.' },
+    { x0: 31.5, x1: 36, y0: -1, y1: 12, text: 'Leuchtende Rinde: Richtung rechts halten und bei jeder Berührung neu Sprung drücken.' },
+    { x0: 36, x1: 52, y0: 5, y1: 20, text: 'Springen und Arm halten greift den Ring. Vorn Sprung drücken, dann Sprung nochmal halten: der Schirm trägt dich.' },
     { x0: 56, x1: 65, y0: -1, y1: 13, text: 'Der Aufzug bringt dich hinauf.' },
     { x0: 65, x1: 70, y0: 10, y1: 18, text: 'Abspringen, nochmal Sprung drücken und halten: der Schirm gleitet.' }
   ],
@@ -62,5 +65,5 @@ export const ROOM = {
     { x: 1, y: 7.2, gold: true, name: 'Ast über der Wiese' },
     { x: 28.2, y: 13, gold: true, name: 'Nest in der Krone' },
     { x: 87.6, y: 5.9, gold: true, name: 'Schwebende Insel' }
-  ].map((s) => (Array.isArray(s) ? { x: s[0], y: s[1] } : s))
+  ].map((s, i) => ({ ...(Array.isArray(s) ? { x: s[0], y: s[1] } : s), cp: CP[i] }))
 };

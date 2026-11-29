@@ -1,6 +1,6 @@
 # Funkel und der Klangwald: Stand
 
-Schritt 1 "Bewegungsprobe" (nur dieser Schritt ist beauftragt). Stufe 1 wurde nicht begonnen. Nichts veröffentlicht.
+Schritt 1 "Bewegungsprobe" (nur dieser Schritt ist beauftragt). Stufe 1 wurde nicht begonnen. Auf Wunsch des Nutzers veröffentlicht, zuletzt am 29.11.2026.
 
 ## Erledigt
 - Spiellogik ohne Browser (src/sim), Raum als Daten
@@ -23,6 +23,16 @@ Frühere Messung bei zu 100 % ausgelastetem Rechner (vor dem Feinschliff): Mitte
 5 s 29,6 (Prüfung damals nicht bestanden). Die neuen Zahlen entstanden bei geringerer Last; welcher
 Anteil auf den Feinschliff entfällt, ist nicht getrennt gemessen. Unter hoher Fremdlast kann es ruckeln.
 
+## Nachbesserung 29.11.2026 (nach Rückmeldung: "komme nicht weiter")
+- Gehaltener Arm greift Ringe in der Luft, auch den nächsten nach dem Absprung (nicht den eben losgelassenen)
+- Hinweise für Rindenschacht und Ringe berichtigt
+- Wegweiser am Bildrand zum nächsten fehlenden Samen (abschaltbar), Menüpunkt "Zum fehlenden Samen" (zählt dann nicht als Bestzeit)
+- Geschafft mit 26 Klangsamen; die drei Verstecke sind Zugabe. Ergebnistafel erscheint nach der Landung
+- Logik-Tests 54 von 54, Browser-Test 98 von 98, Leistungstest 9 von 9
+
 ## Offen
+- Der Wegweiser zeigt Luftlinie, nicht den Weg
+- Ob alle Abschnitte rückwärts begehbar sind, ist nicht vollständig geprüft (dafür gibt es die Reise zum Samen)
+- Weiterhin nur ein Raum ohne Gegner
 - Nicht geprüft: echtes Handy, echtes Gamepad, andere Browser als Chrome, Klang mit den Ohren
 - Geschmackssache: Versteck 1 ist auch ohne Kistenziehen erreichbar (vom Zweig oder von der Kiste am Startplatz)

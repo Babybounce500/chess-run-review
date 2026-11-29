@@ -74,6 +74,24 @@ try {
   const keys = await p.evaluate(() => Object.keys(localStorage)); ok('Alle Speichereinträge beginnen mit funkel_', keys.length >= 3 && keys.every((k) => k.startsWith('funkel_')), keys);
   await p.click('#btnAgain'); await sleep(200); ok('Nochmal: alles zurück, Bestzeit bleibt', (await sim(p)).count === 0 && !(await shell(p)).finish && (await shell(p)).best === sh.best);
 
+  console.log('Wegweiser, Reise zum Samen, Ziel ohne Verstecke');
+  const pointer = () => p.$eval('#pointer', (e) => { const r = e.querySelector('i').getBoundingClientRect(); return { on: !e.hidden, text: e.querySelector('b').textContent, x: r.left, y: r.top, r: r.right, b: r.bottom }; });
+  // nur Samen 12 (Rindenschacht) fehlt, Figur steht weit rechts davon
+  await p.evaluate(() => window.__game.grant(12)); await place(p, 66, 11, { ground: true }); await p.keyboard.down('ArrowRight'); await sleep(60); await p.keyboard.up('ArrowRight'); await sleep(600);
+  let at = await pointer(); ok('Wegweiser am Bildrand mit Entfernung', at.on && /^\d+ m$/.test(at.text) && at.x >= 0 && at.r <= 1280 && at.y >= 60 && at.b <= 720, at);
+  await shot(p, '09-wegweiser-1280');
+  await p.keyboard.press('Escape'); await sleep(100); await p.click('#optPointer'); await p.click('#btnResume'); await sleep(300); ok('Wegweiser abschaltbar', !(await pointer()).on);
+  await p.keyboard.press('Escape'); await sleep(100); await p.click('#optPointer'); await p.click('#btnTravel'); await sleep(600);
+  let st = await sim(p); ok('Zum fehlenden Samen: am Lichtpunkt davor', st.cp === 1 && st.assisted && Math.abs(st.p.x - ROOM.checkpoints[1].x) < 0.2, [st.cp, st.p.x]);
+  const bestBefore = (await shell(p)).best; await place(p, 34.5, 5.4, { ground: false });
+  const done = await until(async () => (await shell(p)).finish, 6000, 'ende mit Hilfe');
+  ok('Letzter Samen nach Reise: Ende, keine neue Bestzeit', !!done && (await shell(p)).best === bestBefore && /Reisehilfe/.test(await p.$eval('#finishTime', (e) => e.textContent)), await p.$eval('#finishTime', (e) => e.textContent));
+  await p.click('#btnAgain'); await sleep(200);
+  await p.evaluate(() => window.__game.grant(0, 26, 27, 28)); await place(p, 3.4, 0, { ground: true }); await p.keyboard.down('ArrowRight');
+  const noGold = await until(async () => (await shell(p)).finish, 5000, 'ende ohne verstecke'); await p.keyboard.up('ArrowRight');
+  ok('Geschafft auch ohne Verstecke, mit Hinweis darauf', !!noGold && /0 von 3/.test(await p.$eval('#finishGold', (e) => e.textContent)) && (await p.$eval('#seedCount', (e) => e.textContent)) === '26 / 26', await p.$eval('#seedCount', (e) => e.textContent));
+  await shot(p, '07b-ohne-verstecke');
+
   clean(p, 'Desktop');
   await p.ctx.close();
 
