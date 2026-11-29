@@ -1,5 +1,8 @@
 # Änderungsprotokoll
 
+## 2026-11-29 (Neon Bay Navigation)
+- Neon Bay: Navigation zum Missionsziel mit gelbem Weg auf der Karte, gelben Winkeln auf der Straße und Lichtsäule am Ziel.
+
 ## 2026-11-29 (Eleven Nights Spielerfiguren)
 - Eleven Nights: rundere Spieler mit Händen und Gesichtern, weiche Übergänge beim Laufen, Drehen und Schießen.
 

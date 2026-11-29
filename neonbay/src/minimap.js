@@ -21,7 +21,7 @@ export function createMinimap(canvas, world) {
 
   const ctx = canvas.getContext('2d');
   return {
-    draw(me, car, yaw, onFoot, range, blips = []) {
+    draw(me, car, yaw, onFoot, range, blips = [], route = null) {
       const css = canvas.clientWidth || 140, ratio = Math.min(2, window.devicePixelRatio || 1), size = Math.round(css * ratio);
       if (canvas.width !== size) canvas.width = canvas.height = size;
       const r = size / 2, s = r / range;                              // Bildpunkte je Meter
@@ -34,6 +34,11 @@ export function createMinimap(canvas, world) {
       // Richtung im Bild für einen Kartenpunkt
       const to = (x, z) => { const dx = (x - me.x) * s, dz = (z - me.z) * s, a = yaw + Math.PI, c = Math.cos(a), n = Math.sin(a); return [dx * c - dz * n, dx * n + dz * c]; };
       ctx.save(); ctx.translate(r, r);
+      // Navi: gelber Weg zum Ziel
+      if (route && route.length > 1) {
+        ctx.lineCap = ctx.lineJoin = 'round';
+        for (const [w, color] of [[7.5, '#12082a'], [4.5, '#ffd34d']]) { ctx.beginPath(); route.forEach(([x, z], i) => { const p = to(x, z); if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); }); ctx.lineWidth = w * ratio; ctx.strokeStyle = color; ctx.stroke(); }
+      }
       // Ziele: Suchkreise, Punkte; wichtige bleiben am Rand sichtbar
       for (const b of blips) {
         let [x, y] = to(b.x, b.z); const l = Math.hypot(x, y), max = r - 9 * ratio;

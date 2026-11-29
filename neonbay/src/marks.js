@@ -7,6 +7,10 @@ export function createMarks(scene) {
   const inst = (geometry, material, max) => { const m = new THREE.InstancedMesh(geometry, material, max); m.frustumCulled = false; m.count = 0; m.visible = false; m.setColorAt(0, new THREE.Color(1, 1, 1)); m.renderOrder = 5; scene.add(m); return m; };
   const beams = inst(new THREE.CylinderGeometry(1, 1, 1, 20, 1, true).translate(0, 0.5, 0), glow(0.2), 8);
   const rings = inst(new THREE.RingGeometry(0.88, 1, 40).rotateX(-Math.PI / 2), glow(0.75), 10);
+  // Navigation: gelbe Winkel auf dem Boden (Spitze nach +z) und eine hohe Säule am Ziel
+  const chevron = new THREE.Shape([[0, 0.9], [0.95, -0.1], [0.62, -0.42], [0, 0.2], [-0.62, -0.42], [-0.95, -0.1]].map(([x, y]) => new THREE.Vector2(x, y)));
+  const guides = inst(new THREE.ShapeGeometry(chevron).rotateX(Math.PI / 2), glow(0.85), 12);
+  const flag = inst(new THREE.CylinderGeometry(0.45, 0.45, 1, 12, 1, true).translate(0, 0.5, 0), glow(0.42), 1);
   const boxes = createBuilder(); boxes.box(-0.35, 0, -0.25, 0.35, 1.15, 0.25, col('#9a96a8')); boxes.box(-0.22, 0.55, 0.25, 0.22, 0.95, 0.3, [1, 1, 1]);
   const switches = inst(boxes.build(), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), 3);
   const animal = (build) => { const B = createBuilder(); build(B); const m = new THREE.Mesh(B.build(), new THREE.MeshLambertMaterial({ vertexColors: true })); m.visible = false; scene.add(m); return m; };
@@ -39,6 +43,12 @@ export function createMarks(scene) {
         else if (t.spark && r < 10) { const k = 0.7 + Math.sin(time * 6) * 0.25; put(rings, r++, t.x, 0.12, t.z, k, 1, k, C.cyan); }
       }
       if (vs.switches) vs.switches.list.forEach((p, i) => { const lit = vs.switches.order.slice(0, vs.switches.pos).includes(i); put(switches, w++, p.x, 0, p.z - 0.9, 1, 1, 1, lit ? C.done : C.sw[i]); });
+      let a = 0, f = 0;
+      if (vs.nav) {
+        for (const p of vs.nav.arrows) { const k = 0.82 + Math.max(0, Math.sin(time * 5 - a * 0.9)) * 0.3; put(guides, a, p.x, 0.14, p.z, k, 1, k, C.gold, p.h); a++; }
+        put(flag, f++, vs.nav.x, 0, vs.nav.z, 1, 30, 1, C.gold);
+      }
+      done(guides, a); done(flag, f);
       done(beams, b); done(rings, r); done(switches, w);
       const d = (vs.npcs || []).find((n) => n.who === 'kruemel'), g = vs.bag;
       dog.visible = !!d; if (d) { dog.position.set(d.x, d.moving ? Math.abs(Math.sin(time * 11)) * 0.07 : 0, d.z); dog.rotation.y = d.h || 0; }

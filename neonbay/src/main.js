@@ -7,6 +7,7 @@ import { createState, step, recover, canExit, speedOf } from './sim.js';
 import { createCamera, updateCamera } from './camera.js';
 import { createView } from './view.js';
 import { createMinimap } from './minimap.js';
+import { createNav } from './nav.js';
 import { wrapAngle } from './vehicles.js';
 import { SEED, DT, QUALITY } from './config.js';
 import { createLife, setCounts } from './life.js';
@@ -22,6 +23,7 @@ const qs = new URLSearchParams(location.search);
 const TEST = qs.has('test');
 const audio = createAudio('neonbay');
 const world = createWorld(SEED);
+const nav = createNav(world);
 const stage = document.getElementById('stage');
 const saves = createSaves(world, { get: (k) => localStorage.getItem(k), set: (k, v) => { localStorage.setItem(k, v); return true; }, del: (k) => localStorage.removeItem(k) });
 
@@ -253,7 +255,8 @@ function hud(vs, dt, g, blocked) {
     const blips = [];
     if (!state.quest) for (const n of npcList(world, state)) { const kind = givers(state.story)[n.who]; if (kind && (kind === 'main' || state.story.map || Math.hypot(n.x - state.player.x, n.z - state.player.z) < 140)) blips.push({ x: n.x, z: n.z, color: kind === 'main' ? '#ffd34d' : kind === 'side' ? '#37e6e0' : '#c58bff', edge: kind === 'main' || state.story.map }); }
     if (g) for (const t of g.targets) blips.push({ x: t.x, z: t.z, color: t.tag === 'cyan' ? '#37e6e0' : '#ffd34d', area: t.area, edge: !t.noArrow, big: true, dim: t.next });
-    minimap.draw(vs.mode === 'car' ? vs.car : vs.player, vs.car, cam.yaw + cam.orbit, !driving, $('mapBox').classList.contains('big') ? 190 : driving ? 105 : 72, blips);
+    const route = vs.nav ? vs.nav.pts : null;
+    minimap.draw(vs.mode === 'car' ? vs.car : vs.player, vs.car, cam.yaw + cam.orbit, !driving, $('mapBox').classList.contains('big') ? 190 : driving ? 105 : 72, blips, route);
   }
 }
 
@@ -267,6 +270,7 @@ function introCamera(g, dt) {
   if (intro.t > 2.8) { intro = null; cam = createCamera(state.mode === 'car' ? state.car.h : state.player.h); }
 }
 
+let lastNav = null;
 let last = performance.now(), menuTime = 0, lastInput = null, guideT = 0, g = null, thunder = 9;
 const frames = [];
 function loop(now) {
@@ -314,6 +318,9 @@ function loop(now) {
       const c = t.car; cam.pos = [c.x - 11 * Math.cos(sway * 0.5), 3.3, c.z + 2.2 + sway * 3]; cam.look = [c.x + 14, 3.2, c.z - 5]; cam.yaw = Math.PI / 2;
     }
   }
+  // Weg zum Ziel: gilt für Pfeile auf der Straße und für die Karte
+  vs.nav = playing && screen !== 'menu' && g ? nav.update(vs.mode === 'car' ? vs.car : vs.player, g.targets, dt) : null;
+  lastNav = vs.nav;
   view.render(scene(vs, g), cam, screen === 'pause' ? 0 : dt);
   if (screen !== 'menu') hud(vs, dt, g, blocked);
 }
@@ -328,6 +335,7 @@ window.__game = {
   controls: () => lastInput,
   sounds: () => audio.log.slice(),
   engine: () => ({ enabled: audio.engineEnabled(), running: audio.engineRunning() }),
+  nav: () => lastNav,
   view: () => ({ ...view.stats(), camera: { pos: cam.pos.slice(), look: cam.look.slice(), yaw: cam.yaw, clipped: cam.clipped } }),
   guide: () => JSON.parse(JSON.stringify(guide(world, state))),
   intro: () => !!intro
