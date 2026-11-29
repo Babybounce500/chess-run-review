@@ -1,5 +1,8 @@
 # Änderungsprotokoll
 
+## 2026-11-29 (Soundtrack)
+- Gemeinsamer Soundtrack (fünf KI-generierte Stücke) in dreizehn Spielen, abschaltbar über den Notenknopf.
+
 ## 2026-11-29 (Funkel Rückweg)
 - Funkel: keine Sackgasse mehr, eine Schwebeplattform führt von der Insel zurück zum Turm.
 
