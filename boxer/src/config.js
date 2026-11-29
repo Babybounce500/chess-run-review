@@ -1,6 +1,6 @@
 // Alle Stellwerte. Zeiten in Sekunden, Längen in Metern.
 export const MATCH = { rounds: 3, roundTime: 60, intro: 2.2, rest: 9, endHold: 6.5 };   // Pause und Nachlauf lang genug für Wiederholung und Richter
-export const RING = { minGap: 0.78, maxGap: 2.3, startGap: 1.7, stepSpeed: 1.35 };
+export const RING = { minGap: 0.78, maxGap: 2.3, startGap: 1.7, stepSpeed: 1.35, hurtBack: 0.6, hurtHp: 20 };   // hurt: angeschlagen kommt man schlechter weg
 
 // wind: Ausholen bis zum Treffer, back: Zurücknehmen danach, range: Reichweite (Abstand), dmg: Schaden, cost: Ausdauer
 export const PUNCH = {

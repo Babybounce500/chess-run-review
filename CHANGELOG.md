@@ -1,5 +1,11 @@
 # Änderungsprotokoll
 
+## 2026-11-29 (Neon Gridiron Wertung)
+- Neon Gridiron: Wertung nach Football-Regeln (Touchdown, Extrapunkt, Zwei-Punkte-Versuch, Feldtor, Safety), Kick-Spiel, besseres Passen und Fangen, drei Trickspielzüge.
+
+## 2026-11-29 (Shadow Boxer Abstand)
+- Shadow Boxer: angeschlagene Gegner können nicht mehr in vollem Tempo zurückweichen, Vorrücken bringt dich wieder in Reichweite; Brustformen der Boxer entfernt.
+
 ## 2026-11-29 (Neon Bay Figuren)
 - Neon Bay: Spielfigur, Story-Figuren und Passanten neu gestaltet (Gesichter, Kleidung, Frisuren, Knie und Ellbogen).
 

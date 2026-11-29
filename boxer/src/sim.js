@@ -206,7 +206,8 @@ function step(s, inputs, dt) {
     if (wants && !p.prev.block) { if (p.pcd <= 0) p.gt = 0; else p.gt = 9; p.pcd = FIGHT.parryCooldown; }   // schnelles Hämmern gibt keine Parade
     p.gt += dt; p.guard = wants && free ? 1 : 0; p.low = q.body ? 1 : 0;
     p.step = free && !p.guard ? -q.y : free ? -q.y * 0.5 : 0;                        // oben = vor
-    move += p.step * (tired(p) ? 0.7 : 1);
+    const hurtBack = p.step < 0 && p.hp < RING.hurtHp ? RING.hurtBack : 1;      // angeschlagen kommt man schlechter weg
+    move += p.step * hurtBack * (tired(p) ? 0.7 : 1);
     if (!busy(p) && !p.guard) { p.rest = Math.max(0, p.rest - dt); if (p.rest <= 0) p.st = Math.min(p.max, p.st + FIGHT.regen * dt); }
     else if (p.guard) { p.rest = Math.max(0, p.rest - dt); if (p.rest <= 0) p.st = Math.min(p.max, p.st + FIGHT.regenGuard * dt); }
   }

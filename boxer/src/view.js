@@ -46,7 +46,7 @@ function makeFighter(scene, color, skinColor, hairColor) {
     mesh(new THREE.CylinderGeometry(0.062, 0.07, 0.17, 12), white, 1.08, boot).position.set(0, 0.11, -0.02);
   }
   P.hips = ball(0.19, trunks); P.belt = mesh(new THREE.CylinderGeometry(0.188, 0.182, 0.085, 20), white, 1.06);
-  P.abs = bone(0.165, 0.2, skin); P.chest = ball(0.235, skin, 1.07); P.pecL = ball(0.12, skin, 0); P.pecR = ball(0.12, skin, 0); P.neck = bone(0.085, 0.072, skin);
+  P.abs = bone(0.165, 0.2, skin); P.chest = ball(0.235, skin, 1.07); P.neck = bone(0.085, 0.072, skin);
   const head = new THREE.Group(); group.add(head); P.head = head;
   mesh(new THREE.SphereGeometry(0.142, 22, 18), skin, 1.09, head).scale.set(0.94, 1.08, 1);
   mesh(new THREE.SphereGeometry(0.146, 22, 10, 0, Math.PI * 2, 0, Math.PI * 0.38), hair, 0, head).position.y = 0.012;
@@ -239,7 +239,6 @@ export function createView(container, opts = {}) {
     const facing = (i === 0 ? Math.PI : 0) - joints.twist * 1;
     P.chest.position.copy(chest).y += 0.04; P.chest.rotation.set(0, facing, 0); P.chest.scale.set(1.06, 1.0, 0.76);
     const fwd = V(Math.sin(facing), 0, Math.cos(facing)), right = V(Math.cos(facing), 0, -Math.sin(facing));
-    for (const [key, k] of [['pecL', -1], ['pecR', 1]]) { P[key].position.copy(chest).addScaledVector(right, 0.1 * k).addScaledVector(fwd, 0.12).y += 0.08; P[key].scale.set(1, 0.72, 0.62); P[key].rotation.y = facing; }
     const neckTop = head.clone().lerp(chest, 0.35); place(P.neck, chest.clone().add(V(0, 0.16, 0)), neckTop);
     P.head.position.copy(head);
     const look = world(V(0, joints.head.y - 0.05, joints.head.z + 1)); P.head.lookAt(look);
@@ -339,7 +338,7 @@ export function createView(container, opts = {}) {
       cam.shake = Math.max(0, cam.shake - dt * 0.55); const sh = opts.reducedMotion ? 0 : cam.shake;
       camera.position.set(cam.pos.x + Math.sin(cam.time * 91) * sh, cam.pos.y + Math.sin(cam.time * 117) * sh, cam.pos.z); camera.lookAt(cam.look);
       const first = !dd && cam.mode === 'first' && s && (s.phase === 'fight' || s.phase === 'intro');
-      for (let i = 0; i < 2; i++) { const P = fighters[i].parts, hide = first && i === me; for (const key of ['head', 'neck', 'chest', 'pecL', 'pecR', 'abs', 'hips', 'belt', 'shoulderL', 'shoulderR']) P[key].visible = !hide; }
+      for (let i = 0; i < 2; i++) { const P = fighters[i].parts, hide = first && i === me; for (const key of ['head', 'neck', 'chest', 'abs', 'hips', 'belt', 'shoulderL', 'shoulderR']) P[key].visible = !hide; }
       // Seile zwischen Kamera und Ring ausblenden, damit sie die Sicht nicht zerschneiden
       for (const [post, pad, x, z] of posts) post.visible = pad.visible = Math.hypot(camera.position.x - x, camera.position.z - z) > 2.6;      // Pfosten dicht vor der Linse ausblenden
       for (const h of ropes) { const a = h.rotation.y, nx = Math.sin(a), nz = Math.cos(a); h.visible = camera.position.x * nx + camera.position.z * nz < HALF - 0.15; }

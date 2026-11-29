@@ -37,7 +37,7 @@ const labels = (p) => p.$$eval('#touch .act', (l) => l.filter((e) => !e.hidden).
 
 try {
   console.log('1  Menü');
-  const p = await T.open({ width: 1280, height: 720 }, '?speed=1&nosw');
+  const p = await T.open({ width: 1280, height: 720 }, '?speed=0.6&nosw');
   ok('Menü sichtbar, Titel richtig', (await shell(p)).screen === 'menu' && (await p.title()) === 'Neon Gridiron');
   await sleep(500); await shot(p, '01-menu-desktop');
   await p.$eval('#nameIn', (e) => { e.value = 'Dom'; }); await p.click('[data-level="easy"]');
@@ -47,7 +47,8 @@ try {
   let s = await start(p, 0);
   ok('Solo startet, ich greife an', !!s && s.off === 0 && (await shell(p)).names[0] === 'Dom');
   await p.waitForSelector('.pcard', { visible: true });
-  ok('Vier Spielzüge zur Wahl, mit Skizze', (await p.$$eval('.pcard svg', (l) => l.length)) === 4);
+  ok('Sieben Spielzüge und der Tritt zur Wahl, mit Skizze', (await p.$$eval('.pcard svg', (l) => l.length)) === 8);
+  ok('Feldtor vom Startpunkt zu weit: Karte gesperrt', await p.$eval('.pcard[data-pick="7"]', (e) => e.disabled));
   await p.click('.pcard[data-pick="2"]'); await sleep(250);
   ok('Erster Klick zeigt die Vorschau, legt noch nicht fest', (await view(p)).sel === 2 && !(await view(p)).locked && (await sim(p)).call.o === -1);
   await shot(p, '02-wahl-desktop');
@@ -152,14 +153,14 @@ try {
   console.log('6  Bildschirmgrößen');
   const SIZES = [['320x568', 320, 568, true], ['390x844', 390, 844, true], ['844x390', 844, 390, true], ['768x1024', 768, 1024, true], ['1024x768', 1024, 768, true], ['1280x720', 1280, 720, false], ['1920x1080', 1920, 1080, false]];
   for (const [n, w, h, touch] of SIZES) {
-    const m = await T.open({ width: w, height: h, isMobile: touch, hasTouch: touch }, '?speed=1&nosw');
+    const m = await T.open({ width: w, height: h, isMobile: touch, hasTouch: touch }, '?speed=0.5&nosw');
     const menu = await m.evaluate(() => { const c = document.querySelector('#menu .card').getBoundingClientRect(), b = document.getElementById('btnSolo').getBoundingClientRect(); return { w: document.documentElement.scrollWidth <= innerWidth, card: c.left >= 0 && c.right <= innerWidth + 1, solo: b.bottom <= innerHeight + 1 && b.top >= 0, small: [...document.querySelectorAll('#menu button')].filter((e) => e.offsetParent && e.getBoundingClientRect().height < 40).length }; });
     ok(n + ': Menü passt, Startknopf sichtbar, große Knöpfe', menu.w && menu.card && menu.solo && !menu.small, menu);
     await shot(m, n + '-a-menue');
     // Angriff
     await start(m, 0, touch); await m.waitForSelector('.pcard', { visible: true }); await sleep(1200);
     let G = await geometry(m);
-    ok(n + ' Wahl: Karten im Bild, mindestens 48 px, ohne Überlappung', G.cards.length === 4 && G.cards.every((c) => inside(G, c) && c.w >= 48 && c.h >= 48) && inside(G, G.go) && G.go.h >= 47.5 && !G.cards.some((a, i) => G.cards.some((b, j) => i < j && overlap(a, b))) && !G.cards.some((c) => overlap(c, G.go)) && !overlap(G.panel, G.score), [G.cards, G.go]);
+    ok(n + ' Wahl: Karten im Bild, mindestens 48 px, ohne Überlappung', G.cards.length === 8 && G.cards.every((c) => inside(G, c) && c.w >= 48 && c.h >= 48) && inside(G, G.go) && G.go.h >= 47.5 && !G.cards.some((a, i) => G.cards.some((b, j) => i < j && overlap(a, b))) && !G.cards.some((c) => overlap(c, G.go)) && !overlap(G.panel, G.score), [G.cards, G.go]);
     let miss = hidden(G, [0, 1, 2, 3, 4, 5, 6]);
     ok(n + ' Wahl: Figuren sichtbar, nicht unter Karten oder Anzeige', miss.length === 0, miss);
     await shot(m, n + '-b-wahl');
@@ -211,6 +212,33 @@ try {
     for (let k = 0; k < 30; k++) { const z = await m.evaluate(() => ({ s: window.__game.sim(), v: window.__game.view(), w: innerWidth, h: innerHeight })); if (!z.s || z.s.ph !== 'live') break; samples++; if (z.v.ball.x < -5 || z.v.ball.x > z.w + 5 || z.v.ball.y < -5 || z.v.ball.y > z.h + 5) out++; await sleep(110); }
     ok(n + ': Ball bleibt im Spielzug im Bild', out <= 1, [out, samples]);
     ok(n + ': keine Fehler, keine fremden Anfragen', !m.errors.length && !m.bad.length && !m.external.length, [m.errors, m.bad, m.external]);
+    await m.browserContext().close();
+  }
+
+  console.log('6b Kick und Trickspielzug');
+  for (const [n, w, h, touch] of SIZES.filter((q) => q[0] !== '1024x768' && q[0] !== '1920x1080')) {
+    const m = await T.open({ width: w, height: h, isMobile: touch, hasTouch: touch }, '?speed=1&nosw');
+    await start(m, 0, touch); await m.waitForSelector('.pcard', { visible: true });
+    // Haken-Leiter wählen, dann den Zustand zum Feldtor machen
+    const pick = async (i) => { const sel = '.pcard[data-pick="' + i + '"]'; if (touch) { await m.tap(sel); await m.tap('#btnPick'); } else { await m.click(sel); await m.click('#btnPick'); } };
+    await m.evaluate(() => { window.__game.state().los = 28; window.__game.state().line = 39; }); await sleep(250);
+    ok(n + ' Feldtor in Reichweite wählbar', await m.$eval('.pcard[data-pick="7"]', (e) => !e.disabled));
+    await pick(7); await at(m, 'kick', 15000, 'kick ' + n); await sleep(500);
+    const K = await m.evaluate(() => { const r = (e) => { const q = e.getBoundingClientRect(); return { l: q.left, t: q.top, r: q.right, b: q.bottom, w: q.width, h: q.height }; }; return { w: innerWidth, h: innerHeight, meter: r(document.getElementById('meter')), acts: [...document.querySelectorAll('#touch .act')].filter((e) => !e.hidden && e.getClientRects().length).map(r), score: r(document.querySelector('#hud .score')), v: window.__game.view(), ball: window.__game.view().ball }; });
+    ok(n + ' Kick: Anzeige im Bild, nicht unter Knopf oder Spielstand, Ball sichtbar', inside(K, K.meter) && !K.acts.some((a) => overlap(a, K.meter)) && !overlap(K.meter, K.score) && K.ball.y > 0 && K.ball.y < K.meter.t && K.ball.x > 0 && K.ball.x < K.w, [K.meter, K.acts, K.ball]);
+    await shot(m, n + '-k1-kick');
+    for (const st of [0, 1]) { await sleep(500); if (touch) { const b = await (await m.$('#touch .act[data-act="a"]')).boundingBox(); await m.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); } else await m.keyboard.press('Space'); await cond(m, (x) => x.kick && x.kick.st > st, 3000, 'stufe ' + st); }
+    await sleep(900); await shot(m, n + '-k2-flug');
+    const res = await cond(m, (x) => x.res && /^fg/.test(x.res.type), 8000, 'ergebnis');
+    await sleep(250); const banner = await m.evaluate(() => document.getElementById('banner').textContent);
+    ok(n + ' Kick: zwei Drücke, Ergebnis mit „GUT!“ oder „DANEBEN!“', !!res && /GUT!|DANEBEN!/.test(banner), [res && res.res, banner]);
+    await shot(m, n + '-k3-ergebnis');
+    await m.click('#btnPause'); await m.click('#btnQuit');
+    await start(m, 0, touch); await m.waitForSelector('.pcard', { visible: true }); await shot(m, n + '-t1-wahl'); await pick(5);
+    await at(m, 'live', 20000, 'doppel'); const q = await cond(m, (x) => x.ball.m === 'held' && x.ball.own === 1 && x.sg === 1, 8000, 'rueckwurf');
+    ok(n + ' Doppelwurf: Rückwurf kommt an, Passknöpfe aktiv', !!q || (await sim(m)).ph !== 'live', q && q.ball);
+    await sleep(250); await shot(m, n + '-t2-doppelwurf');
+    ok(n + ' Kick und Trick: keine Fehler', !m.errors.length && !m.bad.length, [m.errors, m.bad]);
     await m.browserContext().close();
   }
 

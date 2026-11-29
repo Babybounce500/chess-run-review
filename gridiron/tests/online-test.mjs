@@ -18,7 +18,7 @@ try {
   const P = [a, b];                                                                  // Index = Spielernummer
   let s = await cond(a, (x) => x.ph === 'pick', 20000, 'wahl'); await cond(b, (x) => x.ph === 'pick' && x.play === s.play && x.off === s.off, 8000, 'wahl b');
   ok('Beide sehen dieselbe Angriffsseite', (await sim(b)).off === s.off);
-  ok('Gast sieht die Karten seiner Rolle', (await b.$$eval('.pcard', (l) => l.length)) === (s.off === 1 ? 4 : 3) && (await a.$$eval('.pcard', (l) => l.length)) === (s.off === 0 ? 4 : 3));
+  ok('Gast sieht die Karten seiner Rolle', (await b.$$eval('.pcard', (l) => l.length)) === (s.off === 1 ? 8 : 3) && (await a.$$eval('.pcard', (l) => l.length)) === (s.off === 0 ? 8 : 3));
 
   console.log('2  Verdeckte Wahl');
   const key = (off, k) => (off === k ? 'o' : 'd');

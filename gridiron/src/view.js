@@ -1,8 +1,8 @@
 // Darstellung mit three.js: Flutlicht-Feld, Gelenkfiguren, Ball, Markierungen und Kamera.
 // Liest nur aus der Spiellogik ab, verändert sie nie. Logik (x, z) wird in der Szene zu (x, y, -z).
 import * as THREE from '../vendor/three.module.js';
-import { FIELD, ACT, ACTION, PASS, FORMATIONS, PLAYS, TARGETS, LINEUP } from './config.js';
-import { clamp, canPass, controlled, routePoints, passPlan, ballArc } from './sim.js';
+import { FIELD, ACT, ACTION, PASS, FORMATIONS, PLAYS, LINEUP, KICK } from './config.js';
+import { clamp, canPass, controlled, routePoints, passPlan, ballArc, kickAim, passerOf, targetsOf } from './sim.js';
 
 export const TEAM = [0xff8a30, 0x3fb8ff];
 export const TAG = ['#35f0ff', '#ffd34d', '#ff6fd0'];                 // Farben der Passziele 1, 2, 3
@@ -85,9 +85,15 @@ function poseFor(s, i, p, anim, time) {
     run.lhz = -Math.max(0, sw) * 0.35 * Math.abs(strafe) - 0.04; run.rhz = Math.max(0, -sw) * 0.35 * Math.abs(strafe) + 0.04; run.roll = -strafe * 0.12 * amp;
     pose = mixPose(pose, run, smooth(0.35, 1.8, speed));
   }
+  const k = s.kick;
+  if (k && i === 0) pose = P({ lean: 0.5, head: -0.25, hipY: -0.48, lhx: -1.35, lk: 1.55, rhx: 0.1, rk: 1.9, lsx: -0.95, rsx: -1.05, lsz: -0.1, rsz: 0.15, le: -0.25, re: -0.3 });
+  if (k && i === 3 && s.ph !== 'pick' && !(p.act === ACT.cheer)) {
+    const u = k.st < 2 ? 0 : smooth(KICK.swing * 0.35, KICK.swing, k.t), f = k.st < 2 ? 0 : smooth(KICK.swing, KICK.swing + 0.22, k.t);
+    if (k.st === 2) pose = mixPose(mixPose(pose, P({ lean: -0.1, twist: 0.3, rhx: 0.9, rk: 1.5, lhx: -0.35, lk: 0.35, lsz: -1.3, rsz: 0.8, le: -0.4, re: -0.5 }), u), P({ lean: -0.3, head: -0.2, twist: -0.25, rhx: -1.9, rk: 0.15, lhx: 0.15, lk: 0.2, lsz: -1.5, rsz: 1.1, lsx: -0.8, rsx: 0.4, le: -0.4, re: -0.4, lift: 0.08 }), f);
+  }
   const b = s.ball, holds = b.m === 'held' && b.own === i && !preSnap;
   if (holds) {
-    if (i === 0 && canPass(s)) {
+    if (canPass(s)) {
       const q = s.hold.k >= 0 ? clamp(s.hold.t / 0.3, 0, 1) : 0;
       pose = Object.assign({}, pose, { lsx: mix(-0.8, -1.5, q), lsz: -0.15, le: mix(-1.5, -0.4, q), rsx: mix(-0.8, 1.15, q), rsz: mix(0.15, 1.25, q), re: mix(-1.5, -1.7, q), twist: q * 0.55 });
     } else pose = Object.assign({}, pose, { rsx: -0.35, rsz: 0.12, re: -2.1 });      // Ball unter den Arm geklemmt
@@ -180,6 +186,10 @@ export function createView(container, opts = {}) {
 
   const flat = (w, h, color, opacity) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.renderOrder = 1; scene.add(m); return m; };
   const losLine = flat(2 * W, 0.2, 0x2f7bff, 0.95), firstLine = flat(2 * W, 0.26, 0xffe23d, 0.95);
+  // Zielpfeil auf dem Boden beim Kick
+  const aimArrow = new THREE.Group(); { const m = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide });
+    const shaft = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 4.6).rotateX(-Math.PI / 2).translate(0, 0, -3), m), tip = new THREE.Mesh(new THREE.CircleGeometry(0.55, 3, Math.PI / 2).rotateX(-Math.PI / 2).translate(0, 0, -5.6), m);
+    shaft.renderOrder = tip.renderOrder = 3; aimArrow.add(shaft, tip); aimArrow.visible = false; scene.add(aimArrow); }
 
   /* ---------- Umgebung ---------- */
   const boxes = []; const addBox = (x, y, z, sx, sy, sz, c) => boxes.push([x, y, z, sx, sy, sz, c]);
@@ -273,8 +283,9 @@ export function createView(container, opts = {}) {
     if (key === guideKey) return; guideKey = key;
     for (const m of guides.children.slice()) { guides.remove(m); m.geometry.dispose(); m.material.dispose(); }
     if (!preview) return;
+    if (preview.kind === 'play' && !PLAYS[preview.i]) return;
     if (preview.kind === 'play') {
-      TARGETS.forEach((i, k) => {
+      targetsOf(preview.i).forEach((i, k) => {
         const route = PLAYS[preview.i].routes[i]; let pts = routePoints(preview.i, s.los, i);
         if (!pts) { const q = s.pl[route.block]; pts = [[LINEUP[i][0], s.los + LINEUP[i][1]], [q.x, q.z - 1]]; }
         ribbon(pts, TAG[k], route.block !== undefined ? 0.09 : 0.17, 0.9); head(pts[pts.length - 2], pts[pts.length - 1], TAG[k]);
@@ -308,7 +319,7 @@ export function createView(container, opts = {}) {
   }
 
   /* ---------- Kamera ---------- */
-  const cam = { side: 1, pos: V(), ready: false, shake: 0, time: 0, pitch: 0.75, fov: 40, insets: { top: 0, bottom: 0, left: 0, right: 0 }, size: [1, 1], target: V() };
+  const cam = { side: 1, pos: V(), ready: false, shake: 0, time: 0, pitch: 0.75, basePitch: 0.75, fov: 40, insets: { top: 0, bottom: 0, left: 0, right: 0 }, size: [1, 1], target: V() };
   const basis = { r: V(), u: V(), f: V() };
   function orient() {
     const p = cam.pitch, d = cam.side;                                              // d = 1: Blick Richtung +z der Logik (Angriff), -1: Verteidigung
@@ -336,20 +347,24 @@ export function createView(container, opts = {}) {
     const at = (x, z, y = 0) => pts.push(V(clamp(x, -W - 0.5, W + 0.5), y, -clamp(z, -E, G + E)));
     const area = (x, z, dx, back, front) => { at(x - dx, z); at(x + dx, z); at(x, z - back); at(x, z + front); };
     const me = controlled(s, side);
-    if (s.ph === 'pick' || s.ph === 'set') {
+    if (s.kick) {
+      const k = s.kick; at(-3.2, k.z0 - 3); at(3.2, k.z0 - 3); person(3, 0.5);
+      for (const x of [-3.4, 3.4]) pts.push(V(x, 0, -(G + E)), V(x, 6.2, -(G + E)));
+      if (b.m === 'kick') pts.push(V(clamp(b.x, -9, 9), Math.min(b.y, 8), -Math.min(b.z, G + E + 3)));
+    } else if (s.ph === 'pick' || s.ph === 'set') {
       const tall = cam.size[0] / cam.size[1] < 0.8;               // hochkant knapper rahmen, damit die Figuren lesbar groß sind
       for (let i = 0; i < 8; i++) person(i, tall ? 0.45 : 0.9);
-      if (preview && preview.kind === 'play') for (const i of TARGETS) { const r = routePoints(preview.i, s.los, i); if (r) for (const [x, z] of r) at(x, Math.min(z, s.los + 13)); }
+      if (preview && preview.kind === 'play') for (const i of targetsOf(preview.i)) { const r = routePoints(preview.i, s.los, i); if (r) for (const [x, z] of r) at(x, Math.min(z, s.los + 13)); }
       if (preview && preview.kind === 'form') for (const [x, z] of FORMATIONS[preview.i].spots) at(x, s.los + z);
       area(0, s.los, tall ? 4 : 5, tall ? 3 : 4.5, tall ? 5.5 : 8);
     } else if (b.m === 'air') {
       person(b.tgt, 1.4); at(b.tx, b.tz); at(b.x, b.z, Math.min(b.y, 4)); area(b.tx, b.tz, 4, 3.5, 3.5);
       for (let i = 4; i < 8; i++) if (i === me || Math.hypot(s.pl[i].x - b.tx, s.pl[i].z - b.tz) < 5) person(i);
-      if (b.t / b.T < 0.45) person(0);
+      if (b.t / b.T < 0.45) person(b.lat ? 0 : Math.max(0, passerOf(s)));
     } else if (canPass(s)) {
-      for (const i of [0, ...TARGETS]) person(i, 1.1);
+      const q = passerOf(s); for (const i of [q, ...targetsOf(s.call.o)]) person(i, 1.1);
       if (!offense) person(me, 1.2);
-      area(s.pl[0].x * 0.4, s.pl[0].z, 4, 2, 7);
+      area(s.pl[q].x * 0.4, s.pl[q].z, 4, 2, 7);
     } else {
       const c = b.m === 'held' ? s.pl[b.own] : null, x = c ? c.x : b.x, z = c ? c.z : b.z, dead = s.ph === 'dead' || s.ph === 'over';
       if (c) person(b.own, 1.4);
@@ -362,14 +377,16 @@ export function createView(container, opts = {}) {
   function resize() {
     const w = container.clientWidth || innerWidth, h = container.clientHeight || innerHeight;
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75)); renderer.setSize(w, h, false); camera.aspect = w / h; cam.size = [w, h];
-    const a = w / h; cam.pitch = a < 0.8 ? 0.84 : a < 1.25 ? 0.86 : a < 1.9 ? 0.72 : 0.66; camera.fov = a < 0.8 ? 50 : a < 1.25 ? 42 : 34; camera.updateProjectionMatrix(); cam.ready = false;
+    const a = w / h; cam.basePitch = cam.pitch = a < 0.8 ? 0.84 : a < 1.25 ? 0.86 : a < 1.9 ? 0.72 : 0.66; camera.fov = a < 0.8 ? 50 : a < 1.25 ? 42 : 34; camera.updateProjectionMatrix(); cam.ready = false;
   }
 
   /* ---------- Effekte aus Ereignissen ---------- */
   function event(e) {
     if (e.type === 'tackle') { cam.shake = 0.22 + (e.p || 0) * 0.25; burst(e.x, 0.6, e.z, [0xffffff, 0x6fe08a, 0xffd34d], 6 + (e.p || 0) * 4, 40, 0.8); }
-    else if (e.type === 'td') { cam.shake = 0.2; burst(e.x, 2.2, e.z, [TEAM[e.s], 0xffd34d, 0xffffff, 0xff6fd0], 11, 170, 2.2); burst(0, 5, G + 3, [TEAM[e.s], 0xffd34d, 0xffffff], 14, 100, 2.4); }
+    else if (e.type === 'td' || e.type === 'two') { cam.shake = 0.2; burst(e.x, 2.2, e.z, [TEAM[e.s], 0xffd34d, 0xffffff, 0xff6fd0], 11, 170, 2.2); burst(0, 5, G + 3, [TEAM[e.s], 0xffd34d, 0xffffff], 14, 100, 2.4); }
     else if (e.type === 'catch') burst(e.x, 2, e.z, [0xffffff, 0x35f0ff], 4, 22, 0.6);
+    else if (e.type === 'good') { cam.shake = 0.15; burst(e.x, 4, e.z, [TEAM[e.s], 0xffd34d, 0xffffff, 0x7ef0a8], 11, 140, 2); }
+    else if (e.type === 'kick') { cam.shake = 0.14; burst(e.x, 0.3, e.z, [0xffffff, 0x9be8a8], 5, 20, 0.5); }
     else if (e.type === 'int') { cam.shake = 0.2; burst(e.x, 2.2, e.z, [0xffffff, 0xff5a6e, 0xffd34d], 7, 60, 1.1); }
     else if (e.type === 'swat') { cam.shake = 0.12; burst(e.x, 2, e.z, [0xffffff, 0xffb020], 5, 24, 0.6); }
     else if (e.type === 'shed' || e.type === 'block') { cam.shake = 0.12; burst(e.x, 1.2, e.z, [0xffffff, 0xc8e0ff], 4, 16, 0.5); }
@@ -379,7 +396,7 @@ export function createView(container, opts = {}) {
 
   /* ---------- Bild ---------- */
   const hide = new THREE.Matrix4().makeScale(0, 0, 0), S = new THREE.Matrix4(), tmp = V(), tmp2 = V(), zAxis = V(0, 0, 1), spinQ = new THREE.Quaternion();
-  let spin = 0, lastPlay = -1, trailN = 0;
+  let spin = 0, lastPlay = -1, trailN = 0, blend = 0, wasFree = false; const from = V();
   function frame(dt, s, o = {}) {
     cam.time += dt;
     if (!s) { renderer.render(scene, camera); return; }
@@ -387,8 +404,8 @@ export function createView(container, opts = {}) {
     const side = o.me || 0, offense = side === s.off;
     paint(s.off);
     if (s.play !== lastPlay) { lastPlay = s.play; trailN = 0; for (let i = 0; i < 8; i++) { const a = anims[i], p = s.pl[i]; a.x = p.x; a.z = p.z; a.last = a.act = p.act; a.fellForward = false; a.fall = 1; } }
-    losLine.position.set(0, 0.016, -(s.res && s.ph !== 'live' ? s.res.spot : s.los)); firstLine.position.set(0, 0.018, -s.line); firstLine.visible = s.line < FIELD.goal - 0.1;
-    losLine.visible = !(s.res && s.res.type === 'td');
+    losLine.position.set(0, 0.016, -(s.res && s.ph !== 'live' ? s.res.spot : s.los)); firstLine.position.set(0, 0.018, -s.line); firstLine.visible = s.line < FIELD.goal - 0.1 && !s.kick;
+    losLine.visible = !(s.res && (s.res.type === 'td' || s.res.type === 'two' || s.kick));
     for (let i = 0; i < 8; i++) {
       const p = s.pl[i], a = anims[i], sk = skeletons[i], moved = Math.hypot(p.x - a.x, p.z - a.z);
       if (p.act !== a.act) { a.last = a.act; a.act = p.act; if (p.act === ACT.down) { a.fellForward = a.last === ACT.dive; a.fall = p.vx * Math.sin(p.f) + p.vz * Math.cos(p.f) >= -0.5 ? 1 : -1; } }
@@ -409,7 +426,9 @@ export function createView(container, opts = {}) {
     for (const m of Object.values(outlines)) m.instanceMatrix.needsUpdate = true;
     rings.instanceMatrix.needsUpdate = true; rings.instanceColor.needsUpdate = true;
 
-    const me = controlled(s, side), mp = s.pl[me], showMe = !!mp && s.ph !== 'over';
+    aimArrow.visible = !!s.kick && s.ph === 'kick' && s.kick.st < 2;
+    if (aimArrow.visible) { const a = s.kick.st === 0 ? kickAim(s.kick.t) : s.kick.aim; aimArrow.position.set(0, 0.04, -s.kick.z0); aimArrow.rotation.y = -a * KICK.maxAngle; }
+    const me = controlled(s, side), mp = s.pl[me], showMe = !!mp && s.ph !== 'over' && !s.kick;
     mine.visible = arrow.visible = showMe && !(s.ph === 'pick' && !offense);
     if (showMe) { const pulse = 1 + Math.sin(cam.time * 6) * 0.07; mine.position.set(mp.x, 0.032, -mp.z); mine.scale.setScalar(pulse); mine.material.opacity = s.ph === 'dead' ? 0.35 : 0.95; arrow.position.set(mp.x, 4.15 + Math.sin(cam.time * 5) * 0.12, -mp.z); arrow.rotation.y += dt * 2.4; arrow.visible = mine.visible && s.ph !== 'dead'; }
 
@@ -420,7 +439,11 @@ export function createView(container, opts = {}) {
     // Ball
     const b = s.ball; let bx = b.x, by = b.y, bz = -b.z;
     const held = b.m === 'held' && !(s.ph === 'pick' || s.ph === 'set') && !(s.ph === 'live' && s.pt < 0.22 && b.own === 0);
-    if (held) { const sk = skeletons[b.own], p = s.pl[b.own]; sk.armR.hand.getWorldPosition(tmp); if (b.own === 0 && canPass(s) && s.hold.k < 0 && p.act === ACT.run) { sk.armL.hand.getWorldPosition(tmp2); tmp.lerp(tmp2, 0.5); } bx = tmp.x; by = Math.max(0.22, tmp.y); bz = tmp.z; }
+    if (held) { const sk = skeletons[b.own], p = s.pl[b.own]; sk.armR.hand.getWorldPosition(tmp); if (canPass(s) && s.hold.k < 0 && p.act === ACT.run) { sk.armL.hand.getWorldPosition(tmp2); tmp.lerp(tmp2, 0.5); } bx = tmp.x; by = Math.max(0.22, tmp.y); bz = tmp.z; }
+    // Gerade gefangen: der Ball gleitet aus der Flugbahn in die Hand, statt zu springen
+    if (held && wasFree) blend = 1; wasFree = b.m === 'air' || b.m === 'loose';
+    if (held && blend > 0) { blend = Math.max(0, blend - dt / 0.2); const q = blend * blend; bx = mix(bx, from.x, q); by = mix(by, from.y, q); bz = mix(bz, from.z, q); } else if (!held) blend = 0;
+    if (!held) from.set(bx, by, bz);
     ball.position.set(bx, by, bz);
     if (b.m === 'air') {
       const u = clamp(b.t / b.T, 0, 1), nx = ballArc(b, Math.min(1.02, u + 0.03)), pv = ballArc(b, Math.max(0, u - 0.01));
@@ -429,15 +452,19 @@ export function createView(container, opts = {}) {
       const arr = trailGeo.attributes.position.array; for (let i = 0; i < TRAIL; i++) { const q = ballArc(b, Math.max(0, u - i * 0.014)); arr.set([q.x, q.y, -q.z], i * 3); } trailGeo.attributes.position.needsUpdate = true; trailN = 1;
       ball.scale.setScalar(1.2);
     } else if (held) { const p = s.pl[b.own]; ball.rotation.set(0.35, Math.PI - p.f, 0.2); ball.scale.setScalar(0.95); trailN = 0; }
+    else if (b.m === 'kick') {                                                       // steht auf der Spitze, fliegt dann überschlagend
+      const flying = s.kick && s.kick.st === 2 && s.kick.t > KICK.swing; if (flying) spin += dt * 15; else spin = 0;
+      ball.rotation.set(Math.PI / 2 - 0.15 - spin, 0, 0); ball.scale.setScalar(flying ? 1.5 : 1.15); if (!flying) ball.position.y = 0.34; trailN = 0;
+    }
     else { if (b.m === 'loose') ball.rotateX(dt * 7); else ball.rotation.set(0, Math.PI / 2, 0); ball.scale.setScalar(1.1); trailN = 0; }
-    trail.visible = !!trailN; spot.position.set(bx, 0.03, bz); spot.visible = by > 0.6; spot.scale.setScalar(clamp(1.3 - by * 0.12, 0.5, 1.3));
-    target.visible = b.m === 'air';
+    trail.visible = !!trailN; spot.position.set(bx, 0.03, bz); spot.visible = by > 0.6; spot.scale.setScalar(clamp(1.3 - by * 0.12, 0.5, 1.3) * (b.m === 'air' ? 1.5 : 1)); spot.material.opacity = b.m === 'air' ? clamp(0.62 - by * 0.05, 0.3, 0.55) : 0.35;
+    target.visible = b.m === 'air' && !b.lat;
     if (target.visible) { target.position.set(b.tx, 0.05, -b.tz); const left = clamp(1 - b.t / b.T, 0, 1); target.children[0].scale.setScalar(0.7 + left * 1.3); }
 
     // Wurfvorschau beim Ausholen (nur für den Angreifer)
     dots.visible = offense && canPass(s) && s.hold.k >= 0;
     if (dots.visible) {
-      const high = s.hold.t >= PASS.highAfter, plan = passPlan(s, s.hold.k, high), arc = { fx: s.pl[0].x, fz: s.pl[0].z, fy: PASS.release, tx: plan.x, tz: plan.z, ty: PASS.catchY, apex: plan.apex };
+      const high = s.hold.t >= PASS.highAfter, plan = passPlan(s, s.hold.k, high), arc = { fx: s.pl[passerOf(s)].x, fz: s.pl[passerOf(s)].z, fy: PASS.release, tx: plan.x, tz: plan.z, ty: PASS.catchY, apex: plan.apex };
       for (let i = 0; i < DOTS; i++) { const q = ballArc(arc, (i + 1) / (DOTS + 0.5)); M.makeTranslation(q.x, q.y, -q.z); dots.setMatrixAt(i, M); }
       dots.instanceMatrix.needsUpdate = true; dots.material.color.set(TAG[s.hold.k]); target.visible = true; target.position.set(plan.x, 0.05, -plan.z); target.children[0].scale.setScalar(1);
     }
@@ -450,13 +477,14 @@ export function createView(container, opts = {}) {
     particles(dt);
 
     // Kamera
-    const dir = offense ? 1 : -1;
+    const dir = offense || s.kick ? 1 : -1;                                          // beim Kick schauen beide dem Kicker über die Schulter
     if (dir !== cam.side) { cam.side = dir; cam.ready = false; }
+    const pitch = s.kick ? 0.3 : cam.basePitch; if (pitch !== cam.pitch) { cam.pitch = pitch; cam.ready = false; }
     orient();
     const goal = fit(framePoints(s, side, preview), camera.aspect < 0.8 ? 16 : 13);
     if (!cam.ready) { cam.pos.copy(goal); cam.ready = true; }
     else {
-      const dz = goal.dot(basis.f) - cam.pos.dot(basis.f), zoomRate = dz < 0 ? 5.5 : 1.8;                   // schnell raus, ruhig heran
+      const dz = goal.dot(basis.f) - cam.pos.dot(basis.f), zoomRate = dz < 0 ? 5.5 : s.ph === 'set' ? 5 : 1.8;                   // schnell raus, ruhig heran
       const along = damp(cam.pos.dot(basis.f), goal.dot(basis.f), zoomRate, dt), pan = s.ball.m === 'air' ? 8 : 4.5, right = damp(cam.pos.dot(basis.r), goal.dot(basis.r), pan, dt), up = damp(cam.pos.dot(basis.u), goal.dot(basis.u), pan, dt);
       cam.pos.set(0, 0, 0).addScaledVector(basis.f, along).addScaledVector(basis.r, right).addScaledVector(basis.u, up);
     }
