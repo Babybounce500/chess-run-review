@@ -1,5 +1,8 @@
 # Änderungsprotokoll
 
+## 2026-11-29 (Neon Bay Figuren)
+- Neon Bay: Spielfigur, Story-Figuren und Passanten neu gestaltet (Gesichter, Kleidung, Frisuren, Knie und Ellbogen).
+
 ## 2026-11-29 (Eleven Nights Elfmeterschießen)
 - Eleven Nights: Elfmeterschießen im Käfig (aus Cage Penalty) als eigener Modus und als Entscheidung nach einem Unentschieden.
 

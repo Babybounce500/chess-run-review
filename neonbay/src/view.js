@@ -4,7 +4,8 @@ import { QUALITY } from './config.js';
 import { buildCity } from './citymesh.js';
 import { createEnvironment } from './environment.js';
 import { createEffects } from './effects.js';
-import { palmGeometry, lampGeometry, lampGlowGeometry, bollardGeometry, benchGeometry, planterGeometry, person } from './models.js';
+import { palmGeometry, lampGeometry, lampGlowGeometry, bollardGeometry, benchGeometry, planterGeometry } from './models.js';
+import { person } from './figure.js';
 import { trafficGeometry, heroCar, CAR_COLORS } from './vehiclemodels.js';
 import { createCrowd, randomLook } from './crowd.js';
 import { CHARACTERS } from './content/characters.js';
@@ -61,7 +62,11 @@ export function createView(container, world, quality = 'high') {
     if (h !== hero) { if (hero) hero.group.visible = false; h.group.visible = true; hero = h; }
     return h;
   }
-  const figure = person(); scene.add(figure.group);
+  const figure = person(CHARACTERS.juno.look); scene.add(figure.group);
+  // Die nächsten Story-Figuren werden fein ausgearbeitet gezeigt, alle anderen aus der Menge
+  const cast = new Map(), NEAR = 2, REACH = 22;
+  const actorFor = (who) => { let a = cast.get(who); if (!a) { a = person(CHARACTERS[who].look); a.shadow = fx.shadow(1.0, 1.0); scene.add(a.group); cast.set(who, a); } return a; };
+  let detailed = 0;
   const carShadow = fx.shadow(3.1, 6.2), manShadow = fx.shadow(1.1, 1.1), parkedShadows = new THREE.InstancedMesh(carShadow.geometry, carShadow.material, 96);
   parkedShadows.frustumCulled = false; parkedShadows.renderOrder = 1; parkedShadows.count = 0; scene.add(parkedShadows);
   const crowd = createCrowd(scene), marking = createMarks(scene);
@@ -154,16 +159,25 @@ export function createView(container, world, quality = 'high') {
     crowd.begin();
     let marks = 0;
     const mark = (x, y, z, c, size = 1) => { if (marks >= 24) return; m4.compose(v3.set(x, y + (reduced ? 0 : Math.sin(time * 3 + x) * 0.1), z), q4.setFromAxisAngle(up, time * 2), scl.set(size, size * 1.5, size)); tags.setMatrixAt(marks, m4); tags.setColorAt(marks, TAG[c] || TAG.mute); marks++; };
-    for (const q of vs.npcs || []) {
-      if (!CHARACTERS[q.who] || !seen(q.x, q.z, 0.4)) continue;
+    const people = (vs.npcs || []).filter((q) => CHARACTERS[q.who] && seen(q.x, q.z, 0.4));
+    const away = (q) => Math.hypot(q.x - camera.position.x, q.z - camera.position.z);
+    const close = new Set();
+    for (const q of people.filter((q) => away(q) < REACH).sort((a, b) => away(a) - away(b))) { if (close.size >= (level === 'low' ? 1 : NEAR)) break; if (![...close].some((o) => o.who === q.who)) close.add(q); }
+    for (const a of cast.values()) a.group.visible = a.shadow.visible = false;
+    detailed = close.size;
+    for (const q of people) {
       const look = CHARACTERS[q.who].look, near = Math.hypot(p.x - q.x, p.z - q.z) < 9;
       const h = q.h !== undefined && !(near && onFoot && !q.walked) ? q.h : near && onFoot ? Math.atan2(p.x - q.x, p.z - q.z) : Math.sin(time * 0.2 + q.x) * 0.8;
-      crowd.add({ x: q.x, z: q.z, y: q.y || 0, h, walked: q.walked || 0, moving: q.moving || 0, look, wave: q.wave ? time : 0 });
+      if (close.has(q)) {
+        const a = actorFor(q.who); a.group.visible = a.shadow.visible = true;
+        a.group.position.set(q.x, q.y || 0, q.z); a.group.rotation.y = h; a.shadow.position.set(q.x, 0.055, q.z);
+        a.animate({ grounded: !(q.y > 0.05) }, q.walked || 0, (q.moving || 0) * 2.4, dt, q.wave ? time : 0);
+      } else crowd.add({ x: q.x, z: q.z, y: q.y || 0, h, walked: q.walked || 0, moving: q.moving || 0, look, wave: q.wave ? time : 0 });
       if (q.mark) mark(q.x, 2.45 * look.size + 0.2, q.z, q.mark);
     }
     if (vs.peds) {
       const reach = Q.view * 0.32;
-      for (const o of vs.peds) { const d = Math.hypot(o.x - camera.position.x, o.z - camera.position.z); if (d > reach || !seen(o.x, o.z, 0.4)) continue; crowd.add({ x: o.x, z: o.z, y: o.y, h: o.h, walked: o.walked, moving: o.state === 'idle' || o.state === 'wait' ? 0 : 1, look: lookOf(o.look) }); }
+      for (const o of vs.peds) { const d = Math.hypot(o.x - camera.position.x, o.z - camera.position.z); if (d > reach || !seen(o.x, o.z, 0.4)) continue; crowd.add({ far: d > 18, x: o.x, z: o.z, y: o.y, h: o.h, walked: o.walked, moving: o.state === 'idle' || o.state === 'wait' ? 0 : 1, look: lookOf(o.look) }); }
     }
     crowd.end();
     for (const q of vs.marks || []) mark(q.x, q.y, q.z, q.color, q.size || 1);
@@ -180,7 +194,7 @@ export function createView(container, world, quality = 'high') {
   return {
     render, resize, renderer, camera, scene,
     setQuality(name) { if (!QUALITY[name] || name === level) return; level = name; Q = QUALITY[name]; resize(); },
-    people: () => crowd.count(),
+    people: () => crowd.count() + detailed,
     firework(x, z) { burst = 14; burstAt = { x, z }; },
     lightning() { env.flash(); },
     quality: () => level,
