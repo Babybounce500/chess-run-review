@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const walk = (d) => fs.existsSync(path.join(root, d)) ? fs.readdirSync(path.join(root, d), { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(d + '/' + e.name) : [d + '/' + e.name]) : [];
-const FILES = ['index.html', 'style.css', 'manifest.webmanifest', ...walk('icons'), ...walk('vendor').filter((f) => f.endsWith('.js')), ...walk('src').filter((f) => f.endsWith('.js')), ...walk('assets')].sort();
+const FILES = ['index.html', 'style.css', 'manifest.webmanifest', ...walk('icons'), ...walk('vendor').filter((f) => f.endsWith('.js')), ...walk('src').filter((f) => f.endsWith('.js')), ...walk('assets'), ...walk('cage').filter((f) => /\.(html|css|js)$/.test(f))].sort();
 const hash = crypto.createHash('sha256');
 // Zeilenenden vereinheitlichen, damit Windows und Linux denselben Namen errechnen
 for (const f of FILES) { const raw = fs.readFileSync(path.join(root, f)); hash.update(f).update(/\.(png)$/.test(f) ? raw : raw.toString('utf8').replace(/\r\n/g, '\n')); }

@@ -12,6 +12,7 @@ import { flagSvg } from './flags.js';
 import { createView } from './view.js';
 import { createHud, clockText, statTable } from './hud.js';
 import { createShow } from './show.js';
+import { openCage, cageActive } from './cage.js';
 
 const $ = (id) => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -66,7 +67,8 @@ const game = { ...sim, create: (seed, o) => sim.create(seed, current ? { ...o, s
 const shell = createShell({
   id: 'elevennights', title: ['ELEVEN', 'NIGHTS'], tagline: 'Flutlichtfußball · elf gegen elf · zweimal drei Minuten', audio, colors: ['#ff5a36', '#2f7dff'],
   help: `<p><b>Ziel:</b> mehr Tore als der Gegner. Im Einzelspiel führst du ${CLUBS[0].name} (zweimal drei Minuten), im <b>Weltturnier</b> dein Land. Der Ring und der gelbe Pfeil zeigen deinen Spieler.</p>
-  <p><b>Elfmeterschießen:</b> Stick wählt die Ecke, SCHUSS halten bestimmt die Höhe. Als Torwart beim Schuss den Stick nach links oder rechts halten.</p>
+  <p><b>Elfmeterschießen im Käfig</b> (eigener Modus, auch nach einem Unentschieden im Einzelspiel): zum Tor wischen, Richtung zielt, Tempo ist Kraft, Bogen gibt Effet. Als Torwart aufs Tor tippen. Tastatur: Pfeile zielen, Leertaste halten; Q W E und A S D halten.</p>
+  <p><b>Elfmeter im Weltturnier:</b> Stick wählt die Ecke, SCHUSS halten bestimmt die Höhe. Als Torwart beim Schuss den Stick nach links oder rechts halten.</p>
   <p><b>Mit Ball:</b> PASS kurz tippen, länger halten spielt weiter. PASS nach oben wischen = Steilpass. SCHUSS halten lädt die Stärke; mit dem Stick zielst du auf eine Ecke. SPRINT kostet Ausdauer.</p>
   <p><b>Passhilfe</b> (Menü und Pause): <i>voll</i> wählt den gemeinten Mitspieler großzügig, meidet zugestellte Wege, spielt in den Lauf und hilft bei der Annahme; <i>halb</i> hilft weniger; <i>aus</i> spielt genau in Stickrichtung. Der grüne Ring zeigt, wer den Ball bekommt.</p>
   <p><b>Ohne Ball:</b> DRUCK halten: dein Spieler läuft den Ballführenden selbst an, bleibt zwischen Ball und Tor und stochert, sobald der Ball erreichbar ist (der Stick lenkt mit). Kurz tippen stochert sofort; wer danebensticht, gerät aus dem Tritt. 2. MANN halten schickt den nächsten Mitspieler dazu. GRÄTSCHE ist weit, aber wer danebenrutscht, liegt am Boden. WECHSEL nimmt den Spieler näher am Ball.</p>
@@ -81,12 +83,27 @@ const statBox = document.createElement('div'); statBox.id = 'endStats'; $('endSc
 const motm = document.createElement('p'); motm.id = 'motm'; statBox.before(motm);
 const goalsAgain = document.createElement('button'); goalsAgain.type = 'button'; goalsAgain.id = 'btnEndGoals'; goalsAgain.textContent = 'Tore ansehen'; goalsAgain.hidden = true; $('btnAgain').before(goalsAgain);
 goalsAgain.addEventListener('click', () => { goalsAgain.blur(); show.showGoals(); });
+// Elfmeterschießen im Käfig: nach einem Unentschieden im Einzelspiel und als eigener Modus
+const cage = (names) => openCage({ names, level: shell.state.level, sound: audio.enabled(), params: qs.has('test') ? { speed: String(SPEED), nosw: '1' } : {} });
+const decide = document.createElement('button'); decide.type = 'button'; decide.id = 'btnDecide'; decide.className = 'primary'; decide.textContent = 'Elfmeterschießen um den Sieg'; decide.hidden = true; goalsAgain.before(decide);
+decide.addEventListener('click', async () => {
+  decide.blur(); audio.play('ui');
+  const live = rt.state(), names = shell.state.names.slice(), me = shell.state.me; if (!live) return;
+  const sc = [live.sc[me], live.sc[1 - me]];
+  const r = await cage([names[me], names[1 - me]]);
+  if (!r || shell.state.screen !== 'end') return;
+  decide.hidden = true; $('btnAgain').classList.add('primary');
+  $('endTitle').textContent = r.won ? 'Gewonnen im Elfmeterschießen' : 'Verloren im Elfmeterschießen'; $('endTitle').className = r.won ? 'good' : 'bad';
+  $('endScore').textContent = names[me] + '  ' + sc[0] + ' : ' + sc[1] + '  ' + names[1 - me] + '  (' + r.goals[0] + ' : ' + r.goals[1] + ' i. E.)';
+  audio.play(r.won ? 'cheer' : 'groan');
+});
 let lastLabel = null;
 function begin() {
   current = pending; pending = null;
   const m = matchOf(current); view.setMatch(m);
   if (current) { shell.state.names = [m.teams[0].name, m.teams[1].name]; $('name0').textContent = shell.state.names[0]; $('name1').textContent = shell.state.names[1]; }
   document.body.dataset.cup = current ? 'yes' : 'no';
+  decide.hidden = true; $('btnAgain').classList.add('primary');
   $('btnAgain').hidden = !!current; $('btnMenu').textContent = current ? 'Weiter zum Turnier' : 'Ins Menü'; $('btnQuit').textContent = current ? 'Abbrechen (zählt nicht)' : 'Ins Menü';
   ['side0', 'side1'].forEach((id, k) => { const side = $(id); let chip = side.querySelector('.chip'); if (!chip) { chip = document.createElement('span'); chip.className = 'chip'; side.prepend(chip); } chip.innerHTML = flagSvg(m.teams[k]); const code = document.createElement('u'); code.textContent = m.teams[k].code; chip.appendChild(code); });
   motm.textContent = ''; ratings.reset(); present.reset(); wantIntro = introOn && (!qs.has('test') || qs.has('intro'));
@@ -105,6 +122,8 @@ function stop() { rt.stop(); view.reset(); show.stop(); present.stop(); shell.hi
 function fillEnd() {
   const live = rt.state(); if (!live) return; statBox.textContent = ''; statBox.appendChild(statTable(live, shell.state.me, shell.state.names)); goalsAgain.hidden = !show.goals().length;
   const pen = live.pen, names = shell.state.names;
+  decide.hidden = !(!current && rt.mode() === 'solo' && !pen && live.sc[0] === live.sc[1]);
+  $('btnAgain').classList.toggle('primary', decide.hidden);
   const best = ratings.best(live.win), side = best.i < 11 ? 0 : 1;
   motm.textContent = ''; const mt = document.createElement('small'), mb = document.createElement('b'), md = document.createElement('span');
   mt.textContent = 'Spieler des Spiels'; mb.textContent = view.number(best.i) + '  ' + view.name(best.i) + ' (' + view.match().teams[side].name + ')'; md.textContent = ratingText(best); motm.append(mt, mb, md);
@@ -138,6 +157,10 @@ helpControl($('btnSolo')); helpControl($('btnResume')); markHelp();
   const settings = document.createElement('div'); settings.className = 'settings';
   settings.append(document.querySelector('#menu .seg[aria-label=Schwierigkeit]'), ...document.querySelectorAll('#menu .help-set'));
   modes.after(settings);
+  const pens = document.createElement('button'); pens.type = 'button'; pens.id = 'btnPens';
+  pens.innerHTML = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 26V7h26v19" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M3 13h26M10 7v14M22 7v14" stroke="currentColor" stroke-width="1" opacity=".55"/><circle cx="16" cy="24" r="4.5" fill="currentColor"/></svg><span><b>Elfmeterschießen</b><small>Wischen, zielen, halten</small></span>';
+  pens.addEventListener('click', () => { pens.blur(); audio.unlock(); audio.play('ui'); cage([($('nameIn').value || '').trim() || 'Du', 'Computer']); });
+  modes.append(pens);
 }
 // Wer bekommt den Ball? Beim Laden die Vorschau, im Flug der angespielte Mitspieler
 function receiver(s, me) {
@@ -219,6 +242,7 @@ let last = performance.now();
 addEventListener('resize', () => view.resize()); view.resize();
 function loop(now) {
   const real = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now;
+  if (cageActive()) { controls.setEnabled(false); requestAnimationFrame(loop); return; }      // solange ruht das Stadion
   const playing = shell.state.screen === 'play';
   controls.setEnabled(playing && !show.busy() && !present.active());
   const s = rt.update(real * SPEED * stage.boost), live = rt.state();
@@ -241,7 +265,7 @@ requestAnimationFrame(loop);
 shell.start();
 window.__game = {
   shell: () => shell.snapshot(), sim: () => rt.state(), controls: () => controls.read(), sounds: () => audio.log.slice(),
-  cup: () => cup.info(), intro: () => present.active(), names: () => view.match().squads.map((q) => q.map((p) => p.num + ' ' + p.n)), view: () => view.info(), replay: () => ({ active: show.busy(), goals: show.goals().length, hold: stage.hold, cam: stage.view ? stage.view.cam : '' }), hud: () => hud.visible(), project: (x, y, z) => view.project(x, y, z), input: () => aim,
+  cage: () => cageActive(), cup: () => cup.info(), intro: () => present.active(), names: () => view.match().squads.map((q) => q.map((p) => p.num + ' ' + p.n)), view: () => view.info(), replay: () => ({ active: show.busy(), goals: show.goals().length, hold: stage.hold, cam: stage.view ? stage.view.cam : '' }), hud: () => hud.visible(), project: (x, y, z) => view.project(x, y, z), input: () => aim,
   // nur für Tests: Zustand gezielt herstellen (nur mit ?test und gegen den Computer)
   set: (fn) => { const s = rt.state(); if (!s || !qs.has('test') || rt.mode() !== 'solo') return false; new Function('s', fn)(s); return true; }
 };

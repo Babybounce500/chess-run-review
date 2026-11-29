@@ -261,3 +261,11 @@ body:not([data-screen=play]):not([data-screen=pause]) #pens{display:none!importa
 /* Ergebnisbild auf niedrigen Bildschirmen: alles sichtbar, Knöpfe nebeneinander */
 @media (max-height:700px){#end .card{display:flex;flex-flow:row wrap;align-content:flex-start;gap:4px 8px;padding:8px 14px}#end .card>*{flex:0 0 100%}#end .card>button{flex:1 1 40%;min-width:0;min-height:44px;padding:4px 8px}#end h2{font-size:1.15rem}#endScore{margin:0}#endRecord{font-size:.68rem;margin:0}#endStats table{font-size:.72rem;line-height:1.25}#endStats td,#endStats th{padding:0 4px}#motm{flex-direction:row;flex-wrap:wrap;gap:0 8px;align-items:center;justify-content:center;padding:3px 8px;font-size:.76rem}}
 @media (orientation:landscape) and (max-height:520px){#end .card>button{flex:1 1 0}}
+
+/* Elfmeterschießen im Käfig */
+#cage{position:fixed;inset:0;z-index:90;background:#0a0b2a}#cage iframe{width:100%;height:100%;border:0;display:block}
+.modes #btnPens{grid-column:1/-1;flex-direction:row;justify-content:center;min-height:56px;gap:12px;padding:8px;background:linear-gradient(150deg,#4fd8ff,#2f6bff);color:#fff}
+.modes #btnPens span{align-items:flex-start;text-align:left}.modes #btnPens svg{width:32px;height:32px}
+#menu .modes #btnPens{min-height:56px}
+#end .card>#btnDecide{grid-column:1/-1;min-width:0}
+@media (orientation:portrait){#end .card>#btnDecide{flex:1 0 100%}}

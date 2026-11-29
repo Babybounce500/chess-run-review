@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8' };
 // Nur diese Bereiche sind öffentlich
-const PUBLIC = /^\/(index\.html|style\.css|sw\.js|manifest\.webmanifest|(src|vendor|icons|assets)(\/[\w-][\w.-]*)+)$/;
+const PUBLIC = /^\/(index\.html|style\.css|sw\.js|manifest\.webmanifest|(src|vendor|icons|assets|cage)(\/[\w-][\w.-]*)+)$/;
 
 export const server = http.createServer((req, res) => {
   let p;

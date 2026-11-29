@@ -1,5 +1,8 @@
 # Änderungsprotokoll
 
+## 2026-11-29 (Eleven Nights Elfmeterschießen)
+- Eleven Nights: Elfmeterschießen im Käfig (aus Cage Penalty) als eigener Modus und als Entscheidung nach einem Unentschieden.
+
 ## 2026-11-29 (Eleven Nights Weltturnier)
 - Eleven Nights: neues Pressing und Stochern, Passhilfe in drei Stufen, Torwiederholungen, Weltturnier mit 32 Ländern, Elfmeterschießen und Kader-Editor, neu gestaltete Menüs und Stadionoptik.
 
