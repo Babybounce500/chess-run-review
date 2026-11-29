@@ -2,6 +2,31 @@
 import { J } from './kurz.js';
 
 export const items = {
+  pfanne: {
+    name: 'Neue Pfanne', icon: 'pfanne',
+    look: ['Eine Pfanne aus Dengels Werkstatt. Schwer genug zum Braten und zum Argumentieren.', 'Marenna kocht mit einer Pfanne, die mehr Loch als Pfanne ist. Nur so ein Gedanke.'],
+    self: 'Als Hut zu heiß, als Spiegel zu stumpf.', no: [[{ sound: 'pfanne' }, J('Bonk. Nichts. Nur ein schöner Ton.')]]
+  },
+  kohle: {
+    name: 'Sack Holzkohle', short: 'Holz\u00adkohle', icon: 'kohle',
+    look: ['Marennas Holzkohle. Sie riecht nach tausend Fischsuppen.'], self: 'Ich male mir keinen Bart an. Heute nicht.', no: 'Kohle macht alles nur schwarz.'
+  },
+  pfannensaebel: {
+    name: 'Pfannensäbel', short: 'Pfannen\u00adsäbel', icon: 'pfannensaebel',
+    look: ['Ein richtiger Säbel. Der Knauf ist ein kleiner Pfannendeckel, aus Gewohnheit.'], self: 'Spitze Seite weg von mir. So viel Pirat bin ich inzwischen.', no: 'An diesen Säbel baue ich nichts an. Er hat schon einen Deckel.'
+  },
+  wimpeltuch: {
+    name: 'Weicher Wimpel', short: 'Wimpel', icon: 'wimpeltuch',
+    look: ['Ein Wimpel aus feinstem Segeltuch. Weich wie ein Poliertuch.', 'Damit könnte man etwas auf Hochglanz bringen. Etwas Großes, Rundes, Staatstragendes.'], self: 'Ich wische mir die Stirn. Sie glänzt nicht schöner.', no: 'Das wickle ich nicht ein.'
+  },
+  seekarte_roh: {
+    name: 'Ungesiegelte Seekarte', short: 'Seekarte', icon: 'seekarte_roh',
+    look: ['Die ehrliche Karte mit dem grünen Band. Ohne Siegel ist sie nur ein Bild mit Mücke.'], self: 'Ich bin keine Insel. Ich stehe nicht drauf.', no: 'Die Karte wird nicht zerschnitten, zerbraten oder umwickelt.'
+  },
+  seekarte: {
+    name: 'Gesiegelte Seekarte', short: 'Siegel\u00adkarte', icon: 'seekarte',
+    look: ['Amtlich! Ein dicker Klecks Siegelwachs, eine tote Mücke und der Weg durchs Nebelriff.'], self: 'Ich zeige mir die Karte. Ich bin beeindruckt.', no: 'An einer amtlichen Karte wird nichts gebastelt.'
+  },
   kompass: {
     name: 'Sturmkompass', short: 'Sturm­kompass', icon: 'kompass',
     look: ['Mein Sturmkompass. Verflucht seit einem Dienstag. Er zeigt nicht nach Norden, sondern dorthin, wo gerade jemand flunkert oder etwas Dummes plant.',

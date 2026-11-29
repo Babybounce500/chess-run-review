@@ -1,11 +1,14 @@
 // Browser-Test (headless): komplettes Durchspielen mit echten Klicks/Berührungen in fünf Bildschirmgrößen,
-// Bedienung, Speichern und Offline-Betrieb. Aufruf: node tests/browser-test.mjs [teil]   teil: play | input | save
+// alte Spielstände, Wortgefecht, Bedienung, Speichern und Offline-Betrieb.
+// Aufruf: node tests/browser-test.mjs [teile]   teile: play old duel input save
 import game from '../content/index.js';
-import { createState, act, stateKey } from '../src/sim/engine.js';
-import walk from './walkthrough.mjs';
+import { createState, act, stateKey, test as holds } from '../src/sim/engine.js';
+import { parse } from '../src/sim/save.js';
+import walk, { teil2 } from './walkthrough.mjs';
+import { nachSchlussbild, vorGefecht, teil2Stand } from './altstand.mjs';
 import { harness, sleep } from './harness.mjs';
 
-const parts = process.argv.slice(2).length ? process.argv.slice(2) : ['play', 'input', 'save'];
+const parts = process.argv.slice(2).length ? process.argv.slice(2) : ['play', 'old', 'duel', 'input', 'save'];
 const T = await harness(), { ok, until } = T;
 const SIZES = [
   { name: 'rechner-1280x720', width: 1280, height: 720 },
@@ -17,7 +20,11 @@ const SIZES = [
 const G = (p, f, ...a) => p.evaluate(f, ...a);
 const info = (p) => G(p, () => window.__game.info());
 const state = (p) => G(p, () => window.__game.state());
-const idle = (p, what) => until(() => G(p, () => window.__game.idle()), 25000, what);
+// Wartet, bis wieder gespielt werden kann; Kapitelkarten werden weggetippt
+const idle = (p, what) => until(() => G(p, () => { const c = document.querySelector('#cardOk'); if (c && c.getClientRects().length) { window.__cards = (window.__cards || 0) + 1; c.click(); return false; } return window.__game.idle(); }), 40000, what);
+// Welcher Konter passt zum laufenden Spruch? wrong: absichtlich daneben
+const konter = (p, wrong) => G(p, (wrong) => { const d = window.__game.state().duel; if (!d) return null; const cur = d.seq[d.i]; return wrong ? d.opts.find((k) => k !== cur) : d.opts.includes(cur) ? cur : d.opts[0]; }, wrong);
+const duelReady = (p) => until(async () => (await visible(p, '#choices.duel button')) && !(await info(p)).busy, 30000, 'Antworten im Gefecht');
 const visible = (p, sel) => G(p, (sel) => { const e = document.querySelector(sel); return !!e && e.getClientRects().length > 0; }, sel);
 // Liegt das Element frei (nichts darüber) und ganz im Bild?
 const free = (p, sel) => G(p, (sel) => [...document.querySelectorAll(sel)].filter((e) => {
@@ -38,12 +45,23 @@ function controls(p, touch) {
 }
 async function longPress(p, x, y) { const t = await p.touchscreen.touchStart(x, y); await sleep(800); await t.end(); }
 
-async function playThrough(size) {
-  console.log(size.name);
-  const { name, ...vp } = size, p = await T.open(vp), C = controls(p, vp.hasTouch);
+async function playThrough(size, old) {
+  const { name: base, ...vp } = size, name = old ? 'altstand-' + base : base;
+  console.log(name);
+  const p = await T.open(vp), C = controls(p, vp.hasTouch);
   ok('Titel: alle Knöpfe frei', (await free(p, '#title button')).length === 0, await free(p, '#title button'));
-  await C.tap('[data-new="1"]'); await idle(p, 'Vorspann');
-  let expect = act(game, createState(game), { t: 'intro' }).state, seen = new Set(), unreachable = [], covered = [], wheelBad = [], mismatch = null, step = 0, shots = new Set();
+  let start, route = walk;
+  if (old) {
+    // Echter Stand aus Etappe 1, direkt nach dem damaligen Schlussbild
+    await G(p, (t) => localStorage.setItem('tortuga_slot_1', t), old); await p.reload(); await p.waitForFunction(() => window.__game);
+    ok('Alter Stand wird im Titel angeboten', await G(p, () => document.querySelector('#saves').textContent.includes('Teil 2 wartet')));
+    await C.tap('[data-load="1"]'); await p.waitForSelector('#cardOk', { visible: true, timeout: 20000 }); await sleep(300); await T.shot(p, name + '-kapitelkarte');
+    ok('Kapitelkarte beim alten Stand, Knopf frei', (await free(p, '#cardOk')).length === 0);
+    start = act(game, parse(game, old), { t: 'auto' }).state; route = teil2;
+  } else { await C.tap('[data-new="1"]'); start = act(game, createState(game), { t: 'intro' }).state; }
+  await idle(p, 'Vorspann');
+  let expect = start, sizes = {}, seen = new Set(), unreachable = [], covered = [], wheelBad = [], mismatch = null, step = 0, shots = new Set();
+  const heroHeight = async () => G(p, () => { const r = window.__game.anchor('joris'); return r && Math.round(r.h); });
   const checkScene = async () => {
     const objs = await G(p, () => window.__game.objects()), key = (await info(p)).scene + ':' + objs.join();
     if (seen.has(key)) return; seen.add(key);
@@ -51,16 +69,32 @@ async function playThrough(size) {
     for (const id of objs) if (!(await until(() => G(p, (id) => window.__game.pointFor(id), id), 2500, 'frei: ' + id))) unreachable.push(key.split(':')[0] + ':' + id);
     covered.push(...await free(p, '#top button'));
     const sc = key.split(':')[0];
-    if (!shots.has(sc)) { shots.add(sc); await T.shot(p, name + '-' + sc); }
+    const shotName = sc + (key.includes('wegweiser') && (await state(p)).flags.kapitel2 ? '-teil2' : '');
+    if (!shots.has(shotName)) { shots.add(shotName); await T.shot(p, name + '-' + shotName); sizes[sc] = await heroHeight(); }
   };
-  for (const a of walk) {
+  let duels = 0;
+  for (const a of route) {
     step++;
-    if (a.t !== 'choose') { await idle(p, 'vor Schritt ' + step); await checkScene(); }
+    if (a.t !== 'choose' && a.t !== 'fight') { await idle(p, 'vor Schritt ' + step); await checkScene(); }
     try {
-      if (a.t === 'choose') { await p.waitForSelector(`#choices [data-choice="${a.c}"]`, { visible: true, timeout: 20000 }); covered.push(...await free(p, `#choices [data-choice="${a.c}"]`)); if (step === 3) await T.shot(p, name + '-gespraech'); await C.tap(`#choices [data-choice="${a.c}"]`); }
+      if (a.t === 'fight') {
+        duels++;
+        for (let round = 0; expect.duel && round < 8; round++) {
+          if (!(await duelReady(p))) throw new Error('keine Antworten');
+          covered.push(...await free(p, '#choices.duel button'));
+          if (round === 0) { await sleep(900); await T.shot(p, name + '-gefecht' + duels);
+            const hidden = await G(p, () => { const top = document.querySelector('#choices').getBoundingClientRect().top; return [window.__game.anchor('joris')].map((r) => ({ h: Math.round(r.h), sichtbar: (Math.min(r.y1, top) - r.y0) / r.h })); });
+            if (hidden[0].sichtbar < 0.6) covered.push('Fechter verdeckt ' + JSON.stringify(hidden)); }
+          const k = await konter(p), before = JSON.stringify((await state(p)).duel);
+          await C.tap(`#choices [data-choice="${k}"]`);
+          if (round === 1) { await sleep(60); await T.shot(p, name + '-schlag' + duels); }
+          await until(async () => JSON.stringify((await state(p)).duel) !== before, 20000, 'Runde');
+          expect = act(game, expect, { t: 'konter', k: expect.duel.opts.includes(expect.duel.seq[expect.duel.i]) ? expect.duel.seq[expect.duel.i] : expect.duel.opts[0] }).state;
+        }
+      } else if (a.t === 'choose') { await p.waitForSelector(`#choices [data-choice="${a.c}"]`, { visible: true, timeout: 20000 }); covered.push(...await free(p, `#choices [data-choice="${a.c}"]`)); if (step === 3) await T.shot(p, name + '-gespraech'); await C.tap(`#choices [data-choice="${a.c}"]`); }
       else if (a.t === 'combine') { await C.tap(`#slots [data-item="${a.a}"]`); await C.tap(`#slots [data-item="${a.b}"]`); }
       else if (a.t === 'item') { await C.tap(`#slots [data-item="${a.i}"]`); await C.thing(a.o); }
-      else if (a.t === 'use' && game.scenes[expect.scene].objects[a.o].exit) await C.thing(a.o);
+      else if (a.t === 'use' && (game.scenes[expect.scene].objects[a.o].exit || (game.scenes[expect.scene].objects[a.o].direct && holds(expect, game.scenes[expect.scene].objects[a.o].direct)))) await C.thing(a.o);
       else {
         await C.thing(a.o);
         await p.waitForSelector('#wheel button', { visible: true, timeout: 20000 }); await sleep(220);
@@ -69,15 +103,18 @@ async function playThrough(size) {
         await C.tap(`#wheel [data-verb="${a.t}"]`);
       }
     } catch (e) { mismatch = { step, a, error: e.message }; break; }
-    expect = act(game, expect, a).state;
+    if (a.t !== 'fight') expect = act(game, expect, a).state;
     const same = await until(async () => stateKey(await state(p)) === stateKey(expect), 20000, 'Schritt ' + step);
     if (!same) { mismatch = { step, a, ist: stateKey(await state(p)), soll: stateKey(expect) }; break; }
+    if (a.c === 'los') { await sleep(600); await T.shot(p, name + '-abfahrt'); }
     if (a.i === 'kompass') { if (await until(() => visible(p, '#dial'), 8000, 'Nadel')) await T.shot(p, name + '-nadel'); }
     if (a.i === 'notiz_lesbar') { if (await until(() => G(p, () => window.__game.objects().includes('geist')), 15000, 'Geist')) { await sleep(450); await T.shot(p, name + '-finale'); } }
   }
-  ok(`Durchspielen mit ${vp.hasTouch ? 'Berührung' : 'Maus'} (${walk.length} Schritte)`, !mismatch, mismatch);
+  ok(`Durchspielen mit ${vp.hasTouch ? 'Berührung' : 'Maus'} (${route.length} Schritte, ${duels} Gefechte)`, !mismatch && duels === 2, mismatch || duels);
+  console.log('    Höhe von Joris in Pixeln je Szene: ' + JSON.stringify(sizes));
+  if (vp.width < vp.height && vp.width < 500) ok('Hochformat: Joris mindestens 95 Pixel hoch', Object.values(sizes).every((h) => h >= 95), sizes);
   if (mismatch) await T.shot(p, name + '-fehler');
-  ok('Schlussbild „Fortsetzung folgt“', !!(await until(async () => (await visible(p, '#modal')) && (await G(p, () => document.querySelector('#modal h2').textContent)).includes('Fortsetzung'), 30000, 'Schlussbild')));
+  ok('Schlussbild „Fortsetzung folgt“ nach Insel 1', !!(await until(async () => (await visible(p, '#modal')) && (await G(p, () => document.querySelector('#modal h2').textContent)).includes('Fortsetzung'), 30000, 'Schlussbild')));
   await sleep(500); await T.shot(p, name + '-ende');
   await p.keyboard.press('Escape'); await C.tap('#eLog'); await p.keyboard.press('Escape'); await C.tap('#logBack');
   ok('Schlussbild bleibt auch nach Esc und Protokoll stehen', await visible(p, '#eTitle'));
@@ -189,6 +226,63 @@ async function inputTests() {
   await p.browserContext().close();
 }
 
+async function duelTests() {
+  console.log('Wortgefecht und Teil 2');
+  for (const vp of [{ width: 1280, height: 720 }, { width: 844, height: 390, isMobile: true, hasTouch: true }, { width: 360, height: 640, isMobile: true, hasTouch: true }]) {
+    const tag = vp.width + 'x' + vp.height, p = await T.open(vp), C = controls(p, vp.hasTouch);
+    await G(p, (t) => localStorage.setItem('tortuga_slot_1', t), vorGefecht()); await p.reload(); await p.waitForFunction(() => window.__game);
+    await C.tap('[data-load="1"]'); await idle(p);
+    const challenge = async () => { await C.thing('graete'); await p.waitForSelector('#wheel button', { visible: true, timeout: 15000 }); await C.tap('#wheel [data-verb="talk"]'); await C.tap('#choices [data-choice="fordern"]'); return duelReady(p); };
+    await challenge(); await sleep(900);
+    ok(tag + ': Antworten und Aufgeben vollständig bedienbar', (await free(p, '#choices.duel button')).length === 0, await free(p, '#choices.duel button'));
+    await T.shot(p, 'duell-' + tag);
+    const before = JSON.stringify((await state(p)).duel);
+    await p.mouse.click(40, 200); await p.keyboard.press('h'); await p.keyboard.press('x');
+    ok(tag + ': Im Gefecht ist die Szene gesperrt', JSON.stringify((await state(p)).duel) === before && !(await visible(p, '#wheel button')));
+    // absichtlich verlieren
+    for (let i = 0; i < 6; i++) { if (!(await state(p)).duel) break; await duelReady(p); const k = await konter(p, true), b = JSON.stringify((await state(p)).duel); await C.tap(`#choices [data-choice="${k}"]`); await until(async () => JSON.stringify((await state(p)).duel) !== b, 20000); }
+    await idle(p);
+    ok(tag + ': Niederlage ohne Folgen', !(await state(p)).flags.graete_besiegt && !(await state(p)).duel && (await state(p)).inv.length === 3);
+    await challenge(); await C.tap('#bFlee'); await idle(p);
+    ok(tag + ': Aufgeben und erneut fordern', !(await state(p)).duel && !(await info(p)).fencing);
+    await challenge();
+    // Neu laden mitten im Gefecht
+    await p.reload(); await p.waitForFunction(() => window.__game); await C.tap('[data-load="1"]'); await idle(p);
+    ok(tag + ': Neu laden mitten im Gefecht führt sauber zurück', !(await state(p)).duel && !(await info(p)).fencing);
+    await challenge();
+    if (!vp.hasTouch) {
+      // Tastatur: Ziffern; Gamepad: Steuerkreuz und A
+      let k = await konter(p), n = await G(p, (k) => [...document.querySelectorAll('#choices [data-choice]')].findIndex((b) => b.dataset.choice === k) + 1, k), b = JSON.stringify((await state(p)).duel);
+      await p.keyboard.press(String(n)); ok('Gefecht per Ziffer', !!(await until(async () => JSON.stringify((await state(p)).duel) !== b, 15000))); await duelReady(p);
+      await G(p, () => { window.__pad = { connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) }; navigator.getGamepads = () => [window.__pad]; });
+      const press = async (i) => { await G(p, (i) => { window.__pad.buttons[i].pressed = true; }, i); await sleep(90); await G(p, (i) => { window.__pad.buttons[i].pressed = false; }, i); await sleep(90); };
+      k = await konter(p); b = JSON.stringify((await state(p)).duel);
+      for (let i = 0; i < 8 && (await G(p, () => document.activeElement.dataset.choice)) !== k; i++) await press(13);
+      await press(0); ok('Gefecht per Gamepad', !!(await until(async () => JSON.stringify((await state(p)).duel) !== b, 15000)));
+    }
+    for (let i = 0; i < 8 && (await state(p)).duel; i++) { await duelReady(p); const k = await konter(p), b = JSON.stringify((await state(p)).duel); await C.tap(`#choices [data-choice="${k}"]`); await until(async () => JSON.stringify((await state(p)).duel) !== b, 20000); }
+    await idle(p);
+    ok(tag + ': Sieg zählt für den Fortschritt', !!(await state(p)).flags.graete_besiegt);
+    await C.tap('#bTip'); const tabs = await G(p, () => document.querySelectorAll('#modal [data-task]').length);
+    ok(tag + ': Tippfenster bedienbar', (await free(p, '#modal .foot button')).length === 0 && (await G(p, () => document.querySelectorAll('#modal [data-level]').length)) === 1, tabs); await p.keyboard.press('Escape');
+    await C.tap('#bTasks'); ok(tag + ': Gelernte Konter in der Aufgabenliste', (await G(p, () => document.querySelectorAll('#konterList li').length)) === 4); await T.shot(p, 'aufgaben-' + tag); await p.keyboard.press('Escape');
+    ok(tag + ': Keine Fehler', !p.errors.length, p.errors);
+    await p.browserContext().close();
+  }
+  // Drehen mitten in Teil 2: Joris landet nie im Hindernis, alles bleibt erreichbar
+  for (const scene of ['hafen', 'taverne', 'schmiede', 'kartenstube']) {
+    const p = await T.open({ width: 390, height: 844, isMobile: true, hasTouch: true }), C = controls(p, true), miss = [];
+    await G(p, (t) => localStorage.setItem('tortuga_slot_1', t), teil2Stand(scene)); await p.reload(); await p.waitForFunction(() => window.__game);
+    await C.tap('[data-load="1"]'); await idle(p);
+    for (const vp of [{ width: 390, height: 844 }, { width: 844, height: 390 }, { width: 360, height: 640 }, { width: 1280, height: 720 }]) {
+      await p.setViewport({ ...vp, isMobile: true, hasTouch: true }); await sleep(900);
+      for (const id of await G(p, () => window.__game.objects())) if (!(await G(p, (id) => window.__game.pointFor(id), id))) miss.push(vp.width + ':' + id);
+    }
+    ok(scene + ': alle Klickflächen in vier Formaten erreichbar, auch nach dem Drehen', miss.length === 0 && !p.errors.length, [miss, p.errors]);
+    await p.browserContext().close();
+  }
+}
+
 async function saveTests() {
   console.log('Speichern und Offline');
   let p = await T.open({ width: 1280, height: 720 }), C = controls(p, false);
@@ -231,6 +325,8 @@ async function saveTests() {
 
 try {
   if (parts.includes('play')) for (const size of SIZES.filter((s) => !process.env.SIZE || s.name.includes(process.env.SIZE))) await playThrough(size);
+  if (parts.includes('old')) for (const size of [SIZES[0], SIZES[2]]) await playThrough(size, nachSchlussbild);
+  if (parts.includes('duel')) await duelTests();
   if (parts.includes('input')) await inputTests();
   if (parts.includes('save')) await saveTests();
 } catch (e) { T.abort(e); }

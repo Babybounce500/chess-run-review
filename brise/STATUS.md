@@ -1,19 +1,56 @@
 # Die flüsternde Brise – Stand
 
+**29.11.2026: Etappe 2 auf Wunsch des Nutzers veröffentlicht.** Nachgeholte Abnahme: Browser-Test 147 von 147. Leistungstest auf
+Intel HD 5500 schwankt (Hafen teils unter 45 Bilder/s; die Fassung aus Etappe 1 fiel im direkten Vergleich ebenfalls ab,
+daher vermutlich Rechnerauslastung). Bei ruhigem Rechner nachmessen.
+
 Plan: `../PLAN-TORTUGA.md`. Freigegeben ist nur **Etappe 1**; danach anhalten und den Nutzer ansehen lassen.
 Etappe 1 am 29.11.2026 auf Wunsch des Nutzers veröffentlicht. Etappe 2 ist freigegeben. Der Agent veröffentlicht nicht selbst.
 
 ## Stand
 
-**Etappe 1 fertig (29.11.2026), wartet auf die Ansicht durch den Nutzer. Etappen 2 bis 4 nicht begonnen.**
+**Etappe 2 gebaut (29.11.2026), aber noch NICHT abgenommen: Browser- und Leistungstests für Etappe 2 stehen aus.**
+Etappen 3 und 4 nicht begonnen.
 
-Letzte Läufe: Löser/Inhalt/Speichern 36/36, Browser 88/88 (fünf Größen), Leistung auf Intel HD 5500 bei 1280x720:
-Hafen 60, Hafen mit Orte-Anzeige 56, Taverne 60 Bilder/s.
+Bestanden: Löser/Inhalt/Gefecht/alte Stände/Speichern 58/58, Darstellung ohne Browser 6/6.
+Offen: `browser-test.mjs` (neu erweitert, noch nie vollständig gelaufen), `perf-test.mjs` (vier neue Messpunkte),
+Bildschirmfotos der neuen Szenen ansehen und nachbessern. Die letzten Messwerte (60 Bilder/s) gelten nur für Etappe 1.
 
-Offene Schwächen: Hochformat mit kleinen Figuren und viel Boden (Ideen: eigene Hochformat-Anordnung über das Feld
-`portrait` je Ding); Gamepad nur nachgebildet getestet; echte Geräte und Hörprobe der Töne fehlen; die Texte für
-„Nehmen“/„Reden“ an Türen sind im Spiel nicht erreichbar, weil ein Antippen direkt hindurchführt.
-Für Etappe 2: Wortgefecht und Säbelbewegungen gibt es noch nicht (Engine-Erweiterung oder reine Gesprächsdaten).
+Grund: Ein eigener Lauf mit zu kurzem Zeitlimit (19:12 bis 19:15 Uhr) wurde hart beendet und ließ die gemeinsame Sperre
+`../.browser-test-lock` (angelegt 19:15:15) liegen. Das Entfernen wurde vom Berechtigungsschutz abgelehnt; es muss der
+Nutzer bzw. Auftraggeber freigeben oder selbst erledigen. Danach in dieser Reihenfolge:
+
+    NODE_PATH=... node tests/browser-test.mjs
+    NODE_PATH=... node tests/perf-test.mjs
+
+Browser-Läufe nie mit kurzem Zeitlimit starten (im Hintergrund, mindestens 30 Minuten), sonst bleibt die Sperre liegen.
+
+## Etappe 2: Inhalt
+
+Drei offene Stränge: Säbel (Pfannenschmiede), gesiegelte Seekarte (Kartenstube), Konter (überall). Dann Käpt’n Gräte
+im Wortgefecht schlagen (mindestens 4 von 6 Kontern, best of 5) und mit der Karte ablegen. Das alte Schlussbild von
+Etappe 1 beendet nur noch Teil 1 (`ende_etappe1`), der Auslöser `kapitel2` startet Teil 2; Spielende ist `ende_insel1`.
+Alte Spielstände: `tests/fixtures/etappe1-saves.json` (echte Stände, nicht neu erzeugen).
+
+## Lösungsweg Teil 2
+
+1. Wegweiser, Schmiede: Pfanne aus dem Regal; Dengel um einen Säbel bitten; Kompass auf Dengel; ihn zur Rede stellen.
+2. Taverne: Pfanne an Marenna ergibt Kohle (und einen Konter).
+3. Schmiede: Kohle in die Esse; Blasebalg „Nehmen“ (ziehen); Dengel: „Das Feuer brennt“ ergibt den Pfannensäbel.
+4. Hafen: losen Wimpel nehmen. Kartenstube: Wimpel auf den Großen Käse; Kompass auf die grüne Karte; nehmen;
+   der Lady geben (Siegel).
+5. Konter: Fipsi (beibringen lassen, dann Übungsgefecht gewinnen), Brodel, Barnaby, Marenna, Dengel.
+6. Gräte fordern, gewinnen, „Leinen los“ bzw. ihm die Karte geben.
+
+Konter nach Stichwort: Klinge, Aussehen, Tempo, Plan, Geschwätz, Harmlosigkeit (Texte in `content/duels.js`).
+
+## Bekannte Schwächen
+
+- Von den Strängen hängt Säbel teilweise an Marennas Tausch; innerhalb eines Strangs ist die Reihenfolge fest.
+- Kompass-Rätsel kommen dreimal vor (Brodel, Dengel, Seekarte).
+- Im Wortgefecht passt der Konter über den Sinn zum Spruch; mit nur vier Antworten und Merkliste unter „Aufgaben“ ist es leicht.
+- Gamepad nur nachgebildet; echte Geräte und Hörprobe der Töne fehlen.
+- „Nehmen“/„Reden“ an Türen sind nicht erreichbar, weil ein Antippen direkt hindurchführt.
 
 ## Aufbau
 
@@ -21,14 +58,16 @@ Für Etappe 2: Wortgefecht und Säbelbewegungen gibt es noch nicht (Engine-Erwei
 - `src/sim/` – Regeln (`engine.js`) und Spielstände (`save.js`), ohne Browser lauffähig
 - `src/view/` – Bühne (`stage.js`), Figurenbaukasten (`figure.js`), Requisiten (`props.js`)
 - `src/ui/`, `src/main.js`, `src/sound.js` – Oberfläche, Eingaben, Ablauf, Töne
-- `tests/` – `sim-test.mjs` (Löser, Inhalt, Speichern), `browser-test.mjs`, `perf-test.mjs`, `shots.mjs`
+- `tests/` – `sim-test.mjs` (Löser, Inhalt, Gefecht, Speichern), `view-test.mjs` (Darstellung ohne Browser),
+  `browser-test.mjs`, `perf-test.mjs`, `shots.mjs`
 
 ## Befehle
 
     node server.js                      (Port 5000)
     node tools/update-sw.mjs            nach jeder Änderung an ausgelieferten Dateien
-    node tests/sim-test.mjs
-    NODE_PATH="E:/0-GAmes/MONOLITH-GAMES/monolith-gridiron/node_modules" node tests/browser-test.mjs [play|input|save]
+    node tests/sim-test.mjs             (rund 1 Minute)
+    node tests/view-test.mjs
+    NODE_PATH="E:/0-GAmes/MONOLITH-GAMES/monolith-gridiron/node_modules" node tests/browser-test.mjs [play old duel input save]
     NODE_PATH=... node tests/perf-test.mjs
 
 Die Browser-Tests holen selbst die Sperre `../.browser-test-lock` und warten, wenn sie belegt ist.
@@ -47,11 +86,12 @@ Die Browser-Tests holen selbst die Sperre `../.browser-test-lock` und warten, we
 6. Gespräch: `content/dialogs.js`; jeder Knoten braucht eine Antwort ohne `if`/`once` mit `to: null`.
    Einmalige Fragen, deren Merker niemand abfragt, dürfen nichts am Fortschritt ändern.
 7. Aufgabe mit genau drei Tippstufen: `content/index.js`.
-8. Figur: nur Daten in `content/figures.js`. Neue Kulissen brauchen einen Baustein in `src/view/props.js`.
+8. Figur: nur Daten in `content/figures.js`. Hochformat je Szene: `portrait { frame, walk (mit blocks), spawns, duel,
+   shots, objects {id: {at, stand, scale}}, deco {id: [x,y,z]} }`. Wortgefechte: `content/duels.js`; Auslöser: `triggers`. Neue Kulissen brauchen einen Baustein in `src/view/props.js`.
 9. `tests/walkthrough.mjs` verlängern, `sim-test.mjs` muss grün bleiben. Der Löser durchsucht alle Zustände;
    wird das bei vielen Inseln zu groß, je Insel getrennt prüfen (Startzustand übergeben).
 
-## Lösungsweg Etappe 1
+## Lösungsweg Teil 1
 
 Siehe `tests/walkthrough.mjs`: Leine vom Netz; Brodel befragen; Kompass auf Brodel; ihn zur Rede stellen; Holzbein aus der
 Taverne; damit Kokosnuss von der Palme; Nuss an Marenna gegen Haargabel; Leine + Gabel = Angel; Schlüssel aus dem Becken;

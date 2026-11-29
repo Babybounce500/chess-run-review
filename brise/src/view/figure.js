@@ -2,7 +2,7 @@
 // Dazu Mimik, Gesten, Gehen und Leerlauf. Das Aussehen kommt als Daten aus content/figures.js.
 import * as THREE from '../../vendor/three.module.js';
 import { add, group, turned, ball, cyl, box, torus, limb, mat, gold, merge, shadow } from './geo.js';
-import { compassModel, pinModel } from './props.js';
+import { compassModel, pinModel, saberModel } from './props.js';
 
 const keep = (o) => { o.userData.keep = true; return o; };
 
@@ -17,6 +17,8 @@ function build(look) {
   add(chest, turned([[0.001, 0], [0.17, 0.02], [0.18, 0.16], [0.24, 0.36], [0.25, 0.46], [0.16, 0.54], [0.07, 0.58], [0.001, 0.59]], 18, 0.68), coat).scale.set(1 + (belly - 1) * 0.5, 1, 1);
   add(chest, new THREE.LatheGeometry([[0.176, 0.04], [0.185, 0.16], [0.246, 0.36], [0.255, 0.46], [0.165, 0.545]].map(([r, y]) => new THREE.Vector2(r * 1.02, y)), 8, -0.34, 0.68).scale(1, 1, 0.69), shirt).scale.set(1 + (belly - 1) * 0.5, 1, 1);
   if (belly > 1.05) add(chest, ball(0.17 * belly, 0.16, 0.13 * belly), look.apron ? m(look.apron) : shirt, 0, 0.12, 0.03);
+  // Lederschürze (ohne Rock)
+  if (look.apron && !look.skirt) { const a = m(look.apron, { side: THREE.DoubleSide }); add(hips, new THREE.CylinderGeometry(0.235 * belly, 0.36 * belly, 0.62, 12, 1, true, -0.8, 1.6), a, 0, -0.27, 0.015).scale.z = 0.86; add(chest, box(0.24, 0.3, 0.025), a, 0, 0.2, 0.19); for (const s of [-1, 1]) add(chest, box(0.03, 0.26, 0.02), a, s * 0.1, 0.42, 0.165).rotation.set(-0.35, 0, s * 0.25); }
   add(chest, turned([[0.19 * belly, -0.02], [0.185 * belly, 0.1]], 18, 0.76), m(look.sash));
   if (look.skirt) {
     add(hips, turned([[0.46, -0.92], [0.4, -0.78], [0.28, -0.35], [0.2 * belly, 0.02]], 20, 0.85), m(look.skirt, { side: THREE.DoubleSide }));
@@ -59,8 +61,8 @@ function build(look) {
     for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) add(skull, ball(0.0055, 0.0055, 0.004, 6), boot2, 0.05 + dx * 0.01, 0.19 + dy * 0.009, 0.157);
     const band = add(skull, torus(0.141, 0.006, 30), boot2, 0, 0.215, 0); band.rotation.set(Math.PI / 2, 0.3, 0);
   }
-  add(skull, new THREE.SphereGeometry(0.148, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.5).rotateX(-0.45), hair, 0, 0.19, -0.012);
-  add(skull, ball(0.12, 0.14, 0.09), hair, 0, 0.14, -0.065);
+  if (look.hat === 'glatze') { for (const s of [-1, 1]) add(skull, ball(0.03, 0.06, 0.07, 8), hair, s * 0.122, 0.17, -0.035); add(skull, ball(0.11, 0.06, 0.05, 10), hair, 0, 0.13, -0.095); add(skull, ball(0.022, 0.014, 0.014, 6), m(0xf0c8a8), 0.03, 0.325, 0.045); }
+  else { add(skull, new THREE.SphereGeometry(0.148, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.5).rotateX(-0.45), hair, 0, 0.19, -0.012); add(skull, ball(0.12, 0.14, 0.09), hair, 0, 0.14, -0.065); }
   // Kopfbedeckung
   if (look.hat === 'dreispitz') {
     const hm = m(look.hatColor), hat = group(skull, 0, 0.315, -0.005);
@@ -76,6 +78,9 @@ function build(look) {
     add(skull, ball(0.032, 0.09, 0.032, 8), hm, -0.07, 0.15, -0.165).rotation.x = 0.5;
     add(skull, ball(0.04, 0.04, 0.04, 8), hm, -0.02, 0.24, -0.15);
     for (let i = -2; i <= 2; i++) add(skull, ball(0.026, 0.05, 0.026, 8), hair, i * 0.04, 0.275, 0.108 - Math.abs(i) * 0.012).rotation.z = i * 0.35;
+  } else if (look.hat === 'peruecke') {
+    for (const [x, y, z, r] of [[0, 0.37, -0.01, 0.12], [-0.09, 0.33, 0.01, 0.08], [0.09, 0.33, 0.01, 0.08], [0, 0.47, -0.03, 0.09], [-0.15, 0.22, -0.02, 0.07], [0.15, 0.22, -0.02, 0.07], [-0.16, 0.11, -0.01, 0.055], [0.16, 0.11, -0.01, 0.055]]) add(skull, ball(r, r, r, 10), hair, x, y, z);
+    add(skull, cyl(0.05, 0.058, 0.045, 10), au, 0, 0.56, -0.03); for (let i = 0; i < 5; i++) add(skull, ball(0.013, 0.022, 0.013, 6), au, Math.cos(i * 1.257) * 0.045, 0.595, -0.03 + Math.sin(i * 1.257) * 0.045);
   } else if (look.hat === 'dutt') {
     add(skull, ball(0.095, 0.09, 0.095), hair, 0, 0.37, -0.04);
     add(skull, torus(0.07, 0.016, 16).rotateX(Math.PI / 2), m(look.sash), 0, 0.32, -0.035);
@@ -99,9 +104,25 @@ function build(look) {
 
 /* ---------- Haltungen ----------
    r/l = Arm [Schulter x, y, z, Ellbogen x]; c = Brust [x, y, z]; h = Kopf [x, y, z]; y = Hüfthöhe; k = Knie; lean = Körper vor */
-const REST = { r: [0.05, 0, -0.12, -0.18], l: [0.05, 0, 0.12, -0.18], c: [0, 0, 0], h: [0, 0, 0], y: 0, k: 0, lean: 0 };
+const REST = { r: [0.05, 0, -0.12, -0.18], l: [0.05, 0, 0.12, -0.18], c: [0, 0, 0], h: [0, 0, 0], w: [0, 0], y: 0, k: 0, lean: 0, f: 0 };
 const P = (o) => ({ ...REST, ...o });
 const sin = Math.sin, cos = Math.cos;
+// Fechthaltungen aus dem Säbelduell: Säbelarm r, Handgelenk w, Brustdrehung c, Ausfallschritt f
+const fence = (r, w, c, f, y = 0) => P({ r, w, c: [c[0], c[1], 0], h: [-c[0] * 0.5, -c[1] * 0.75, 0], l: [0.55, 0, 0.55, -1.25], f, y: -y * 0.42 - 0.05 });
+const FENCE = {
+  wache: fence([-0.75, 0, -0.15, -1.0], [0.35, 0], [0.08, 0.35], 0.55),
+  hochAus: fence([-3.0, 0, -0.25, -0.55], [-0.5, 0], [-0.18, 0.5], 0.5),
+  hochSchlag: fence([-1.05, 0, 0.1, -0.12], [0.5, 0], [0.42, -0.15], 0.85, 0.1),
+  mitteAus: fence([-1.2, -1.15, -0.75, -1.05], [0.9, -0.3], [0.05, 1.0], 0.55),
+  mitteSchlag: fence([-1.45, 0.75, 0.25, -0.2], [1.2, 0.2], [0.15, -0.65], 0.8, 0.1),
+  stichAus: fence([0.15, 0, -0.35, -1.9], [1.5, 0], [0.1, 0.8], 0.5, 0.1),
+  stichSchlag: fence([-1.6, 0, 0.05, -0.02], [1.5, 0], [0.25, -0.35], 1.05, 0.22),
+  paradeHoch: fence([-2.45, -0.3, 0.15, -0.9], [0.45, 1.45], [-0.08, 0.15], 0.55, 0.05),
+  paradeMitte: fence([-1.0, -0.65, -0.45, -1.35], [-0.75, 0.15], [0.02, 0.55], 0.55, 0.04),
+  getroffen: fence([0.1, 0, -0.9, -0.5], [0.2, 0], [-0.45, 0.3], 0.45, 0.06),
+  sieg: fence([-2.95, 0, -0.2, -0.15], [0.15, 0], [-0.1, 0.1], 0.2)
+};
+export const LINES = ['hoch', 'mitte', 'stich'];
 // Gesten: dauer in Sekunden, pose(t, k) mit k = 0..1
 const GESTURES = {
   zeigen: [1.5, () => P({ r: [-1.45, 0, -0.1, -0.05], c: [0.08, -0.12, 0] })],
@@ -119,6 +140,12 @@ const GESTURES = {
   staunen: [1.6, () => P({ r: [-0.5, 0, -0.5, -0.7], l: [-0.5, 0, 0.5, -0.7], h: [-0.35, 0, 0] })],
   jubeln: [1.8, (t) => P({ r: [-2.85, 0, -0.35, -0.2], l: [-2.85, 0, 0.35, -0.2], y: Math.abs(sin(t * 9)) * 0.08, h: [-0.2, 0, 0] })],
   niesen: [1.5, (t, k) => (k < 0.5 ? P({ h: [-0.55 * k * 2, 0, 0], c: [-0.25 * k * 2, 0, 0], r: [-0.6, 0, -0.2, -1.4] }) : P({ h: [0.55, 0, 0], c: [0.5, 0, 0], r: [-1.3, 0.4, 0, -1.9] }))],
+  haemmern: [2.0, (t) => (sin(t * 8) > 0 ? P({ r: [-2.5, 0, -0.2, -0.9], c: [-0.1, 0, 0] }) : P({ r: [-0.8, 0, -0.1, -0.5], c: [0.22, 0, 0], h: [0.2, 0, 0] }))],
+  polieren: [2.4, (t) => P({ r: [-1.1 + cos(t * 11) * 0.16, sin(t * 11) * 0.3, 0.05, -0.7], c: [0.25, 0, 0], h: [0.25, 0, 0] })],
+  ausholen_hoch: [3.5, () => FENCE.hochAus], ausholen_mitte: [3.5, () => FENCE.mitteAus], ausholen_stich: [3.5, () => FENCE.stichAus],
+  schlag_hoch: [0.75, () => FENCE.hochSchlag], schlag_mitte: [0.75, () => FENCE.mitteSchlag], schlag_stich: [0.75, () => FENCE.stichSchlag],
+  parade_hoch: [0.7, () => FENCE.paradeHoch], parade_mitte: [0.7, () => FENCE.paradeMitte], parade_stich: [0.7, () => FENCE.paradeMitte],
+  getroffen: [0.8, () => FENCE.getroffen], fechtsieg: [2.4, () => FENCE.sieg],
   kratzen: [2.2, (t) => P({ r: [-2.35, 0, -0.35, -1.75 + sin(t * 14) * 0.18], h: [0.12, 0, -0.14] })],
   bauch: [2.4, (t) => P({ r: [-0.5 + sin(t * 4) * 0.06, 0.35, 0.05, -1.55], l: [-0.5 - sin(t * 4) * 0.06, -0.35, -0.05, -1.55], c: [-0.08, 0, 0] })],
   umsehen: [3, (t, k) => P({ h: [0, sin(k * Math.PI * 2) * 0.7, 0], c: [0, sin(k * Math.PI * 2) * 0.2, 0] })],
@@ -140,8 +167,10 @@ export function createFigure(look, id) {
   const compass = compassModel(); compass.visible = false; compass.userData.keep = true; f.chest.add(compass); compass.traverse((o) => { o.userData.noHit = true; });
   let pin = null;
   if (look.pin) { pin = pinModel(); pin.position.set(0.06, 0.42, 0.02); pin.rotation.set(0.2, 0.3, -0.9); f.skull.add(pin); }
+  const swords = { stahl: saberModel(false), holz: saberModel(true) };
+  for (const s of Object.values(swords)) { s.position.set(0, -0.05, 0.01); s.scale.setScalar(1.05); s.visible = false; f.arms[0].wrist.add(s); s.traverse((o) => { o.userData.noHit = true; }); }
   const cur = structuredClone(REST);
-  const st = { t: (id.length * 1.7) % 6, gesture: null, gt: 0, mood: look.brow > 0.05 ? 'sauer' : 'neutral', baseMood: 'neutral', moodT: 0, talk: 0, walk: 0, phase: 0, blink: 1, nextIdle: 3 + (id.length % 4), idles: [] };
+  const st = { weapon: null, t: (id.length * 1.7) % 6, gesture: null, gt: 0, mood: look.brow > 0.05 ? 'sauer' : 'neutral', baseMood: 'neutral', moodT: 0, talk: 0, walk: 0, phase: 0, blink: 1, nextIdle: 3 + (id.length % 4), idles: [] };
   st.mood = st.baseMood;
   const api = {
     id, look, root: f.root, parts: f, scale, pin, compass,
@@ -154,21 +183,24 @@ export function createFigure(look, id) {
     hush() { st.talk = 0; if (st.gesture && st.gesture.startsWith('reden')) st.gesture = null; },
     setIdles(list) { st.idles = list || []; },
     walking(speed) { st.walk = speed; },
+    // Fechtstellung: 'stahl', 'holz' oder null
+    arm(weapon) { st.weapon = weapon || null; for (const [k, s] of Object.entries(swords)) s.visible = k === weapon; if (!weapon) st.gesture = null; },
     // quiet: gerade passiert etwas, keine Leerlauf-Gesten
     update(dt, quiet) {
       st.t += dt;
-      if (st.idles.length && !quiet && !st.gesture && !st.walk) { st.nextIdle -= dt; if (st.nextIdle <= 0) { this.gesture(st.idles[Math.floor(Math.random() * st.idles.length)]); st.nextIdle = 4 + Math.random() * 6; } }
-      let goal = REST, k = 0;
+      if (st.idles.length && !quiet && !st.gesture && !st.walk && !st.weapon) { st.nextIdle -= dt; if (st.nextIdle <= 0) { this.gesture(st.idles[Math.floor(Math.random() * st.idles.length)]); st.nextIdle = 4 + Math.random() * 6; } }
+      let goal = st.weapon ? FENCE.wache : REST, k = 0;
       if (st.gesture) {
         const [dur, fn] = GESTURES[st.gesture]; st.gt += dt; k = st.gt / dur;
         if (k >= 1) st.gesture = null; else goal = fn(st.gt, k);
       }
-      const rate = 1 - Math.exp(-dt * (st.gesture === 'schlagen' ? 20 : 11));
-      for (const key of ['r', 'l', 'c', 'h']) for (let i = 0; i < cur[key].length; i++) cur[key][i] = lerp(cur[key][i], goal[key][i], rate);
-      for (const key of ['y', 'k', 'lean']) cur[key] = lerp(cur[key], goal[key], rate);
-      const breathe = sin(st.t * 2.1), walking = st.walk > 0;
+      const rate = 1 - Math.exp(-dt * (st.gesture === 'schlagen' ? 20 : st.gesture && st.gesture.startsWith('schlag') ? 28 : st.gesture && st.gesture.startsWith('parade') ? 24 : 11));
+      for (const key of ['r', 'l', 'c', 'h', 'w']) for (let i = 0; i < cur[key].length; i++) cur[key][i] = lerp(cur[key][i], goal[key][i], rate);
+      for (const key of ['y', 'k', 'lean', 'f']) cur[key] = lerp(cur[key], goal[key], rate);
+      const breathe = sin(st.t * 2.1), walking = st.walk > 0, [right, left] = f.arms;
+      right.wrist.rotation.set(cur.w[0], 0, cur.w[1]);
       if (walking) st.phase += dt * st.walk * 3.6 / scale;
-      const sw = walking ? sin(st.phase) : 0, [right, left] = f.arms;
+      const sw = walking ? sin(st.phase) : 0;
       right.sh.rotation.set(cur.r[0] + sw * 0.45, cur.r[1], cur.r[2]); right.el.rotation.x = cur.r[3] - (walking ? 0.2 : 0);
       left.sh.rotation.set(cur.l[0] - sw * 0.45, cur.l[1], cur.l[2]); left.el.rotation.x = cur.l[3] - (walking ? 0.2 : 0);
       f.chest.rotation.set(cur.c[0] + breathe * 0.014 + (walking ? 0.06 : 0), cur.c[1] - sw * 0.08, cur.c[2]);
@@ -177,8 +209,8 @@ export function createFigure(look, id) {
       f.hips.position.y = 0.98 + cur.y + breathe * 0.007 + (walking ? Math.abs(cos(st.phase)) * 0.045 - 0.02 : 0);
       f.legs.forEach((leg, i) => {
         const d = i ? -1 : 1;
-        leg.hp.rotation.x = -cur.k * 0.7 + (walking ? sin(st.phase) * 0.55 * d : 0);
-        leg.kn.rotation.x = cur.k * 1.4 + (walking ? Math.max(0, -cos(st.phase) * d) * 0.85 : 0);
+        leg.hp.rotation.x = -cur.k * 0.7 + cur.f * (i ? 0.55 : -0.75) + (walking ? sin(st.phase) * 0.55 * d : 0);
+        leg.kn.rotation.x = cur.k * 1.4 + cur.f * (i ? 0.4 : 0.7) + (walking ? Math.max(0, -cos(st.phase) * d) * 0.85 : 0);
       });
       // Gesicht
       if (st.moodT > 0 && (st.moodT -= dt) <= 0) st.mood = st.baseMood;

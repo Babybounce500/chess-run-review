@@ -7,10 +7,25 @@ export const speakers = {
   marenna: { name: 'Tante Marenna', color: '#ff9fb2', pitch: 1.22 },
   kiekser: { name: 'Kiekser', color: '#ff7a5c', pitch: 1.95 },
   barnaby: { name: 'Barnaby', color: '#ff9a86', pitch: 0.82 },
-  nebelbart: { name: 'Käpt’n Nebelbart', color: '#a8fff0', pitch: 0.5 }
+  nebelbart: { name: 'Käpt’n Nebelbart', color: '#a8fff0', pitch: 0.5 },
+  dengel: { name: 'Meister Dengel', color: '#ffd0a0', pitch: 0.55 },
+  lady: { name: 'Lady Pumpernickel', color: '#e2c2ff', pitch: 1.35 },
+  graete: { name: 'Käpt’n Gräte', color: '#9fe39f', pitch: 0.72 }
 };
 
 export const figures = {
+  dengel: {
+    skin: 0xc4825e, coat: 0x5a4a44, shirt: 0x8a7a68, pants: 0x2a2428, sash: 0x3a2a20, hair: 0x2c1c14,
+    hat: 'glatze', beard: true, belly: 1.38, scale: 1.08, brow: 0.12, buttons: false, apron: 0x7a4a2a
+  },
+  lady: {
+    skin: 0xe8b8a0, coat: 0x6a3a8a, shirt: 0xf8f0ff, pants: 0x3a2048, sash: 0xe0b23a, hair: 0xeeeaf6,
+    hat: 'peruecke', skirt: 0x58307a, belly: 1.2, scale: 1.0
+  },
+  graete: {
+    skin: 0xd8a882, coat: 0x25503f, shirt: 0xe8ddc4, pants: 0x1c1a24, sash: 0xa8302a, hair: 0x6a6a70,
+    hat: 'dreispitz', hatColor: 0x173028, feather: 0xe0a63a, beard: 'lang', belly: 0.95, scale: 1.1, brow: 0.3
+  },
   joris: {
     skin: 0xdca078, coat: 0x1f4a7a, shirt: 0xf1e6d0, pants: 0x2a2438, sash: 0xb3342c, hair: 0x5a3418,
     hat: 'dreispitz', hatColor: 0x1b1f33, feather: 0xe8e4f0, patch: 'knopf', scale: 1

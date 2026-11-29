@@ -4,12 +4,13 @@
 export const VERBS = ['look', 'take', 'talk', 'use'];
 const LOG_MAX = 120;
 
-export function createState(game) {
-  return { v: 1, scene: game.start.scene, spawn: game.start.spawn, inv: [...game.start.inv], flags: {}, dialog: null, said: {}, tips: {}, log: [], moves: 0 };
+// seed mischt die Wortgefechte; tries zählt begonnene Gefechte
+export function createState(game, seed = 1) {
+  return { v: 1, scene: game.start.scene, spawn: game.start.spawn, inv: [...game.start.inv], flags: {}, dialog: null, duel: null, said: {}, tips: {}, log: [], moves: 0, seed, tries: 0 };
 }
 
 /* ---------- Bedingungen ----------
-   'flag'  '!flag'  'has:gegenstand'  '!has:gegenstand'  [alle]  { any: [..] }  { not: .. } */
+   'flag'  '!flag'  'has:gegenstand'  '!has:gegenstand'  [alle]  { any: [..] }  { not: .. }  { atLeast: [n, [..]] } */
 export function test(state, c) {
   if (c === undefined || c === null) return true;
   if (typeof c === 'string') {
@@ -20,6 +21,7 @@ export function test(state, c) {
   if (Array.isArray(c)) return c.every((x) => test(state, x));
   if (c.any) return c.any.some((x) => test(state, x));
   if (c.not !== undefined) return !test(state, c.not);
+  if (c.atLeast) return c.atLeast[1].filter((x) => test(state, x)).length >= c.atLeast[0];
   throw new Error('Unbekannte Bedingung: ' + JSON.stringify(c));
 }
 
@@ -74,6 +76,12 @@ function effect(ctx, e, key) {
   if (e.lose) { s.inv = s.inv.filter((i) => i !== e.lose); return ev.push({ t: 'lose', item: e.lose }); }
   if (e.dialog) return enterNode(ctx, e.dialog, e.node || startNode(ctx, e.dialog));
   if (e.go) { s.scene = e.go; s.spawn = e.spawn; s.dialog = null; return ev.push({ t: 'scene', to: e.go, spawn: e.spawn }); }
+  if (e.learn) {
+    if (s.flags['k.' + e.learn]) return;
+    s.flags['k.' + e.learn] = true; ev.push({ t: 'set', flag: 'k.' + e.learn, value: true }); return ev.push({ t: 'learned', k: e.learn });
+  }
+  if (e.duel) return startDuel(ctx, e.duel);
+  if (e.card) return ev.push({ t: 'card', title: e.card.title, text: e.card.text });
   if (e.end) { s.flags[ctx.game.endFlag] = true; return ev.push({ t: 'end' }); }
   // reine Darstellung
   if (e.anim) return ev.push({ t: 'anim', who: e.anim[0], g: e.anim[1] });
@@ -103,13 +111,80 @@ export function choices(game, state) {
 }
 
 // Schnelle Kopie (der Löser ruft act() hunderttausendfach auf)
-const copy = (s) => ({ ...s, inv: [...s.inv], flags: { ...s.flags }, said: { ...s.said }, tips: { ...s.tips }, log: [...s.log], dialog: s.dialog ? { ...s.dialog } : null });
+const copy = (s) => ({ ...s, inv: [...s.inv], flags: { ...s.flags }, said: { ...s.said }, tips: { ...s.tips }, log: [...s.log], dialog: s.dialog ? { ...s.dialog } : null, duel: s.duel ? { ...s.duel } : null });
+
+/* ---------- Wortgefecht ----------
+   Der Gegner sagt einen Spruch, Joris wählt unter gelernten Kontern (Reihenfolge gemischt). Richtig = Punkt. */
+export const learned = (game, state) => Object.keys(game.pairs).filter((k) => state.flags['k.' + k]);
+function random(...parts) {
+  let h = 2166136261;
+  for (const ch of parts.join('|')) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return () => { h = (h + 0x6d2b79f5) | 0; let t = Math.imul(h ^ (h >>> 15), 1 | h); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+function shuffle(list, rnd) { const a = [...list]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+// Die richtige Antwort (falls gelernt) und bis zu drei andere gelernte, gemischt
+function options(game, s, cur, round) {
+  const known = learned(game, s), rnd = random(s.seed, s.tries, s.duel.id, 'o', round);
+  const others = shuffle(known.filter((k) => k !== cur), rnd);
+  return shuffle(known.includes(cur) ? [cur, ...others.slice(0, 3)] : others.slice(0, 4), rnd);
+}
+function startDuel(ctx, id) {
+  const { game, s, ev } = ctx, d = game.duels[id], pool = d.pool === 'learned' ? learned(game, s) : d.pool;
+  s.dialog = null; s.tries++;
+  const rnd = random(s.seed, s.tries, id), seq = [];
+  while (seq.length < d.win + d.lose - 1) { const next = shuffle(pool, rnd); if (next.length > 1 && next[0] === seq[seq.length - 1]) next.push(next.shift()); seq.push(...next); }
+  seq.length = d.win + d.lose - 1;
+  s.duel = { id, you: 0, foe: 0, i: 0, seq, opts: [] };
+  ev.push({ t: 'duel', phase: 'start', id });
+  round(ctx);
+}
+function round(ctx) {
+  const { game, s, ev } = ctx, d = game.duels[s.duel.id], cur = s.duel.seq[s.duel.i];
+  s.duel.opts = options(game, s, cur, s.duel.i);
+  ev.push({ t: 'fence', phase: 'attack' });
+  say(ctx, d.foe, game.pairs[cur].lines[d.foe]);
+}
+function finishDuel(ctx, win) {
+  const { game, s, ev } = ctx, d = game.duels[s.duel.id], id = s.duel.id;
+  s.duel = null; ev.push({ t: 'duel', phase: 'end', id, win });
+  run(ctx, win ? d.onWin : d.onLose, 'duel.' + id + (win ? '.win' : '.lose'));
+}
+function answer(ctx, k) {
+  const { game, s, ev } = ctx, du = s.duel, d = game.duels[du.id], hit = k === du.seq[du.i];
+  say(ctx, game.hero, game.pairs[k].counter);
+  if (hit) du.you++; else du.foe++;
+  ev.push({ t: 'fence', phase: hit ? 'riposte' : 'hit', you: du.you, foe: du.foe });
+  run(ctx, { cycle: hit ? d.ouch : d.gloat }, 'duel.' + du.id + (hit ? '.ouch' : '.gloat'));
+  if (du.you >= d.win) return finishDuel(ctx, true);
+  if (du.foe >= d.lose) return finishDuel(ctx, false);
+  du.i++; round(ctx);
+}
+// Kann man mit den gelernten Kontern diese Spruchfolge noch gewinnen?
+export const canWin = (game, state) => !!state.duel && state.duel.you + state.duel.seq.slice(state.duel.i).filter((k) => state.flags['k.' + k]).length >= game.duels[state.duel.id].win;
+
+// Merker, die sich von selbst setzen (z. B. Beginn eines neuen Teils)
+function triggers(ctx) {
+  for (const t of ctx.game.triggers || []) {
+    if (ctx.s.dialog || ctx.s.duel || ctx.s.flags[t.flag] || !test(ctx.s, t.if)) continue;
+    ctx.s.flags[t.flag] = true; ctx.ev.push({ t: 'set', flag: t.flag, value: true });
+    run(ctx, t.do, 'trigger.' + t.flag);
+  }
+}
 
 /* ---------- Aktionen ---------- */
 export function act(game, state, a) {
   const s = copy(state), ev = [], ctx = { game, s, ev };
-  const done = () => { s.moves++; return { state: s, events: ev }; };
+  const done = () => { triggers(ctx); s.moves++; return { state: s, events: ev }; };
   const ignore = () => ({ state, events: [] });
+  // Wortgefecht: nur Konter, Aufgeben oder (für den Löser) das Ergebnis vorwegnehmen
+  if (state.duel) {
+    if (a.t === 'konter' && state.duel.opts.includes(a.k)) { answer(ctx, a.k); return done(); }
+    if (a.t === 'flee') { finishDuel(ctx, false); return done(); }
+    if (a.t === 'resolve' && (!a.win || canWin(game, state))) { finishDuel(ctx, a.win); return done(); }
+    return ignore();
+  }
+  // Beim Laden: fällige Auslöser nachholen (alte Spielstände)
+  if (a.t === 'auto') { triggers(ctx); return ev.length ? { state: s, events: ev } : ignore(); }
   if (a.t === 'choose') {
     const c = choices(game, state).find((x) => x.id === a.c);
     if (!c) return ignore();
@@ -159,6 +234,7 @@ export function act(game, state, a) {
 /* Alle Aktionen, die den Spielstand weiterbringen könnten (für den Löser) */
 export function actions(game, state) {
   if (state.flags[game.endFlag]) return [];
+  if (state.duel) return canWin(game, state) ? [{ t: 'resolve', win: true }, { t: 'resolve', win: false }] : [{ t: 'resolve', win: false }];
   if (state.dialog) return choices(game, state).map((c) => ({ t: 'choose', c: c.id }));
   const out = [];
   for (const o of visibleObjects(game, state)) {
@@ -173,12 +249,12 @@ export function actions(game, state) {
 }
 
 /* Kennung für den Löser: Texte-Zähler, Protokoll und Tipps zählen nicht zum Fortschritt */
-export const stateKey = (s, relevant) => [s.scene, [...s.inv].sort().join(), Object.keys(s.flags).filter((f) => !relevant || relevant.has(f)).sort().join(), s.dialog ? s.dialog.d + '.' + s.dialog.n : ''].join('|');
+export const stateKey = (s, relevant) => [s.scene, [...s.inv].sort().join(), Object.keys(s.flags).filter((f) => !relevant || relevant.has(f)).sort().join(), s.dialog ? s.dialog.d + '.' + s.dialog.n : '', s.duel ? s.duel.id : ''].join('|');
 
 // Merker, die irgendeine Bedingung abfragt. Alle anderen ändern nichts am Spielverlauf.
 export function relevantFlags(game) {
   const out = new Set([game.endFlag]);
-  const cond = (c) => { if (typeof c === 'string') out.add(c.replace(/^!/, '')); else if (Array.isArray(c)) c.forEach(cond); else if (c) { cond(c.any); cond(c.not); } };
+  const cond = (c) => { if (typeof c === 'string') out.add(c.replace(/^!/, '')); else if (Array.isArray(c)) c.forEach(cond); else if (c) { cond(c.any); cond(c.not); if (c.atLeast) cond(c.atLeast[1]); } };
   const walk = (x) => { if (!x || typeof x !== 'object') return; for (const [k, v] of Object.entries(x)) { if (['if', 'visible', 'when', 'active', 'done', 'glow'].includes(k)) cond(v); if (k === 'open' && typeof v === 'string') out.add(v); walk(v); } };
   walk(game);
   return out;
@@ -186,8 +262,8 @@ export function relevantFlags(game) {
 
 /* ---------- Aufgaben und Tipps ---------- */
 export const taskList = (game, state) => game.tasks.filter((t) => test(state, t.active)).map((t) => ({ ...t, isDone: test(state, t.done) }));
-export function hint(game, state) {
-  const task = taskList(game, state).find((t) => !t.isDone);
+export function hint(game, state, id) {
+  const open = taskList(game, state).filter((t) => !t.isDone), task = open.find((t) => t.id === id) || open[0];
   if (!task) return { state, task: null };
   // Ein Tipp kann sich nach dem Zwischenstand richten: Eintrag = Text oder Regelliste [{ if, text }]
   const level = Math.min(3, (state.tips[task.id] || 0) + 1);

@@ -16,30 +16,48 @@ const finale = [
   { say: ['nebelbart', 'Dafür brauchst du die ganze Melodie, eine Seekarte durchs Nebelriff und jemanden, der dümmer ist als der Korken fest.'] },
   { needle: ['joris', 'dumm'] }, J('… Der Kompass zeigt auf mich.'),
   { say: ['nebelbart', 'Großartig. Wir sehen uns in der Kartenstube. HATSCHI!'] }, { sound: 'niesen' },
-  { unset: 'geist_da' }, { wait: 0.8 }, { end: true }
+  { unset: 'geist_da' }, { wait: 0.8 }, { set: 'ende_etappe1' }
 ];
 
 export default {
   name: 'Zur schiefen Möwe',
   sky: 'nacht',
   camera: {
-    frame: { x: [-4.35, 4.35], y: [-0.1, 3.0], z: [-2.2, 1.9] }, portrait: { x: [-3.95, 3.95], y: [-0.1, 3.2], z: [-2.2, 2.0] },
+    frame: { x: [-4.35, 4.35], y: [-0.1, 3.0], z: [-2.2, 1.9] }, 
     shots: { fenster: { x: [-1.2, 2.6], y: [0.5, 3.0], z: [-2.6, -0.8] } }
   },
   walk: { x: [-3.7, 3.7], z: [-0.1, 1.45] },
+  portrait: {
+    frame: { x: [-2.9, 2.9], y: [-0.1, 3.1], z: [-2.2, 3.5] },
+    walk: { x: [-2.6, 2.6], z: [-0.1, 3.3], blocks: [[0.45, 3.0, 1.1, 1.75]] },
+    spawns: { tuer: [-1.8, 2.0, 1.4] },
+    shots: { fenster: { x: [-1.4, 2.4], y: [0.3, 3.0], z: [-2.6, 0.2] } },
+    objects: {
+      ausgang: { at: [-3.05, 0, 2.2], stand: [-2.15, 2.25] },
+      holzbein: { at: [-2.5, 0, -1.9], stand: [-2.0, -0.05] },
+      kiekser: { at: [-1.75, 0, -0.45], stand: [-0.9, 0.35], scale: 1.2 },
+      kerze: { at: [-0.35, 0, 1.55], stand: [-0.4, 2.4] },
+      marenna: { at: [1.75, 0, 0.55], stand: [0.55, 0.65] },
+      steckbrief: { at: [-1.1, 1.9, -2.42], stand: [-0.7, -0.05] },
+      fenster: { at: [0.55, 1.85, -2.42], stand: [0.6, -0.05] },
+      geist: { at: [0.7, 0.25, -1.0], stand: [0.3, 0.3] }
+    },
+    deco: { tresen: [1.75, 0, 1.4], regal: [1.95, 2.25, -2.32], kaese: [-2.3, 1.95, -2.42], laterne1: [-2.8, 2.75, -1.2], laterne2: [3.4, 2.75, -0.6], hocker1: [-1.35, 0, 1.5], hocker2: [-2.5, 0, 0.8], teppich: [-1.2, 0.012, 2.6], fass1: [3.2, 0, -1.65], fass2: [2.5, 0, 3.0] }
+  },
   spawns: { tuer: [-3.45, 0.4, 1.2] },
   lights: [[-0.05, 1.35, -0.35, 0xffa648, 5, 6], [-2.6, 2.5, -1.4, 0xffb860, 7, 7], [2.9, 2.5, -0.9, 0xffb860, 7, 7]],
   deco: [
     ['schankraum', { fenster: [0.55, 1.85] }],
-    ['kaeseportrait', { at: [-3.35, 1.9, -2.42] }],
-    ['regal', { at: [3.15, 2.15, -2.32] }],
-    ['fass', { at: [4.55, 0, -1.65] }],
-    ['fass', { at: [4.6, 0, -0.8], s: 0.8 }],
-    ['haengelaterne', { at: [-2.6, 2.75, -1.4] }],
-    ['haengelaterne', { at: [4.35, 2.75, -0.9] }],
-    ['hocker', { at: [-0.8, 0, -0.65] }],
-    ['hocker', { at: [0.75, 0, -0.75] }],
-    ['teppich', { at: [-2.9, 0.012, 0.6] }]
+    ['tresen', { id: 'tresen', at: [3.2, 0, -0.62] }],
+    ['kaeseportrait', { id: 'kaese', at: [-3.35, 1.9, -2.42] }],
+    ['regal', { id: 'regal', at: [3.15, 2.15, -2.32] }],
+    ['fass', { id: 'fass1', at: [4.55, 0, -1.65] }],
+    ['fass', { id: 'fass2', at: [4.6, 0, -0.8], s: 0.8 }],
+    ['haengelaterne', { id: 'laterne1', at: [-2.6, 2.75, -1.4] }],
+    ['haengelaterne', { id: 'laterne2', at: [4.35, 2.75, -0.9] }],
+    ['hocker', { id: 'hocker1', at: [-0.8, 0, -0.65] }],
+    ['hocker', { id: 'hocker2', at: [0.75, 0, -0.75] }],
+    ['teppich', { id: 'teppich', at: [-2.9, 0.012, 0.6] }]
   ],
   objects: {
     ausgang: {
@@ -70,6 +88,7 @@ export default {
         kokosnuss: [{ anim: ['joris', 'greifen'] }, { lose: 'kokosnuss' }, { sound: 'schluerf' }, M('Ein Becher! Mit Inhalt! Du bist der erste brauchbare Mann in dieser Woche.'), { set: 'gabel_weg' }, { mood: ['marenna', 'froh'] }, M('Hier, meine Haargabel. Abgemacht ist abgemacht.'), { sound: 'nehmen' }, { give: 'gabel' }],
         notiz: [[M('Zitronenschrift! Damit hat mir mein dritter Verehrer geschrieben. Man muss ihr einheizen, dann redet sie.')]],
         notiz_lesbar: [[M('Melodie, soso. Nachts singt mein Papagei Sachen, die ich ihm nie beigebracht habe.')]],
+        pfanne: [{ anim: ['joris', 'greifen'] }, { lose: 'pfanne' }, { sound: 'pfanne' }, { mood: ['marenna', 'froh'] }, M('Eine Pfanne ohne Loch! Ich könnte weinen. Hier, mein bester Sack Holzkohle.'), { set: 'kohle_getauscht' }, { give: 'kohle' }, M('Und weil du ein Schatz bist: Spottet einer über deine Kleider, dann sag …'), M('„Wenigstens interessiert sich ein Vogel für mich. Um dich fliegen alle einen Bogen.“'), { learn: 'vogel' }],
         zitronensaft: [[M('Fipsis Saft? Der hat mir mal die Pfanne blank gebissen. Für Rost ist er unschlagbar.')]],
         kompass: [{ needle: ['marenna', 'ruhig'] }, J('Die Nadel rührt sich nicht. Bei Marenna wird nicht geflunkert.'), M('Natürlich nicht. Außer beim Alter der Suppe.')]
       }

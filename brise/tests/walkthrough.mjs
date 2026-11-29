@@ -1,6 +1,6 @@
-// Lösungsweg von Etappe 1 (für Löser-Test und Browser-Test).
+// Lösungsweg (für Löser-Test und Browser-Test). { t: 'fight' } = laufendes Wortgefecht mit richtigen Kontern gewinnen.
 const c = (c) => ({ t: 'choose', c });
-export default [
+export const teil1 = [
   { t: 'take', o: 'netz' },
   { t: 'talk', o: 'brodel' }, c('moewen'), c('zettel'), c('tschuess'),
   { t: 'item', i: 'kompass', o: 'brodel' },
@@ -26,3 +26,35 @@ export default [
   { t: 'item', i: 'notiz', o: 'kerze' },
   { t: 'item', i: 'notiz_lesbar', o: 'kiekser' }
 ];
+// Teil 2 beginnt in der Taverne
+export const teil2 = [
+  { t: 'use', o: 'ausgang' },
+  { t: 'use', o: 'wegweiser' }, c('schmiede'),
+  { t: 'take', o: 'regal' },
+  { t: 'talk', o: 'dengel' }, c('auftrag'), c('tschuess'),
+  { t: 'item', i: 'kompass', o: 'dengel' },
+  { t: 'talk', o: 'dengel' }, c('kompass'), c('tschuess'),
+  { t: 'use', o: 'ausgang' },
+  { t: 'take', o: 'wimpel' },
+  { t: 'talk', o: 'fipsi' }, c('lehre'), c('tschuess'),
+  { t: 'talk', o: 'brodel' }, c('graete'), c('tschuess'),
+  { t: 'talk', o: 'fipsi' }, c('ueben'), { t: 'fight' },
+  { t: 'use', o: 'taverne' },
+  { t: 'item', i: 'pfanne', o: 'marenna' },
+  { t: 'use', o: 'ausgang' },
+  { t: 'use', o: 'wegweiser' }, c('stube'),
+  { t: 'item', i: 'wimpeltuch', o: 'kaese' },
+  { t: 'talk', o: 'barnaby' }, c('konter'), c('tschuess'),
+  { t: 'item', i: 'kompass', o: 'karte_gruen' },
+  { t: 'take', o: 'karte_gruen' },
+  { t: 'item', i: 'seekarte_roh', o: 'lady' },
+  { t: 'use', o: 'ausgang' },
+  { t: 'use', o: 'wegweiser' }, c('schmiede'),
+  { t: 'item', i: 'kohle', o: 'esse' },
+  { t: 'take', o: 'blasebalg' },
+  { t: 'talk', o: 'dengel' }, c('schmieden'),
+  { t: 'use', o: 'ausgang' },
+  { t: 'talk', o: 'graete' }, c('fordern'), { t: 'fight' },
+  { t: 'talk', o: 'graete' }, c('los')
+];
+export default [...teil1, ...teil2];

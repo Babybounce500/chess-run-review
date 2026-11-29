@@ -37,7 +37,7 @@ export function createInput(canvas, g) {
     const k = e.key, onButton = document.activeElement && document.activeElement.tagName === 'BUTTON';
     if (e.target.tagName === 'TEXTAREA') { if (k === 'Escape') g.escape(); return; }
     if (k === 'Escape') { e.preventDefault(); return g.escape(); }
-    if (g.busy && (k === ' ' || k === 'Enter')) { e.preventDefault(); return g.skip(); }
+    if (g.busy && !g.modal && (k === ' ' || k === 'Enter')) { e.preventDefault(); return g.skip(); }
     if (k.startsWith('Arrow')) {
       e.preventDefault();
       const wheel = !g.modal && document.querySelector('#wheel:not([hidden])');
@@ -68,12 +68,12 @@ export function createInput(canvas, g) {
   function press(i) {
     g.activity(); show();
     if (i === 0) {
-      if (g.busy) return g.skip();
+      if (g.busy && !g.modal) return g.skip();
       const el = document.elementFromPoint(cx, cy);
       if (el === canvas) return g.tapAt(cx, cy);
       const b = el && el.closest('button, #sub'); if (b) b.click();
     } else if (i === 1) {
-      if (g.busy) return g.skip();
+      if (g.busy && !g.modal) return g.skip();
       if (g.modal || document.querySelector('#wheel:not([hidden])')) return g.escape();
       const el = document.elementFromPoint(cx, cy);
       if (el === canvas) return g.lookAt(cx, cy);

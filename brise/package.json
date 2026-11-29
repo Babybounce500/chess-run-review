@@ -7,7 +7,7 @@
     "start": "node server.js",
     "icons": "node tools/make-icons.mjs",
     "update:sw": "node tools/update-sw.mjs",
-    "test": "node tools/update-sw.mjs --check && node tests/sim-test.mjs",
+    "test": "node tools/update-sw.mjs --check && node tests/sim-test.mjs && node tests/view-test.mjs",
     "test:browser": "node tests/browser-test.mjs",
     "test:perf": "node tests/perf-test.mjs"
   }

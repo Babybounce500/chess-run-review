@@ -8,11 +8,11 @@ export function el(tag, attrs = {}, ...kids) {
 export const button = (text, on, attrs = {}) => el('button', { type: 'button', text, on, ...attrs });
 
 export function createUI(game) {
-  const top = $('#top'), bag = $('#bag'), slots = $('#slots'), held = $('#held'), sub = $('#sub'), box = $('#choices'), wheel = $('#wheel'), modal = $('#modal'), label = $('#label'), marks = $('#marks'), dial = $('#dial'), toast = $('#toast');
+  const score = $('#score'), top = $('#top'), bag = $('#bag'), slots = $('#slots'), held = $('#held'), sub = $('#sub'), box = $('#choices'), wheel = $('#wheel'), modal = $('#modal'), label = $('#label'), marks = $('#marks'), dial = $('#dial'), toast = $('#toast');
   let toastTimer = 0, onClose = null, icons = {};
   const api = {
     setIcons(i) { icons = i; },
-    show(playing) { top.hidden = bag.hidden = !playing; $('#title').hidden = playing; if (!playing) { api.say(null); api.choices(null); api.closeWheel(); api.label(null); api.marks([]); api.needle(null); toast.hidden = true; } },
+    show(playing) { top.hidden = bag.hidden = !playing; $('#title').hidden = playing; if (!playing) { api.score(null); api.say(null); api.choices(null); api.closeWheel(); api.label(null); api.marks([]); api.needle(null); toast.hidden = true; } },
     where(name) { $('#where').textContent = name; },
     insets() { const h = (e) => (e.hidden ? 0 : e.getBoundingClientRect().height); const b = $('#slots').getBoundingClientRect(); const bottom = bag.hidden ? 0 : innerHeight - b.top + 4; document.documentElement.style.setProperty('--bag', bottom + 'px'); return { top: h(top), bottom }; },
     inventory(ids, selected, onPick, onLook) {
@@ -34,9 +34,18 @@ export function createUI(game) {
       sub.hidden = !who; if (!who) return;
       const s = game.speakers[who]; sub.querySelector('b').textContent = s.name; sub.querySelector('b').style.color = s.color; sub.querySelector('p').textContent = text;
     },
-    choices(list, onChoose) {
+    choices(list, onChoose, head, foot) {
       box.hidden = !list; bag.style.visibility = list ? 'hidden' : '';
-      if (list) box.replaceChildren(...list.map((c, i) => { const b = el('button', { type: 'button', 'data-choice': c.id, on: () => onChoose(c.id) }, el('span', { text: String(i + 1) }), document.createTextNode(c.text)); return b; }));
+      box.classList.toggle('duel', !!head);
+      if (list) box.replaceChildren(...[head, ...list.map((c, i) => el('button', { type: 'button', 'data-choice': c.id, on: () => onChoose(c.id) }, el('span', { text: String(i + 1) }), document.createTextNode(c.text))), foot].filter(Boolean));
+    },
+    choicesHeight() { return box.hidden ? 0 : innerHeight - box.getBoundingClientRect().top; },
+    score(d) {
+      score.hidden = !d; if (!d) return;
+      const dots = (n, max) => Array.from({ length: max }, (_, i) => el('i', { class: i < n ? 'on' : '' }));
+      score.setAttribute('aria-label', 'Joris ' + d.you + ', ' + d.name + ' ' + d.foe);
+      score.dataset.you = d.you; score.dataset.foe = d.foe;
+      score.replaceChildren(el('b', { text: 'Joris' }), el('span', {}, ...dots(d.you, d.win)), el('em', { text: ':' }), el('span', { class: 'foe' }, ...dots(d.foe, d.lose)), el('b', { text: d.name }));
     },
     openWheel(x, y, name, onVerb, focus) {
       wheel.hidden = false; label.hidden = true; wheel.querySelector('.name').textContent = name;

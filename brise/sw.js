@@ -1,8 +1,8 @@
 /* Offline-Speicher. Netz zuerst, damit Updates sofort ankommen; ohne Netz (oder nach 4 s) die gespeicherte Fassung.
    VERSION und SHELL werden von tools/update-sw.mjs geschrieben. */
 const PREFIX = 'brise-';
-const VERSION = PREFIX + '818596c6e9';
-const SHELL = ["./","content/dialogs.js","content/figures.js","content/index.js","content/items.js","content/kurz.js","content/scenes/hafen.js","content/scenes/taverne.js","icons/icon-192.png","icons/icon-512.png","index.html","manifest.webmanifest","src/main.js","src/sim/engine.js","src/sim/save.js","src/sound.js","src/ui/input.js","src/ui/ui.js","src/view/figure.js","src/view/geo.js","src/view/props.js","src/view/stage.js","style.css","vendor/three.module.js"];
+const VERSION = PREFIX + 'fbda8cc466';
+const SHELL = ["./","content/abfahrt.js","content/dialogs.js","content/duels.js","content/figures.js","content/index.js","content/items.js","content/kurz.js","content/scenes/hafen.js","content/scenes/kartenstube.js","content/scenes/schmiede.js","content/scenes/taverne.js","icons/icon-192.png","icons/icon-512.png","index.html","manifest.webmanifest","src/main.js","src/sim/engine.js","src/sim/save.js","src/sound.js","src/ui/input.js","src/ui/ui.js","src/view/figure.js","src/view/geo.js","src/view/props.js","src/view/stage.js","style.css","vendor/three.module.js"];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });

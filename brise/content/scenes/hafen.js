@@ -1,13 +1,43 @@
 // Hafenplatz der Quiek-Kajüte: Daten für Bühne (deco, objects) und Regeln.
 // Koordinaten: x nach rechts, z zur Kamera hin, y nach oben. stand = wo Joris hingeht.
-import { J, BR, F, BA } from '../kurz.js';
+import { J, BR, F, BA, G } from '../kurz.js';
+import { finale2 } from '../abfahrt.js';
 
 export default {
   name: 'Hafenplatz, Quiek-Kajüte',
   sky: 'abend',
-  camera: { frame: { x: [-4.7, 4.7], y: [-0.1, 3.15], z: [-2.5, 2.35] }, portrait: { x: [-4.15, 4.15], y: [-0.1, 3.2], z: [-2.5, 2.6] } },
+  camera: {
+    frame: { x: [-4.7, 4.7], y: [-0.1, 3.15], z: [-2.5, 2.35] },
+    shots: { duell: { x: [-2.6, 3.0], y: [-0.2, 2.6], z: [-0.2, 0.9] }, abfahrt: { x: [-4.6, 5.0], y: [-0.5, 3.4], z: [-11, -8], pitch: 28 } }
+  },
   walk: { x: [-4.2, 4.2], z: [-1.25, 1.25] },
-  spawns: { start: [-2.0, 0.75, 0.5], tuer: [-3.5, -0.75, 0.7] },
+  spawns: { start: [-2.0, 0.75, 0.5], tuer: [-3.5, -0.75, 0.7], weg: [0.1, -0.6, 0.2] },
+  duel: { you: [-0.85, 0.35], foe: [1.25, 0.35] },
+  heroGone: 'abfahrt',
+  portrait: {
+    frame: { x: [-3.05, 3.05], y: [-0.1, 3.2], z: [-2.5, 4.3] },
+    walk: { x: [-2.75, 2.75], z: [-1.25, 4.3], blocks: [[-0.05, 3.3, 1.45, 3.1]] },
+    spawns: { start: [-1.6, 1.0, 0.5], tuer: [-2.2, -0.75, 0.7], weg: [0.2, -0.6, 0.2] },
+    duel: { you: [-1.1, 0.4], foe: [1.0, 0.4] },
+    shots: { duell: { x: [-2.0, 1.9], y: [0, 2.5], z: [-0.2, 0.9] }, abfahrt: { x: [-3.2, 3.4], y: [-0.5, 3.4], z: [-11, -8], pitch: 32 } },
+    objects: {
+      taverne: { at: [-2.55, 0, -2.3], stand: [-2.35, -0.9] },
+      wegweiser: { at: [0.75, 0, -1.95], stand: [0.3, -1.0] },
+      palme: { at: [-0.75, 0, -2.35], stand: [-0.8, -1.2] },
+      nuss: { at: [-1.2, 0, -1.45], stand: [-1.0, -0.95] },
+      fipsi: { at: [-1.65, 0, 0.2], stand: [-0.75, 0.55] },
+      brodel: { at: [1.35, 0, -0.35], stand: [0.5, 0.3] },
+      schuppen: { at: [2.35, 0, -2.4], stand: [2.1, -1.2] },
+      kiste: { at: [2.8, 0, -1.4], stand: [2.4, -0.8] },
+      netz: { at: [-2.1, 0, 2.2], stand: [-1.1, 2.1] },
+      barnaby: { at: [1.75, 0, 3.85], stand: [0.75, 3.8], scale: 1.25 },
+      graete: { at: [1.6, 0, 3.85], stand: [0.55, 3.8] },
+      wimpel: { at: [-2.2, 0, 4.0], stand: [-1.3, 3.8] },
+      leuchtturm: { at: [2.0, -1.3, -9.5], scale: 0.75 },
+      moewe: { at: [0.9, 2.9, -1.6], stand: [0.6, -0.9], scale: 1.2 }
+    },
+    deco: { fass1: [-3.5, 0, 0.9], fass2: [-3.7, 0, 1.6], fass3: [3.6, 0, -1.7], kisten: [3.7, 0, 4.4], laterne: [2.45, 0, 0.7], kiste: [-2.6, 0, -1.2] }
+  },
   lights: [[-3.15, 2.25, -1.5, 0xffb450, 9, 7], [3.9, 2.4, 0.1, 0xffa040, 8, 7]],
   deco: [
     ['kai', {}],
@@ -16,13 +46,14 @@ export default {
     ['felsen', { at: [-17, -0.6, -42], s: 3.2 }],
     ['felsen', { at: [19, -0.6, -34], s: 2.2 }],
     ['schiff', { at: [-8.5, -0.5, -16], ry: 0.35 }],
+    ['kahn', { id: 'kahn', at: [0.3, -0.55, -9.0], gone: 'abfahrt', crew: ['joris', 'graete', 'nebelbart'] }],
     ['boot', { at: [6.3, -0.45, 1.9], ry: 1.2 }],
-    ['laternenpfahl', { at: [3.9, 0, -0.1] }],
-    ['fass', { at: [-4.75, 0, -0.55] }],
-    ['fass', { at: [-5.25, 0, 0.05], s: 0.85 }],
-    ['fass', { at: [4.85, 0, -1.7] }],
-    ['kisten', { at: [5.2, 0, -0.5] }],
-    ['kiste', { at: [-0.55, 0, -1.85], s: 0.75 }],
+    ['laternenpfahl', { id: 'laterne', at: [3.9, 0, -0.1] }],
+    ['fass', { id: 'fass1', at: [-4.75, 0, -0.55] }],
+    ['fass', { id: 'fass2', at: [-5.25, 0, 0.05], s: 0.85 }],
+    ['fass', { id: 'fass3', at: [4.85, 0, -1.7] }],
+    ['kisten', { id: 'kisten', at: [5.2, 0, -0.5] }],
+    ['kiste', { id: 'kiste', at: [-0.55, 0, -1.85], s: 0.75 }],
     ['poller', { at: [0.15, 0, 1.5] }],
     ['poller', { at: [3.15, 0, 1.5] }],
     ['wimpel', { from: [-3.2, 3.2, -2.1], to: [2.9, 3.05, -2.4] }]
@@ -38,11 +69,11 @@ export default {
       items: { '*': ['Die Tür braucht das nicht. Sie ist offen.', 'Ich klopfe damit an. Drinnen ruft jemand: „Ist offen, du Held!“'], kompass: [{ needle: ['taverne', 'ruhig'] }, J('Die Nadel döst. Türen lügen nicht, die quietschen nur.')] }
     },
     wegweiser: {
-      name: 'Wegweiser', prop: 'wegweiser', at: [0.75, 0, -2.15], stand: [0.25, -1.15],
-      look: ['Drei Schilder: „Pfannenschmiede“, „Kartenstube“, „Leuchtturm (nicht empfohlen)“.', 'Darunter klebt ein Zettel: „Wege zur Schmiede und Kartenstube wegen rückwärts fliegender Möwen vorerst gesperrt. Die Gouverneurin (poliert gerade Käse).“'],
+      name: [{ if: 'kapitel2', text: 'Wegweiser: weiterreisen' }, { text: 'Wegweiser' }], direct: 'kapitel2', prop: 'wegweiser', at: [0.75, 0, -2.15], stand: [0.25, -1.15],
+      look: [{ if: 'kapitel2', do: ['Schmiede und Kartenstube sind wieder offen. Der Sperrzettel hängt nur noch an einer Ecke.'] }, { do: [{ cycle: ['Drei Schilder: „Pfannenschmiede“, „Kartenstube“, „Leuchtturm (nicht empfohlen)“.', 'Darunter klebt ein Zettel: „Wege zur Schmiede und Kartenstube wegen rückwärts fliegender Möwen vorerst gesperrt. Die Gouverneurin (poliert gerade Käse).“'] }] }],
       take: 'Ohne Wegweiser finde ich nicht mal heraus, wo ich nicht hingehen soll.',
       talk: 'Er zeigt in drei Richtungen gleichzeitig. Mit so jemandem kann man nicht diskutieren.',
-      use: [[{ sound: 'quietsch' }, J('Ich drehe das Leuchtturmschild. Es dreht sich beleidigt zurück.')]],
+      use: [{ if: 'kapitel2', do: [{ dialog: 'reise' }] }, { do: [{ sound: 'quietsch' }, J('Ich drehe das Leuchtturmschild. Es dreht sich beleidigt zurück.')] }],
       items: { '*': 'Das beeindruckt den Wegweiser nicht. Er hat seine Richtung gefunden.', kompass: [{ needle: ['wegweiser', 'dumm'] }, J('Die Nadel zittert beim Leuchtturmschild. Da oben wartet eine große Dummheit. Vermutlich auf mich.')] }
     },
     palme: {
@@ -169,7 +200,7 @@ export default {
       }
     },
     barnaby: {
-      name: 'Barnaby, einäugiger Kartengutachter', prop: 'krabbe', at: [3.65, 0, 0.8], ry: -0.5, stand: [2.8, 0.75], speaker: 'barnaby',
+      name: 'Barnaby, einäugiger Kartengutachter', visible: '!kapitel2', prop: 'krabbe', at: [3.65, 0, 0.8], ry: -0.5, stand: [2.8, 0.75], speaker: 'barnaby',
       look: ['Eine Krabbe mit Augenklappe auf einer Kiste. Schildchen: „Barnaby, Gutachten aller Art. Immer drei Meinungen.“', 'Barnaby hat ein Auge und drei Ansichten. Die Rechnung geht nirgends auf.'],
       take: [[BA('Anfassen kostet. Erstens zwei Muscheln. Zweitens meine Würde. Drittens KNEIF.'), { sound: 'knack' }]],
       talk: [{ dialog: 'barnaby' }],
@@ -181,6 +212,27 @@ export default {
         kompass: [{ needle: ['barnaby', 'wirr'] }, J('Die Nadel dreht drei Runden und gibt auf.'), BA('Drei Meinungen. Eine stimmt immer.')]
       }
     },
+    graete: {
+      name: 'Käpt’n Gräte', actor: 'graete', at: [3.65, 0, 0.7], ry: -0.7, stand: [2.7, 0.8], visible: ['kapitel2', '!abfahrt'], idle: ['huefte', 'umsehen', 'kratzen'],
+      look: ['Käpt’n Gräte. Lang, dünn, grätig. Er sieht aus, als hätte er heute schon drei Leute sprachlos gemacht.'],
+      take: [[G('Mich nimmt man nicht. Man wird von mir mitgenommen.')]],
+      talk: [{ dialog: 'graete' }],
+      use: 'Gräte lässt sich nicht benutzen. Er benutzt Fremdwörter.',
+      items: {
+        '*': [[G('Beeindruckt mich nicht.')], [G('Steck das ein, bevor ich darüber spotte.')]],
+        pfannensaebel: [[G('Schöner Deckel. Wenn du fechten willst, sprich mich an und fordere mich ordentlich heraus.')]],
+        seekarte_roh: [[G('Ohne Siegel ist das Geschmiere.')]],
+        seekarte: [{ if: 'graete_besiegt', do: finale2 }, { do: [G('Gute Karte. Aber erst schlägst du mich im Wortgefecht.')] }],
+        kompass: [{ needle: ['graete', 'dumm'] }, J('Die Nadel zeigt auf ihn. Er hat vor, quer durchs Nebelriff zu segeln. Mit mir.')]
+      }
+    },
+    wimpel: {
+      name: 'Loser Wimpel', prop: 'wimpelpfahl', at: [0.05, 0, -2.45], stand: [-0.1, -1.2], visible: 'kapitel2', gone: 'wimpel_genommen',
+      look: [{ if: '!wimpel_genommen', do: ['Ein einzelner Wimpel hat sich losgerissen. Weiches Segeltuch, wie zum Polieren gemacht.'] }, { do: ['Ein nackter Pfahl. Er schämt sich ein bisschen.'] }],
+      take: [{ if: '!wimpel_genommen', do: [{ anim: ['joris', 'greifen'] }, { wait: 0.4 }, { sound: 'nehmen' }, { set: 'wimpel_genommen' }, { give: 'wimpeltuch' }, J('Eingesteckt. Der Hafen hat noch fünfzehn andere.')] }, { do: 'Mehr Wimpel brauche ich nicht.' }],
+      talk: 'Er flattert rückwärts und sagt nichts.', use: [{ if: '!wimpel_genommen', do: 'Ich zupfe daran. Er sitzt locker. Ich könnte ihn einfach nehmen.' }, { do: 'Am Pfahl rütteln bringt nichts mehr.' }],
+      items: { '*': 'Das hisse ich nicht.', kompass: [{ needle: ['wimpel', 'ruhig'] }, J('Ein aufrichtiger Wimpel.')] }
+    },
     moewe: {
       name: 'Rückwärtsmöwe', prop: 'moewe', at: [1.05, 2.75, -1.6], stand: [0.9, -0.9],
       look: ['Eine Möwe fliegt mit dem Schwanz voran. Sie guckt dabei sehr konzentriert über die Schulter.', 'Rückwärts. Alle. Seit drei Tagen. Genau deswegen bin ich hier.'],
@@ -190,7 +242,7 @@ export default {
       items: { '*': 'Werfen bringt nichts. Sie würde es rückwärts fangen.', kompass: [{ needle: ['moewe', 'dumm'] }, J('Die Nadel zeigt erst auf die Möwe, dann weiter zum Leuchtturm. Der Unsinn kommt von dort oben.')] }
     },
     leuchtturm: {
-      name: 'Geister-Leuchtturm', prop: 'leuchtturm', at: [3.3, -0.6, -22], stand: [1.8, -1.2], portrait: { at: [2.3, -1.3, -9.5], scale: 0.75 },
+      name: 'Geister-Leuchtturm', prop: 'leuchtturm', at: [3.3, -0.6, -22], stand: [1.8, -1.2],
       look: ['Der Geister-Leuchtturm auf dem Leuchtturmfels. Nachts spielt dort jemand Seemannslieder auf dem Kazoo.', 'Ganz oben steckt irgendetwas Rundes. Von hier sieht es aus wie ein Korken, so groß wie ein Fass.'],
       take: 'Der ist weit weg. Und selbst nah wäre er unhandlich.',
       talk: [[J('HE! LEUCHTTURM!'), { wait: 0.3 }, { sound: 'kazoo_fern' }, J('Er hat mit einem Kazoo geantwortet. Ich bin gerührt und beunruhigt.')]],

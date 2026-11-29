@@ -54,6 +54,12 @@ function paperModel(written) {
   g.rotation.set(-0.15, 0.2, 0.12); return g;
 }
 export const itemModels = {
+  pfanne: () => { const g = group(null); panModel(g, 0, 0, 0, 0.19); g.rotation.set(0.9, 0.3, 0.5); return g; },
+  kohle: () => { const g = group(null); add(g, turned([[0.001, 0], [0.16, 0.02], [0.19, 0.14], [0.14, 0.28], [0.07, 0.33], [0.1, 0.4], [0.001, 0.39]], 12), mat(0x9a7a52, { roughness: 1 })); add(g, torus(0.078, 0.016, 14).rotateX(Math.PI / 2), mat(0x5a3a20), 0, 0.33); for (const [x, y, z] of [[0.22, 0.04, 0.06], [0.17, 0.02, 0.17], [-0.05, 0.41, 0.03], [0.04, 0.42, -0.02]]) add(g, new THREE.DodecahedronGeometry(0.06, 0), mat(0x1c1818), x, y, z); return g; },
+  pfannensaebel: () => { const g = group(null), s = saberModel(false); s.position.set(0, -0.28, -0.3); s.rotation.x = -0.75; g.add(s); g.rotation.y = Math.PI / 2; return g; },
+  wimpeltuch: () => { const g = group(null), t = new THREE.BufferGeometry(); t.setAttribute('position', new THREE.Float32BufferAttribute([-0.24, 0.2, 0, -0.24, -0.2, 0.02, 0.28, 0.02, 0.05], 3)); t.computeVertexNormals(); add(g, t, mat(0xe9566a, { side: THREE.DoubleSide })); rod(g, [-0.24, 0.24, 0], [-0.24, -0.24, 0.02], 0.016, mat(0xcaa86a)); return g; },
+  seekarte_roh: () => mapModel(false),
+  seekarte: () => mapModel(true),
   kompass: () => { const g = compassModel(); g.rotation.set(1.0, 0, 0); g.userData.needle.rotation.y = 0.7; return g; },
   leine: () => { const g = group(null); ropeCoil(g, 0, 0, 0); add(g, tube([[0.1, 0.09, 0], [0.2, 0.05, 0.05], [0.19, -0.05, 0.12]], 0.017), mat(0xcaa86a)); g.rotation.x = 0.5; return g; },
   holzbein: () => { const g = group(null); const l = legModel(); l.position.y = -0.3; g.add(l); g.rotation.z = -0.65; return g; },
@@ -73,6 +79,34 @@ export const itemModels = {
   notiz: () => paperModel(false),
   notiz_lesbar: () => paperModel(true)
 };
+
+// Säbel wie im Duell: Griff, Korb, Parierstück, geschwungene Klinge (entlang +z). Der Knauf ist ein Pfannendeckel.
+export function saberModel(wooden) {
+  const g = group(null), au = wooden ? mat(0x8a5a32) : gold(), grip = mat(0x1d1410), blade = wooden ? mat(0xb88a52, { roughness: 0.9 }) : mat(0xdfe6ee, { metalness: 0.85, roughness: 0.22 });
+  add(g, cyl(0.022, 0.022, 0.14, 10).rotateX(Math.PI / 2), grip, 0, 0, -0.01);
+  add(g, torus(0.062, 0.011, 22, Math.PI * 1.3).rotateY(Math.PI / 2), au, 0, -0.012, 0.015);
+  add(g, cyl(0.055, 0.055, 0.016, 16).rotateX(Math.PI / 2), au, 0, 0, -0.09); add(g, ball(0.018), grip, 0, 0, -0.108);
+  add(g, box(0.035, 0.15, 0.03), au, 0, 0, 0.065);
+  const sh = new THREE.Shape(); sh.moveTo(0.07, -0.028); sh.quadraticCurveTo(0.55, -0.055, 1.0, 0.075); sh.quadraticCurveTo(0.55, 0.035, 0.07, 0.028); sh.closePath();
+  add(g, new THREE.ExtrudeGeometry(sh, { depth: wooden ? 0.02 : 0.01, bevelEnabled: false, curveSegments: 12 }).rotateY(-Math.PI / 2), blade, 0.005, 0, 0);
+  return g;
+}
+function panModel(g, x, y, z, r, face = false) {
+  const p = group(g, x, y, z), m = mat(0x3a3438, { metalness: 0.6, roughness: 0.45 });
+  add(p, turned([[0.001, 0], [r * 0.82, 0], [r, r * 0.34], [r * 0.93, r * 0.34], [r * 0.78, r * 0.08], [0.001, r * 0.08]], 20), m);
+  add(p, box(r * 0.22, r * 0.12, r * 1.25), mat(0x2a2024), 0, r * 0.3, -r * 1.55); add(p, torus(r * 0.13, r * 0.04, 10).rotateX(Math.PI / 2), m, 0, r * 0.3, -r * 2.25);
+  if (face) p.rotation.x = Math.PI / 2; return p;
+}
+function mapModel(sealed) {
+  const g = group(null), paper = mat(0xe8d6a4, { side: THREE.DoubleSide });
+  add(g, new THREE.PlaneGeometry(0.46, 0.34), paper);
+  for (const s of [-1, 1]) add(g, cyl(0.035, 0.035, 0.38, 10), mat(0xcaa86a), s * 0.24, 0, 0.01);
+  for (const [x, y, rx, ry] of [[-0.12, 0.06, 0.06, 0.04], [0.08, -0.07, 0.05, 0.03], [0.1, 0.09, 0.03, 0.025]]) add(g, ball(rx, ry, 0.008, 8), mat(0x4a8a5a), x, y, 0.004);
+  add(g, tube([[-0.14, -0.1, 0.012], [-0.03, -0.01, 0.012], [0.02, 0.05, 0.012], [0.11, 0.08, 0.012]], 0.006, 14, 5), mat(0xb3342c));
+  if (sealed) { add(g, cyl(0.062, 0.062, 0.02, 14).rotateX(Math.PI / 2), mat(0xc0263a), 0.12, -0.1, 0.025); add(g, torus(0.035, 0.007, 14), gold(), 0.12, -0.1, 0.04); }
+  else add(g, ball(0.012), mat(0x201418), -0.05, 0.1, 0.012);
+  g.rotation.set(-0.2, 0.15, 0.1); return g;
+}
 
 /* ---------- Bausteine für Requisiten ---------- */
 function barrel(g, x = 0, y = 0, z = 0, s = 1) {
@@ -317,6 +351,158 @@ export const props = {
     hit(g, box(3.4, 5, 1), 0, 2.2, 0); merge(g);
     return { root: g, update(t) { const k = Math.max(0, Math.sin(t * 1.5)); halo.scale.setScalar(0.5 + k); lamp.scale.setScalar(0.9 + k * 0.2); } };
   },
+  /* ----- Pfannenschmiede ----- */
+  hofboden() {
+    const g = group(null), stones = [0x76625c, 0x846e64, 0x6c5854, 0x8c766a];
+    let n = 0;
+    for (let row = 0, z = -3.0; z < 17; row++, z += 0.62) for (let x = -15 + (row % 2) * 0.42; x < 15; x += 0.86) add(g, box(0.82, 0.16, 0.58), mat(stones[(n++ * 7 + row) % 4], { roughness: 0.95 }), x, -0.08 - ((n * 13) % 5) * 0.003, z);
+    add(g, box(30, 0.5, 19.8), mat(0x42323a), 0, -0.44, 6.7);
+    for (let x = -14.7; x < 15; x += 1.1) add(g, box(1.05, 0.26, 0.4), mat(0x6a5258), x, -0.03, -3.28);
+    return { root: g, merge: true };
+  },
+  werkstatt(o) {
+    const g = group(null, ...o.at), wall = mat(0x6a4a42, { roughness: 1 });
+    add(g, box(5.6, 2.9, 0.3), wall, 0, 1.45);
+    for (let y = 0.25; y < 2.8; y += 0.42) for (let x = -2.5 + ((y * 10) % 2) * 0.2; x < 2.6; x += 0.8) add(g, box(0.6, 0.28, 0.06), mat([0x7a564a, 0x62443c, 0x70504a][Math.round(x * 3 + y * 7 + 30) % 3]), x, y, 0.16);
+    for (const x of [-2.75, 2.75]) add(g, box(0.2, 3.1, 0.45), wood(4), x, 1.55, 0.05);
+    add(g, box(6.0, 0.18, 0.9), wood(4), 0, 3.02, 0.25); roof(g, 6.4, 0.95, 1.2, mat(0x4a3a52), 0, 3.1, 0);
+    add(g, box(0.7, 2.0, 0.7), wall, 2.0, 3.8, -0.2);
+    sign(g, ['DENGEL', 'Pfannen aller Art'], 1.5, 0.52).position.set(1.15, 2.45, 0.22);
+    const puffs = []; for (let i = 0; i < 4; i++) puffs.push(keep(add(g, ball(0.28, 0.24, 0.26, 8), mat(0xc8b8c8, { transparent: true, opacity: 0.3 }), 2.0, 5, -0.2)));
+    merge(g);
+    // Der Rauch zieht, wie alles hier, rückwärts in den Schornstein
+    return { root: g, update(t) { puffs.forEach((p, i) => { const k = 1 - ((t * 0.18 + i / 4) % 1); p.position.set(2.0 - k * 1.4, 4.85 + k * 1.0, -0.2); p.scale.setScalar(0.3 + k * 1.1); }); } };
+  },
+  wegschild(o) {
+    const g = group(null); add(g, cyl(0.06, 0.08, 1.35, 8), wood(3), 0, 0.67); add(g, box(0.95, 0.42, 0.07), wood(3), 0, 1.28);
+    sign(g, o.text || ['WEG'], 0.9, 0.38, { bg: '#c79a62', fg: '#2a160a' }).position.set(0, 1.28, 0.045); shadow(g, 0.3); merge(g); return { root: g };
+  },
+  pfannenregal() {
+    const g = group(null);
+    for (const x of [-0.75, 0.75]) add(g, box(0.1, 1.95, 0.3), wood(3), x, 0.97);
+    for (const y of [0.55, 1.2, 1.85]) add(g, box(1.6, 0.08, 0.34), wood(2), 0, y);
+    [[-0.48, 1.66, 0.19], [0.02, 1.7, 0.22], [0.5, 1.65, 0.17], [-0.3, 1.0, 0.24], [0.36, 0.98, 0.2], [-0.42, 0.34, 0.17], [0.42, 0.36, 0.21]].forEach(([x, y, r]) => panModel(g, x, y, 0.12, r, true));
+    const taken = keep(group(g)); panModel(taken, 0.02, 0.36, 0.2, 0.2, true);
+    shadow(g, 0.95, 0.4); hit(g, box(1.6, 1.9, 0.35), 0, 0.97, 0); merge(g);
+    return { root: g, update(t, dt, ctx) { taken.visible = !ctx.gone; } };
+  },
+  russschild() {
+    const g = group(null); add(g, box(1.15, 0.62, 0.1), wood(4)); add(g, box(1.0, 0.48, 0.12), mat(0x241c1e, { roughness: 1 }));
+    for (const s of [-1, 1]) { rod(g, [-0.34 * s, -0.16, 0.07], [0.3 * s, 0.16, 0.07], 0.016, mat(0x5a5460, { metalness: 0.6 })); add(g, ball(0.035, 0.035, 0.02), mat(0x6a5426), -0.34 * s, -0.16, 0.07); }
+    for (const [x, y, r] of [[0.28, -0.1, 0.12], [-0.12, 0.1, 0.09], [0.05, -0.12, 0.08]]) add(g, ball(r, r * 0.6, 0.015, 8), mat(0x171214), x, y, 0.085);
+    return { root: g, merge: true };
+  },
+  esse() {
+    const g = group(null), brick = mat(0x8a4a3a, { roughness: 1 });
+    add(g, box(1.35, 0.78, 0.95), brick, 0, 0.39); add(g, box(1.45, 0.1, 1.05), mat(0x4a3a3c), 0, 0.83);
+    for (let y = 0.16; y < 0.75; y += 0.22) add(g, box(1.37, 0.02, 0.97), mat(0x4a2a24), 0, y);
+    add(g, turned([[0.62, 0], [0.24, 0.5], [0.2, 1.4], [0.001, 1.4]], 4).rotateY(Math.PI / 4), mat(0x3a3038), 0, 1.72, -0.2);
+    for (const x of [-0.6, 0.6]) rod(g, [x, 0.85, -0.42], [x * 0.7, 1.75, -0.45], 0.04, iron());
+    const coal = keep(group(g, 0, 0.9, 0.05)); for (let i = 0; i < 16; i++) add(coal, new THREE.DodecahedronGeometry(0.1 + (i % 3) * 0.02, 0), mat(0x1c1818), Math.cos(i * 2.4) * 0.38 * ((i % 4) / 4 + 0.2), (i % 3) * 0.035, Math.sin(i * 2.4) * 0.26);
+    const ember = keep(add(g, ball(0.04), glow(0xff7a30), 0.12, 0.98, 0.12));
+    const fire = keep(group(g, 0, 0.95, 0.05)), flames = [];
+    for (let i = 0; i < 7; i++) flames.push(add(fire, turned([[0.001, 0], [0.12, 0.08], [0.07, 0.24], [0.001, 0.44]], 8), glow(i % 2 ? 0xffd050 : 0xff7a28), (i - 3) * 0.13, 0, Math.sin(i * 3) * 0.14));
+    shadow(g, 1.0, 0.7);
+    return { root: g, update(t, dt, ctx) { coal.visible = !!ctx.open; ember.visible = !ctx.glow; ember.scale.setScalar(0.6 + Math.abs(Math.sin(t * 2)) * 0.6); fire.visible = !!ctx.glow; flames.forEach((f, i) => { f.scale.set(1, 0.7 + Math.abs(Math.sin(t * 9 + i * 1.7)) * 0.7, 1); }); } };
+  },
+  blasebalg() {
+    const g = group(null);
+    add(g, box(0.75, 0.42, 0.55), wood(3), 0, 0.21);
+    const bag = keep(group(g, 0, 0.45, 0));
+    const shape = new THREE.Shape(); shape.moveTo(-0.62, 0); shape.quadraticCurveTo(0.1, -0.52, 0.5, -0.2); shape.quadraticCurveTo(0.62, 0, 0.5, 0.2); shape.quadraticCurveTo(0.1, 0.52, -0.62, 0);
+    const plate = new THREE.ExtrudeGeometry(shape, { depth: 0.06, bevelEnabled: false }).rotateX(-Math.PI / 2);
+    add(bag, plate, wood(0), 0, 0); const top = group(bag, -0.58, 0.08, 0); add(top, plate, wood(2), 0.58, 0.2); add(top, ball(0.46, 0.14, 0.27), mat(0x6a3a28, { roughness: 1 }), 0.62, 0.1);
+    rod(top, [1.05, 0.26, 0], [1.38, 0.55, 0], 0.035, wood(4)); add(top, ball(0.06), wood(4), 1.38, 0.55);
+    rod(bag, [-0.6, 0.06, 0], [-1.0, 0.0, 0], 0.045, iron());
+    add(g, box(0.22, 0.16, 0.01), mat(0xf2ead2), 0.05, 0.25, 0.29).rotation.z = -0.1;
+    shadow(g, 0.9, 0.5); hit(g, box(1.7, 1.2, 0.7), 0.1, 0.65, 0);
+    return { root: g, update(t, dt, ctx) { top.rotation.z = ctx.glow ? 0.16 + Math.sin(t * 3) * 0.14 : 0.24; } };
+  },
+  amboss() {
+    const g = group(null), m = mat(0x4a4650, { metalness: 0.75, roughness: 0.35 });
+    add(g, cyl(0.3, 0.36, 0.45, 10), wood(0), 0, 0.22); add(g, box(0.34, 0.12, 0.3), m, 0, 0.5); add(g, box(0.18, 0.16, 0.2), m, 0, 0.62); add(g, box(0.62, 0.15, 0.28), m, 0, 0.76);
+    add(g, new THREE.ConeGeometry(0.11, 0.34, 10).rotateZ(-Math.PI / 2), m, 0.47, 0.77); rod(g, [-0.2, 0.86, 0.02], [0.22, 0.87, -0.06], 0.022, wood(2)); add(g, box(0.1, 0.11, 0.17), m, -0.22, 0.89, 0.02);
+    shadow(g, 0.55, 0.4); return { root: g, merge: true };
+  },
+  trog() {
+    const g = group(null);
+    add(g, box(1.0, 0.1, 0.5), wood(3), 0, 0.12); for (const z of [-0.27, 0.27]) add(g, box(1.06, 0.42, 0.08), wood(0), 0, 0.36, z); for (const x of [-0.52, 0.52]) add(g, box(0.08, 0.42, 0.6), wood(0), x, 0.36);
+    for (const x of [-0.36, 0.36]) add(g, box(0.04, 0.46, 0.66), iron(), x, 0.34);
+    const water = keep(add(g, box(0.96, 0.02, 0.46), mat(0x1d5878, { roughness: 0.2, metalness: 0.4 }), 0, 0.47)), feather = keep(add(g, ball(0.14, 0.012, 0.035, 8), mat(0xf4efe8), 0, 0.5));
+    shadow(g, 0.7, 0.42); merge(g);
+    return { root: g, update(t) { feather.position.x = Math.sin(t * 0.5) * 0.25; feather.rotation.y = Math.sin(t * 0.7); water.position.y = 0.47 + Math.sin(t * 2) * 0.004; } };
+  },
+  /* ----- Kartenstube ----- */
+  stube() {
+    const g = group(null), wall = mat(0x4a5a6a, { roughness: 0.95 });
+    for (let i = -22; i <= 22; i++) add(g, box(0.42, 0.1, 20), mat([0x7a5434, 0x6c482c, 0x84603c][(i + 66) % 3]), i * 0.44, -0.05, 7.4);
+    add(g, box(30, 8, 0.2), wall, 0, 4, -2.6);
+    for (const x of [-7.2, -4.9, -3.0, 4.3, 7.2]) add(g, box(0.18, 6, 0.16), wood(4), x, 3, -2.45);
+    for (const y of [3.45, 0.12]) add(g, box(30, 0.18, 0.18), gold(), 0, y, -2.42);
+    add(g, box(30, 0.9, 0.08), wood(3), 0, 0.45, -2.47);
+    for (const s of [-1, 1]) { const side = group(g, s * 5.7, 0, 0); side.rotation.y = -s * 0.22; add(side, box(0.2, 8, 7), wall, 0, 4, 0.6); add(side, box(0.26, 0.9, 7), wood(3), 0, 0.45, 0.6); for (const z of [-2.2, 0.3, 2.8]) add(side, box(0.3, 6, 0.18), wood(4), 0, 3, z); }
+    return { root: g, merge: true };
+  },
+  kartenregal(o) {
+    const g = group(null, ...o.at);
+    for (const y of [-0.05, 0.55]) { add(g, box(2.3, 0.07, 0.34), wood(3), 0, y); for (let i = 0; i < 8; i++) { const x = -0.95 + i * 0.27; add(g, cyl(0.065, 0.065, 0.34, 10).rotateX(Math.PI / 2), mat([0xe8d6a4, 0xd9c28a, 0xf0e4c0][(i + (y > 0 ? 1 : 0)) % 3]), x, y + 0.1 + (i % 3 === 0 ? 0.11 : 0), 0); if (i % 3 === 0) add(g, cyl(0.065, 0.065, 0.34, 10).rotateX(Math.PI / 2), mat(0xd9c28a), x, y + 0.1, 0); } }
+    return { root: g, merge: true };
+  },
+  kartenstaender(o) {
+    const g = group(null), band = [0, 0xc0263a, 0x2a6ab8, 0x2a9a4a][o.seed];
+    for (const s of [-1, 1]) rod(g, [s * 0.34, 0, 0.12], [s * 0.26, 1.7, -0.03], 0.025, wood(3)); rod(g, [0, 0, -0.35], [0, 1.65, -0.06], 0.025, wood(3));
+    const map = picture(0.72, 0.86, (c, w, h) => {
+      c.fillStyle = '#e8d6a4'; c.fillRect(0, 0, w, h); c.strokeStyle = '#8a6a3a'; c.lineWidth = 5; c.strokeRect(5, 5, w - 10, h - 10);
+      c.fillStyle = '#4a8a5a'; for (let i = 0; i < 5; i++) { c.beginPath(); c.ellipse(((i * 61 + o.seed * 37) % 100) + 22, ((i * 47 + o.seed * 53) % 130) + 22, 13 + (i % 3) * 5, 9 + (i % 2) * 5, i, 0, 7); c.fill(); }
+      c.strokeStyle = '#b3342c'; c.setLineDash([8, 6]); c.beginPath(); c.moveTo(20, h - 22); if (o.seed === 1) c.lineTo(w - 24, 24); else if (o.seed === 2) c.bezierCurveTo(30, 50, 110, 140, w - 24, 30); else c.bezierCurveTo(w, h - 40, 0, 60, w - 24, 26); c.stroke(); c.setLineDash([]);
+      c.fillStyle = '#3a1c10'; c.font = 'bold 17px Georgia'; if (o.seed === 1) c.fillText('Abkürzung!!!', 14, 26); if (o.seed === 3) { c.beginPath(); c.arc(100, 70, 4, 0, 7); c.fill(); c.font = '12px Georgia'; c.fillText('hier links, sonst blubb', 12, h - 10); }
+    });
+    map.position.set(0, 1.18, 0.1); map.rotation.x = -0.09; g.add(map);
+    for (const y of [1.63, 0.74]) add(g, cyl(0.04, 0.04, 0.82, 10).rotateZ(Math.PI / 2), wood(2), 0, y, 0.11 - (y - 1.18) * 0.09);
+    add(g, ball(0.07, 0.07, 0.04), mat(band), 0.3, 1.66, 0.14); for (const s of [-1, 1]) add(g, ball(0.03, 0.16, 0.012, 8), mat(band), 0.3 + s * 0.035, 1.48, 0.16).rotation.z = s * 0.22;
+    shadow(g, 0.45, 0.35); merge(g); return { root: g };
+  },
+  grosskaese() {
+    const g = group(null);
+    add(g, cyl(0.28, 0.4, 0.55, 14), mat(0xe9e0d0), 0, 0.27); add(g, cyl(0.48, 0.48, 0.07, 22), gold(), 0, 0.58);
+    const seal = keep(group(g, 0, 0.66, 0.12)); add(seal, cyl(0.12, 0.14, 0.09, 12), mat(0xc0263a)); add(seal, ball(0.055, 0.1, 0.055), gold(), 0, 0.11);
+    const wheel = keep(group(g)), dull = keep(add(wheel, cyl(0.56, 0.56, 0.34, 26), mat(0xb89a52, { roughness: 1 }), 0, 0.82)), shine = keep(add(wheel, cyl(0.562, 0.562, 0.342, 26), mat(0xffd23a, { roughness: 0.12, metalness: 0.35 }), 0, 0.82));
+    for (const [a, y, r] of [[0.1, 0.84, 0.07], [0.7, 0.76, 0.05], [-0.5, 0.9, 0.045], [-0.9, 0.74, 0.06]]) add(wheel, ball(r, r, 0.02, 8), mat(0x9a7a2a), Math.sin(a) * 0.557, y, Math.cos(a) * 0.557).rotation.y = a;
+    const sparkle = keep(group(g)); for (const [x, y] of [[-0.35, 1.45], [0.42, 1.3], [0.05, 1.7]]) { const st = group(sparkle, x, y, 0.5); for (const rz of [0, Math.PI / 2]) add(st, ball(0.014, 0.09, 0.014, 6), glow(0xfff4c0)).rotation.z = rz; }
+    shadow(g, 0.7, 0.5); let lift = null;
+    return { root: g, update(t, dt, ctx) { const goal = ctx.open ? 1 : 0; lift = lift === null ? goal : lift + (goal - lift) * Math.min(1, dt * 3); wheel.position.set(lift * -0.12, lift * 0.28, -lift * 0.3); wheel.rotation.x = -lift * 0.32; dull.visible = !ctx.open; shine.visible = !!ctx.open; sparkle.visible = !!ctx.open; sparkle.children.forEach((c, i) => c.scale.setScalar(Math.max(0, Math.sin(t * 3 + i * 2)))); } };
+  },
+  globus() {
+    const g = group(null); add(g, cyl(0.24, 0.3, 0.08, 14), wood(3), 0, 0.04); add(g, cyl(0.045, 0.06, 0.7, 8), wood(0), 0, 0.42);
+    const ballG = keep(group(g, 0, 1.12, 0)); add(ballG, ball(0.36, 0.36, 0.36, 20), mat(0x2a6a8a, { roughness: 0.5 })); for (let i = 0; i < 13; i++) { const a = i * 2.4, y = (i - 6) / 7.5, r = Math.sqrt(1 - y * y); add(ballG, ball(0.06, 0.05, 0.06, 6), mat(0x5a9a4a), Math.cos(a) * r * 0.34, y * 0.34, Math.sin(a) * r * 0.34); }
+    merge(ballG); add(g, torus(0.4, 0.018, 26, Math.PI * 1.15).rotateZ(-1.8), gold(), 0, 1.12);
+    shadow(g, 0.45); return { root: g, update(t) { ballG.rotation.y = -t * 0.25; } };
+  },
+  steckbriefkaese() {
+    const g = group(null);
+    const p = picture(0.95, 0.7, (c, w, h) => { c.fillStyle = '#7a9aa8'; c.fillRect(0, 0, w, h); c.fillStyle = '#6a5a3a'; c.fillRect(0, h * 0.75, w, h * 0.25); for (const x of [0.33, 0.68]) { c.fillStyle = '#6a3a8a'; c.beginPath(); c.ellipse(w * x, h * 0.82, 30, 40, 0, Math.PI, 0); c.fill(); c.fillStyle = '#e8b890'; c.beginPath(); c.arc(w * x, h * 0.46, 18, 0, 7); c.fill(); c.fillStyle = '#eeeaf6'; c.beginPath(); c.arc(w * x, h * 0.3, 18, 0, 7); c.fill(); } c.fillStyle = '#f2c23a'; c.beginPath(); c.arc(w * 0.5, h * 0.6, 22, 0, 7); c.fill(); c.fillStyle = '#c0263a'; c.fillRect(w * 0.47, h * 0.62, 8, 22); });
+    p.position.z = 0.05; g.add(p); for (const [x, y, w, h] of [[0, 0.38, 1.1, 0.08], [0, -0.38, 1.1, 0.08], [-0.51, 0, 0.08, 0.76], [0.51, 0, 0.08, 0.76]]) add(g, box(w, h, 0.12), gold(), x, y, 0);
+    return { root: g, merge: true };
+  },
+  /* ----- Hafen, Teil 2 ----- */
+  wimpelpfahl() {
+    const g = group(null); add(g, cyl(0.035, 0.055, 1.75, 8), wood(3), 0, 0.87); add(g, ball(0.06), gold(), 0, 1.77);
+    const flag = keep(group(g, 0, 1.55, 0)), tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.Float32BufferAttribute([0, 0.18, 0, 0, -0.18, 0, 0.62, -0.02, 0], 3)); tri.computeVertexNormals(); add(flag, tri, mat(0xe9566a, { side: THREE.DoubleSide }));
+    shadow(g, 0.25); hit(g, box(0.75, 0.7, 0.2), 0.25, 1.5, 0);
+    // Er weht, wie alles hier, gegen den Wind
+    return { root: g, update(t, dt, ctx) { flag.visible = !ctx.gone; flag.rotation.y = Math.PI + Math.sin(t * 3.2) * 0.3 + 0.35; } };
+  },
+  kahn(o) {
+    const g = group(null, ...o.at), b = group(g);
+    add(b, new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(2.2, 0.8, 0.9), mat(0x2f5a46, { side: THREE.DoubleSide }), 0, 0.75);
+    add(b, torus(1, 0.045, 30).rotateX(Math.PI / 2).scale(2.2, 1, 0.9), mat(0xe9d4a8), 0, 0.76); add(b, box(3.6, 0.08, 1.2), wood(2), 0, 0.55);
+    add(b, cyl(0.06, 0.08, 3.0, 8), wood(4), -0.2, 2.0);
+    const s = new THREE.PlaneGeometry(1.7, 1.5, 10, 2), p = s.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, -(1 - (p.getX(i) / 0.85) ** 2) * 0.35); s.computeVertexNormals();
+    add(b, s, mat(0xe9dcc0, { side: THREE.DoubleSide }), -0.2, 2.5, -0.1); rod(b, [-1.1, 3.28, -0.1], [0.7, 3.28, -0.1], 0.035, wood(4)); add(b, box(0.55, 0.28, 0.02), mat(0xb3342c), 0.12, 3.6);
+    merge(b);
+    let away = 0;
+    return { root: g, deck: b, update(t, dt, ctx) { away = ctx.gone ? away + dt : 0; g.position.set(o.at[0] + Math.min(away * 0.28, 3.5), o.at[1], o.at[2] - Math.min(away * 0.35, 5)); b.rotation.z = Math.sin(t * 1.2) * 0.035; b.position.y = Math.sin(t * 1.5) * 0.06; } };
+  },
   /* ----- Taverne ----- */
   schankraum(o) {
     const g = group(null), wall = mat(0x8a5c48, { roughness: 0.95 });
@@ -330,11 +516,14 @@ export const props = {
     add(g, box(30, 0.9, 0.08), wood(3), 0, 0.45, -2.47);
     // Seitenwände
     for (const s of [-1, 1]) { const side = group(g, s * 5.6, 0, 0); side.rotation.y = -s * 0.22; add(side, box(0.2, 8, 7), wall, 0, 4, 0.6); add(side, box(0.26, 0.9, 7), wood(3), 0, 0.45, 0.6); for (const z of [-2.2, 0.3, 2.8]) add(side, box(0.3, 6, 0.18), wood(4), 0, 3, z); }
-    // Tresen
-    add(g, box(2.35, 0.9, 0.46), wood(0), 3.2, 0.45, -0.62); add(g, box(2.55, 0.1, 0.62), wood(2), 3.2, 0.95, -0.62);
-    for (let x = 2.25; x < 4.4; x += 0.38) add(g, box(0.05, 0.8, 0.03), wood(4), x, 0.43, -0.38);
-    for (const [x, c] of [[3.9, 0x9a7a3a], [4.2, 0x6a8a5a]]) add(g, turned([[0.001, 0], [0.09, 0], [0.11, 0.13], [0.07, 0.2], [0.08, 0.24], [0.001, 0.24]], 12), mat(c), x, 1.0, -0.62);
     return { root: g, merge: true };
+  },
+  tresen(o) {
+    const g = group(null, ...o.at);
+    add(g, box(2.35, 0.9, 0.46), wood(0), 0, 0.45); add(g, box(2.55, 0.1, 0.62), wood(2), 0, 0.95);
+    for (let x = -0.95; x < 1.2; x += 0.38) add(g, box(0.05, 0.8, 0.03), wood(4), x, 0.43, 0.24);
+    for (const [x, c] of [[0.7, 0x9a7a3a], [1.0, 0x6a8a5a]]) add(g, turned([[0.001, 0], [0.09, 0], [0.11, 0.13], [0.07, 0.2], [0.08, 0.24], [0.001, 0.24]], 12), mat(c), x, 1.0, 0);
+    shadow(g, 1.5, 0.5); merge(g); return { root: g };
   },
   fensterrahmen() {
     const g = group(null);

@@ -1,5 +1,8 @@
 # Änderungsprotokoll
 
+## 2026-11-29 (Die flüsternde Brise Etappe 2)
+- Die flüsternde Brise: Insel 1 komplett mit Pfannenschmiede, Kartenstube, Wortgefecht und Säbelkampf.
+
 ## 2026-11-29 (Soundtrack)
 - Gemeinsamer Soundtrack (fünf KI-generierte Stücke) in dreizehn Spielen, abschaltbar über den Notenknopf.
 

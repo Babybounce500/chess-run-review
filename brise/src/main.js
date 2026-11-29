@@ -1,6 +1,6 @@
 // Spielablauf: nimmt Eingaben an, ruft die Regeln auf und spielt deren Ereignisse auf der Bühne ab.
 import game from '../content/index.js';
-import { createState, act, choices, test, hint, taskList, objectName } from './sim/engine.js';
+import { createState, act, choices, test, hint, taskList, objectName, learned } from './sim/engine.js';
 import { createStore, serialize, parse, SLOTS } from './sim/save.js';
 import { createStage } from './view/stage.js';
 import { createUI, $, el, button } from './ui/ui.js';
@@ -13,11 +13,11 @@ let storage; try { storage = window.localStorage; storage.getItem('x'); } catch 
 const store = createStore(game, storage), settings = store.settings();
 const ui = createUI(game), canvas = $('#view');
 let stage;
-try { stage = createStage(canvas, game); } catch (e) { const f = $('#fail'); f.hidden = false; f.textContent = 'Dieses Spiel braucht WebGL. Dein Browser konnte keine 3D-Grafik starten.'; throw e; }
+try { stage = createStage(canvas, game, { onSound: play }); } catch (e) { const f = $('#fail'); f.hidden = false; f.textContent = 'Dieses Spiel braucht WebGL. Dein Browser konnte keine 3D-Grafik starten.'; throw e; }
 
 let state = createState(game);           // der wahre Spielstand
 let shown = { flags: {}, inv: [] };      // was die Bühne gerade zeigt (läuft den Ereignissen hinterher)
-let playing = false, busy = false, run = 0, held = null, marksOn = false, focusId = null, pending = 0, idle = 0, dial = null, seenEvents = 0;
+let playing = false, busy = false, run = 0, duelView = null, tipTask = null, held = null, marksOn = false, focusId = null, pending = 0, idle = 0, dial = null, seenEvents = 0;
 const timers = new Set();
 sound.on = settings.sound; sound.blub = settings.blub;
 
@@ -35,13 +35,19 @@ function refresh() {
   ui.inventory(shown.inv, held, pickItem, lookItem);
   ui.where(game.scenes[stage.scene].name);
 }
-function layout() { if (!stage.scene) return; const i = playing ? ui.insets() : { top: 0, bottom: 0 }; stage.resize(innerWidth, innerHeight, i.top, i.bottom); }
+function layout() {
+  if (!stage.scene) return; const i = playing ? ui.insets() : { top: 0, bottom: 0 };
+  // Im Gefecht müssen die Fechter über der Antwortauswahl sichtbar bleiben
+  if (stage.fencing) { i.bottom = Math.max(ui.choicesHeight(), Math.min(innerHeight * 0.45, 270)); i.top += 34; }
+  stage.resize(innerWidth, innerHeight, i.top, i.bottom);
+}
 const nameOf = (id) => (id === game.hero ? 'Joris selbst' : objectName(shown, game.scenes[stage.scene].objects[id]));
 
 /* ---------- Ereignisse abspielen ---------- */
 async function present(events) {
   const me = ++run; busy = true;
   ui.closeWheel(); ui.choices(null); ui.label(null);
+  // Läuft schon ein Gefecht, bleibt seine Anzeige stehen
   for (const e of events) {
     if (me !== run) return;
     seenEvents++;
@@ -61,6 +67,11 @@ async function present(events) {
     else if (e.t === 'toast') ui.toast(e.text);
     else if (e.t === 'wait') await wait(e.s);
     else if (e.t === 'needle') await showNeedle(e.o, e.mode);
+    else if (e.t === 'learned') { play('gelernt'); ui.toast('Konter gelernt: ' + game.pairs[e.k].short, 3.2); }
+    else if (e.t === 'duel' && e.phase === 'start') { const d = game.duels[e.id]; stage.duelStart(d.foe, d.weapon); duelView = { id: e.id, you: 0, foe: 0 }; showScore(); layout(); ui.toast(d.title); await wait(0.5); }
+    else if (e.t === 'duel') { await wait(0.5); stage.duelEnd(e.win); duelView = null; showScore(); layout(); }
+    else if (e.t === 'fence') { if (e.you !== undefined && duelView) { duelView.you = e.you; duelView.foe = e.foe; } const s = stage.fence(e.phase); await wait(s * speed > 0 ? s : 0, false); showScore(); }
+    else if (e.t === 'card') await card(e.title, e.text);
     else if (e.t === 'scene') {
       $('#fade').classList.add('on'); await wait(0.28, false); if (me !== run) return;
       shown.scene = e.to; stage.load(e.to, e.spawn); focusId = null; refresh(); layout();
@@ -74,11 +85,25 @@ async function present(events) {
 function settle() {
   busy = false; shown = { flags: { ...state.flags }, inv: [...state.inv] };
   if (held && !state.inv.includes(held)) held = null;
-  stage.cam(null); refresh(); ui.say(null); idle = 0;
-  if (state.dialog) ui.choices(choices(game, state), choose);
+  if (!state.duel) stage.cam(state.flags[game.endFlag] ? game.endCard.cam : null);
+  refresh(); ui.say(null); idle = 0;
+  if (state.duel) duelChoices();
+  else if (state.dialog) ui.choices(choices(game, state), choose);
   else { stage.relax(); ui.choices(null); }
+  layout();
   if (state.flags[game.endFlag]) endCard();
 }
+/* ---------- Wortgefecht ---------- */
+function showScore() { if (!duelView) return ui.score(null); const d = game.duels[duelView.id]; ui.score({ ...duelView, win: d.win, lose: d.lose, name: game.speakers[d.foe].name.replace('Käpt’n ', '') }); }
+function duelChoices() {
+  const d = game.duels[state.duel.id], pair = game.pairs[state.duel.seq[state.duel.i]], who = game.speakers[d.foe];
+  const head = el('div', { class: 'spruch' }, el('b', { text: who.name }), document.createTextNode('„' + pair.lines[d.foe] + '“'));
+  head.querySelector('b').style.color = who.color;
+  const flee = button('Aufgeben', () => { if (!busy) { ui.choices(null); perform({ t: 'flee' }); } }, { class: 'flee', id: 'bFlee' });
+  ui.choices(state.duel.opts.map((k) => ({ id: k, text: game.pairs[k].counter })), (k) => { if (!busy) { play('auswahl'); ui.choices(null); perform({ t: 'konter', k }); } }, head, flee);
+}
+// Kapitelkarte: wartet, bis sie weggetippt wird
+function card(title, text) { return new Promise((done) => { ui.modal(title, [para(text)], [button('Weiter', () => ui.close(true), { class: 'main', id: 'cardOk' })], { locked: true, onClose: done }); }); }
 async function showNeedle(target, mode) {
   stage.gesture(game.hero, 'kompass'); play('nadel');
   const from = stage.anchor(game.hero), to = target === game.hero ? null : stage.anchor(target);
@@ -107,7 +132,7 @@ function perform(action) {
 }
 function saveNow() { if (!store.save(settings.slot, state)) ui.toast('Speichern nicht möglich (Speicher gesperrt oder voll).'); }
 function choose(id) { if (busy) return; play('auswahl'); ui.choices(null); perform({ t: 'choose', c: id }); }
-const free = () => playing && !busy && !state.dialog && !ui.modalOpen;
+const free = () => playing && !busy && !state.dialog && !state.duel && !ui.modalOpen;
 function setHeld(id) { held = id; ui.closeWheel(); refresh(); }
 function pickItem(id) {
   if (busy) return skip();
@@ -121,7 +146,7 @@ function lookItem(id) { if (busy) return skip(); if (!free()) return; pending++;
 async function approach(id, then) {
   const o = game.scenes[stage.scene].objects[id], me = ++pending;
   ui.closeWheel();
-  const ok = await stage.walkTo(o.stand[0], o.stand[1], id);
+  const stand = stage.standOf(id), ok = await stage.walkTo(stand[0], stand[1], id);
   if (ok && me === pending && free()) then(o);
 }
 function activate(id, x, y, keyboard) {
@@ -135,6 +160,8 @@ function activate(id, x, y, keyboard) {
   const o = game.scenes[stage.scene].objects[id];
   // Ausgänge brauchen kein Rad: hingehen und durch
   if (o.exit && test(state, o.exit.if)) return approach(id, () => perform({ t: 'use', o: id }));
+  // Wegweiser u. Ä.: gleich benutzen, ohne Rad
+  if (o.direct && test(state, o.direct)) return approach(id, () => perform({ t: 'use', o: id }));
   approach(id, () => {
     const r = stage.anchor(id), px = x === undefined ? r.cx : x, py = y === undefined ? r.cy : y;
     ui.openWheel(px, py, nameOf(id), (verb) => { ui.closeWheel(); perform({ t: verb, o: id }); }, keyboard);
@@ -143,7 +170,7 @@ function activate(id, x, y, keyboard) {
 function tapAt(x, y) {
   if (!playing || ui.modalOpen) return;
   if (busy) return skip();
-  if (state.dialog) return;
+  if (state.dialog || state.duel) return;
   const wasOpen = ui.wheelOpen; ui.closeWheel(); idle = 0;
   const id = stage.pick(x, y, !!held);
   if (id) return activate(id, x, y);
@@ -154,7 +181,7 @@ function tapAt(x, y) {
 function lookAt(x, y, id = stage.pick(x, y)) {
   if (!playing || ui.modalOpen) return;
   if (busy) return skip();
-  if (state.dialog) return;
+  if (state.dialog || state.duel) return;
   ui.closeWheel(); pending++; stage.stopWalk();
   if (held) return setHeld(null);
   if (id) { focusId = id; stage.faceThing(id); perform({ t: 'look', o: id }); }
@@ -200,20 +227,24 @@ function pointFor(id) {
 /* ---------- Fenster ---------- */
 const closeBtn = (text = 'Zurück') => button(text, () => ui.close(true), { class: 'main' });
 const para = (text, cls) => el('p', { text, class: cls });
-function showTip(more) {
+function showTip(id, more) {
   if (!playing || busy) return;
-  const task = taskList(game, state).find((t) => !t.isDone);
+  const open = taskList(game, state).filter((t) => !t.isDone), task = open.find((t) => t.id === id) || open.find((t) => t.id === tipTask) || open[0];
   if (!task) return;
+  tipTask = task.id;
   // Beim ersten Öffnen die erste Stufe, weitere nur auf Wunsch
   let level = state.tips[task.id] || 0;
-  if (more || !level) { const h = hint(game, state); state = h.state; level = h.level; saveNow(); play('tipp'); }
+  if (more || !level) { const h = hint(game, state, task.id); state = h.state; level = h.level; saveNow(); play('tipp'); }
   const texts = task.tips.slice(0, level).map((t) => (typeof t === 'string' ? t : t.find((r) => test(state, r.if)).text));
-  ui.modal('Tipp: ' + task.title, texts.map((t, i) => el('p', { 'data-level': i + 1 }, el('b', { text: 'Stufe ' + (i + 1) + ': ' }), document.createTextNode(t))), [closeBtn(), level < 3 && button('Deutlicher', () => showTip(true), { id: 'moreTip' })].filter(Boolean));
+  const others = open.length > 1 ? [el('div', { class: 'row' }, ...open.map((t) => button(t.title, () => showTip(t.id), { 'data-task': t.id, class: t.id === task.id ? 'on' : '' })))] : [];
+  ui.modal('Tipp: ' + task.title, [...others, ...texts.map((t, i) => el('p', { 'data-level': i + 1 }, el('b', { text: 'Stufe ' + (i + 1) + ': ' }), document.createTextNode(t)))], [closeBtn(), level < 3 && button('Deutlicher', () => showTip(task.id, true), { id: 'moreTip' })].filter(Boolean));
 }
 function showTasks() {
   if (!playing || busy) return;
   const list = el('ul', {}, ...taskList(game, state).map((t) => el('li', { text: t.title, class: t.isDone ? 'done' : '' })));
-  ui.modal('Aufgaben', [el('p', {}, el('b', { text: 'Das große Ziel: ' }), document.createTextNode(game.goal)), list], [closeBtn()]);
+  const goal = game.goal.find((g) => test(state, g.if)).text, known = learned(game, state);
+  const book = known.length ? [el('h3', { text: 'Gelernte Konter (' + known.length + ')' }), el('ul', { id: 'konterList' }, ...known.map((k) => el('li', {}, el('b', { text: game.pairs[k].short + ': ' }), document.createTextNode('„' + game.pairs[k].counter + '“'))))] : [];
+  ui.modal('Aufgaben', [el('p', {}, el('b', { text: 'Das große Ziel: ' }), document.createTextNode(goal)), list, ...book], [closeBtn()]);
 }
 function showLog(back) {
   if (!playing) return;
@@ -249,7 +280,7 @@ function showImport() {
 }
 function endCard() {
   const tips = Object.values(state.tips).reduce((a, b) => a + b, 0);
-  ui.modal(game.endCard.title, [para(game.endCard.text), para('Ende der ersten Etappe. Züge: ' + state.moves + ' · Genutzte Tippstufen: ' + tips)],
+  ui.modal(game.endCard.title, [para(game.endCard.text), para(game.endCard.foot + ' Züge: ' + state.moves + ' · Genutzte Tippstufen: ' + tips)],
     [button('Zum Titel', () => { ui.close(true); toTitle(); }, { class: 'main', id: 'eTitle' }), button('Protokoll', () => showLog(endCard), { id: 'eLog' }), button('Von vorn', () => { ui.close(true); begin(settings.slot, null); }, { id: 'eAgain' })], { locked: true, low: true });
 }
 
@@ -262,7 +293,7 @@ function slotList() {
     else if (l.broken) { info = 'Beschädigt: ' + l.broken; btns = [button('Löschen', () => confirmDelete(n), { 'data-del': n })]; }
     else {
       const t = taskList(game, l.state);
-      info = l.state.flags[game.endFlag] ? 'Etappe 1 geschafft' : game.scenes[l.state.scene].name + ' · ' + t.filter((x) => x.isDone).length + ' von ' + game.tasks.length + ' Aufgaben';
+      info = l.state.flags[game.endFlag] ? 'Insel 1 geschafft' : l.state.flags.ende_etappe1 && !l.state.flags.kapitel2 ? 'Teil 1 geschafft – Teil 2 wartet' : game.scenes[l.state.scene].name + ' · ' + (l.state.flags.kapitel2 ? 'Teil 2' : 'Teil 1') + ': ' + t.filter((x) => x.isDone).length + ' von ' + t.length + ' offenen Zielen';
       btns = [button('Weiter', () => begin(n, l.state), { class: 'main', 'data-load': n }), button('Löschen', () => confirmDelete(n), { 'data-del': n })];
     }
     rows.push(el('div', { class: 'slot' }, el('div', {}, el('b', { text: 'Platz ' + n }), el('small', { text: info })), ...btns));
@@ -270,29 +301,30 @@ function slotList() {
   $('#saves').replaceChildren(...rows);
 }
 function confirmDelete(n) { ui.modal('Platz ' + n + ' löschen?', [para('Der Spielstand ist danach weg.')], [closeBtn('Behalten'), button('Löschen', () => { store.remove(n); ui.close(true); slotList(); }, { id: 'delYes' })]); }
-function halt() { run++; pending++; for (const t of timers) t.done(); timers.clear(); busy = false; held = null; dial = null; $('#fade').classList.remove('on'); stage.stopWalk(); stage.cam(null); }
+function halt() { run++; pending++; ui.close(true); for (const t of timers) t.done(); timers.clear(); busy = false; held = null; dial = null; duelView = null; ui.score(null); $('#fade').classList.remove('on'); stage.stopWalk(); stage.duelEnd(false); stage.cam(null); }
 function toTitle() {
   halt(); ui.close(true); playing = false; ui.show(false); slotList();
   shown = { flags: {}, inv: [] }; stage.load(game.start.scene, game.start.spawn); layout();
 }
 function begin(n, saved) {
   unlock(); halt(); ui.close(true); settings.slot = n; store.saveSettings(settings);
-  state = saved || createState(game); shown = { flags: { ...state.flags }, inv: [...state.inv] };
+  state = saved || createState(game, 1 + Math.floor(Math.random() * 4294967000)); shown = { flags: { ...state.flags }, inv: [...state.inv] };
   playing = true; ui.show(true); stage.load(state.scene, state.spawn); focusId = null; refresh(); layout(); saveNow();
-  if (!perform({ t: 'intro' })) settle();
+  // Neues Spiel: Vorspann. Alter Spielstand: fällige Auslöser (z. B. Beginn von Teil 2) nachholen.
+  if (!perform({ t: saved ? 'auto' : 'intro' })) settle();
   if (innerWidth < 600 && innerHeight > innerWidth) ui.toast('Tipp: Quer gehalten sind die Figuren größer.', 5);
 }
 
 $('#bMarks').onclick = () => toggleMarks();
 function toggleMarks(on = !marksOn) { marksOn = on; $('#bMarks').classList.toggle('on', on); if (!on) ui.marks([]); }
-$('#bTip').onclick = () => showTip(false); $('#bTasks').onclick = showTasks; $('#bLog').onclick = () => showLog(); $('#bMenu').onclick = showMenu;
+$('#bTip').onclick = () => showTip(); $('#bTasks').onclick = showTasks; $('#bLog').onclick = () => showLog(); $('#bMenu').onclick = showMenu;
 $('#bDrop').onclick = () => { if (free()) setHeld(null); };
 $('#bLookItem').onclick = () => { if (held) lookItem(held); };
 $('#tImport').onclick = showImport; $('#tHelp').onclick = showHelp;
 $('#sub').onclick = skip;
 
 const input = createInput(canvas, {
-  tapAt, lookAt, hover, skip, cycle, cycleItem, toggleMarks, showTip: () => showTip(false), showTasks, showLog: () => showLog(), showMenu, showHelp,
+  tapAt, lookAt, hover, skip, cycle, cycleItem, toggleMarks, showTip: () => showTip(), showTasks, showLog: () => showLog(), showMenu, showHelp,
   activity() { idle = 0; unlock(); },
   focusAct(verb) { if (!free() || !focusId || !stage.anchor(focusId)) return false; if (verb === 'look') lookAt(0, 0, focusId); else activate(focusId, undefined, undefined, true); return true; },
   escape() { if (ui.modalOpen) return ui.close(); if (ui.wheelOpen) return ui.closeWheel(); if (held && free()) return setHeld(null); if (playing && !busy) showMenu(); },
@@ -310,9 +342,9 @@ function loop(now) {
   // Fünf Sekunden Nichtstun: Joris jongliert mit dem Kompass
   if (free() && !stage.walking && !ui.wheelOpen && !stage.hero.current) { idle += dt; if (idle > 5) { stage.hero.gesture('jonglieren'); idle = -4; } }
   else if (stage.walking) idle = 0;
-  stage.frame(dt, busy || !!state.dialog);
+  stage.frame(dt, busy || !!state.dialog || !!state.duel);
   updateDial(dt);
-  if (marksOn && playing && !busy && !state.dialog) { if (frames % 5 === 1) ui.marks(stage.objects().map((id) => { const r = stage.anchor(id); return { text: nameOf(id), x: r.cx, y: r.cy }; })); } else ui.marks([]);
+  if (marksOn && playing && !busy && !state.dialog && !state.duel) { if (frames % 5 === 1) ui.marks(stage.objects().map((id) => { const r = stage.anchor(id); return { text: nameOf(id), x: r.cx, y: r.cy }; })); } else ui.marks([]);
   requestAnimationFrame(loop);
 }
 
@@ -324,7 +356,7 @@ requestAnimationFrame(loop);
 window.__game = {
   state: () => JSON.parse(JSON.stringify(state)),
   idle: () => playing && !busy && !stage.walking && !$('#fade').classList.contains('on'),
-  info: () => ({ playing, busy, held, scene: stage.scene, idleSeconds: idle, gesture: stage.hero.current, frames, events: seenEvents, walking: stage.walking, sounds: sound.count }),
+  info: () => ({ playing, busy, held, fencing: stage.fencing, tall: stage.tall, hero: stage.heroPos(), scene: stage.scene, idleSeconds: idle, gesture: stage.hero.current, frames, events: seenEvents, walking: stage.walking, sounds: sound.count }),
   objects: () => stage.objects(),
   pointFor, anchor: (id) => stage.anchor(id), pick: (x, y) => stage.pick(x, y),
   renderStats: () => ({ calls: stage.renderer.info.render.calls, triangles: stage.renderer.info.render.triangles })
