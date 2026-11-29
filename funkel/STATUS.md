@@ -1,40 +1,82 @@
 # Funkel und der Klangwald: Stand
+n**29.11.2026: Level 2 und 3 auf Wunsch des Nutzers veröffentlicht.** Die Automatik geht seither höchstens bis Mittel.
 
-**29.11.2026: Rückweg von der Insel und hellere Stufe Hoch veröffentlicht.** Browser-Test 98/98, Leistungstest 9/9.
+**29.11.2026: Drei Level gebaut, NICHT veröffentlicht.** Veröffentlicht ist weiterhin die Bewegungsprobe (ein Raum).
 
-Schritt 1 "Bewegungsprobe" (nur dieser Schritt ist beauftragt). Stufe 1 wurde nicht begonnen. Auf Wunsch des Nutzers veröffentlicht, zuletzt am 29.11.2026.
+Auftrag: erst fünf Level mit Bosskampf, dann vom Nutzer auf Level 2 und 3 begrenzt (dazu Levelauswahl,
+Spielstand, Lichtung als Level 1). Level 4, 5 und Boss sind nicht angelegt.
 
 ## Erledigt
-- Spiellogik ohne Browser (src/sim), Raum als Daten
-- Darstellung mit Babylon.js 9.5.0, Qualität Niedrig/Mittel/Hoch/Auto
-- Oberfläche, Tastatur/Gamepad/Finger, Töne nur bei Ereignissen, Server, Offline-Speicher
-- Logik-Tests: 43 von 43 bestanden
-- Browser-Test: 93 von 93 bestanden (28.11., 21:40)
-- LICENSES.md, README.md
-- Leistungstest: 9 von 9 bestanden (28.11., 21:45)
+- Level als Daten (`src/sim/levels/`), Logik ohne Browser, deterministisch
+- Level 1 Lichtung: Raum, Rätsel und Wege unverändert; sieben Übungsstationen mit Schild und Haken
+- Level 2 Pilzgrotte: Federpilze, Rindenschacht, drei Gegnerarten (Murkel, Stachling, Hüpfling), Laternenlicht (3 Treffer)
+- Level 3 Windwipfel: Aufwinde, Gleiten, Ringe, schaukelnde Äste, Moosbank als Auffangnetz
+- Levelauswahl mit Samen, Verstecken, Bestzeit; Freischalten der Reihe nach; angefangenes Level weiterspielen
+- Speicher `funkel_progress` und `funkel_runs` (beim Laden geprüft); alte `funkel_best` wird übernommen
+- Nach einem Schlag ins Leere kurze Armpause, ein knapp zu früher Druck wird gemerkt
 
-## Leistung (Intel HD 5500, 1280x720, ganzer Durchlauf, Begrenzung 60 Bilder/s)
-| Stufe | Mittel | schlechteste 5 s | Bilder über 33 ms | Auflösung | CPU ms | GPU ms |
-|---|---|---|---|---|---|---|
-| Niedrig | 60,0 | 60,0 | 0 | 844x475 | 3,0 | 1,4 |
-| Mittel | 59,8 | 59,2 | 5 | 1280x720 | 5,9 | 6,4 |
-| Hoch | 59,0 | 54,2 | 16 | 1280x720 | 10,0 | 9,2 |
-| Auto (Mittel, dann Hoch) | 58,8 | 52,8 | 10 | 1280x720 | 9,2 | 8,5 |
+## Lösungsweg je Level
 
-Frühere Messung bei zu 100 % ausgelastetem Rechner (vor dem Feinschliff): Mittel 45,8, schlechteste
-5 s 29,6 (Prüfung damals nicht bestanden). Die neuen Zahlen entstanden bei geringerer Last; welcher
-Anteil auf den Feinschliff entfällt, ist nicht getrennt gemessen. Unter hoher Fremdlast kann es ruckeln.
+**1 Lichtung** (26 Samen, 3 Verstecke): Klangglocke treffen. Kiste ganz nach links ziehen, hinauf, mit Luftsprung
+auf den Ast (Versteck 1). Zweig, Floß, Federpflanze zur Krone, Rindenschacht mit Wandsprüngen, oben ins Nest
+(Versteck 2). Über die linke Rinde zur Aussicht, zwei Ringe zur Klippe, hinunter, Aufzug zum Turm, Gleitflug
+zur Insel (Versteck 3). Zurück mit der Schwebeplattform.
 
-## Nachbesserung 29.11.2026 (nach Rückmeldung: "komme nicht weiter")
-- Gehaltener Arm greift Ringe in der Luft, auch den nächsten nach dem Absprung (nicht den eben losgelassenen)
-- Hinweise für Rindenschacht und Ringe berichtigt
-- Wegweiser am Bildrand zum nächsten fehlenden Samen (abschaltbar), Menüpunkt "Zum fehlenden Samen" (zählt dann nicht als Bestzeit)
-- Geschafft mit 26 Klangsamen; die drei Verstecke sind Zugabe. Ergebnistafel erscheint nach der Landung
-- Logik-Tests 54 von 54, Browser-Test 98 von 98, Leistungstest 9 von 9
+**2 Pilzgrotte** (24 Samen, 3 Verstecke): Übungspilz mit gehaltenem Sprung auf den großen Hut. Über den
+Grabenpilz. Zwei Murkel. Rindenschacht hinauf; Versteck "Nische": oben über die linke Rinde nach links. Galerie
+mit Stachling und Sims darüber. Von Pilz zu Pilz über den Abgrund; Versteck "Sporenbalkon": von einem Pilz hoch
+federn, am höchsten Punkt Luftsprung. Terrasse (Hüpfling), hinunter, Murkel und Stachling, letzter Pilz aufs
+Dach, von dort mit Luftsprung auf den Giebel (Versteck 3). Zurück nach oben über den Steigpilz.
 
-## Offen
-- Der Wegweiser zeigt Luftlinie, nicht den Weg
-- Ob alle Abschnitte rückwärts begehbar sind, ist nicht vollständig geprüft (dafür gibt es die Reise zum Samen)
-- Weiterhin nur ein Raum ohne Gegner
-- Nicht geprüft: echtes Handy, echtes Gamepad, andere Browser als Chrome, Klang mit den Ohren
-- Geschmackssache: Versteck 1 ist auch ohne Kistenziehen erreichbar (vom Zweig oder von der Kiste am Startplatz)
+**3 Windwipfel** (22 Samen, 3 Verstecke): Im ersten Aufwind steigen (Versteck ganz oben), zum Hochsitz, hinab zur
+Astgabel. Drei Schaukeläste zum Stamm. Versteck "Nestchen" rechts unter dem Stamm, zurück über den kleinen
+Aufwind. Übungsring, zwei Ringe zur Buche. Große Windsäule zum Wipfel. Westwind hinauf und nach links auf den
+Ausguck (Versteck 3). Langer Gleitflug über Schaukelast und Ostwind zum Gipfel. Zurück über Ostwind und Westwind.
+
+## Tests
+- `sim-test.mjs` (Bewegungen, Lichtung, ohne Browser): 63 von 63
+- `levels-test.mjs` (alle Level, ohne Browser): 101 von 101. Je Level Durchlauf nur über Eingaben, Rückweg vom
+  Ende zum Anfang, von jeder Fläche ein Weg weiter, jeder Samen vom Reiseziel aus, 700 Zufallsläufe je neuem
+  Level (Lichtung: 1000 in sim-test), jede Übungsstation mit genau der beschriebenen Handlung, Zeitfenster, Gegner,
+  Spielstand
+- `browser-test.mjs` (Chrome ohne Fenster): 182 von 182 (fünf Bildschirmgrößen, Finger, Gamepad-Attrappe,
+  Levelauswahl, Durchläufe, Helligkeit, offline, Grafikverlust)
+- `perf-test.mjs`: siehe unten
+- Mittlere Helligkeit (0 bis 255) Niedrig / Mittel / Hoch: Lichtung 60 / 61 / 63, Pilzgrotte 62 / 66 / 68,
+  Windwipfel 174 / 175 / 175
+
+## Leistung (Intel HD 5500, 1280x720, Begrenzung 60 Bilder/s)
+Der Rechner wurde während der Messungen auch anderweitig genutzt (CPU zeitweise 100 %). Gezeigt ist je Stufe
+Bilder/s im Mittel / in den schlechtesten 5 Sekunden.
+
+| Stufe | Lichtung | Pilzgrotte | Windwipfel | Anmerkung |
+|---|---|---|---|---|
+| Mittel | 56,2 / 50,8 | 58,6 / 57,2 | 55,5 / 48,4 | letzter Lauf, 11 von 11 bestanden |
+| Niedrig | 60,0 / 59,8 | 59,1 / 56,4 | 58,7 / 53,6 | 844x475 |
+| Hoch | 35,3 / 27,6 | 41,2 / 38,4 | 41,0 / 39,3 | unter Last; hier keine 45er-Prüfung |
+
+Erster Gesamtlauf unter starker Fremdlast: Mittel nur 39 / 27 / 18 Bilder/s (6 Prüfungen nicht bestanden).
+Ein zweiter Lauf: Mittel 55 / 59 / 56, schlechteste 5 s der Lichtung 43,4 (eine Prüfung nicht bestanden).
+Auf diesem Rechner reicht Mittel also nur, wenn nicht viel anderes läuft. "Auto" schaltet dann herunter.
+Die Stufe Hoch war vor einigen Stunden in der Bewegungsprobe bei geringer Last 59 Bilder/s schnell; ein
+Vergleich bei gleicher Last fehlt. Nach der letzten Messung wurde nur noch die Farbe und Höhe der fernen
+Leuchtpilze in der Grotte geändert.
+
+Erststart 7,83 MB (gepackt 1,66 MB), eigener Code 152 KB.
+
+## Ehrliche Schwächen
+- Die Level sind kurz: Der Autopilot braucht 26 s (Pilzgrotte) und 25 s (Windwipfel). Wie lange ein Mensch braucht,
+  ist nicht gemessen (geschätzt wenige Minuten)
+- Kein Mensch hat die neuen Level gespielt. "Für Menschen machbar" ist nur mit einfachen Skript-Spielern gemessen
+  (Äste, Floß, Aufzug, ein Ring, Sporenbalkon, Hüpfling, Stachling), nicht für jede Stelle
+- Windwipfel ist sehr nachsichtig und hat keine Gegner; die Schaukeläste sind fast zu jedem Zeitpunkt erreichbar
+- Armtaste hämmern besiegt den Stachling noch in etwa drei von vier Versuchen ohne Treffer (aufmerksam: alle);
+  Murkel darf man mit Hämmern besiegen
+- Wegweiser zeigt Luftlinie, nicht den Weg
+- Beim hohen Federn über dem Abgrund der Pilzgrotte liegt die Landestelle zeitweise am unteren Bildrand
+- Hintergrundformen (Pilzhüte, ferne Kronen) sind gedämpft, könnten aber vereinzelt wie Flächen wirken;
+  begehbar ist, was eine helle Vorderkante hat (Level 2 und 3)
+- Kein eigenes Ende mit Szene: nach dem Windwipfel erscheint nur eine Schlusstafel
+- Nicht geprüft: echtes Handy, echtes Gamepad, andere Browser als Chrome, Klang mit den Ohren, die von außen
+  eingehängte Hintergrundmusik und ihr Knopf am rechten Rand
+- Die Verstecke der Lichtung wie bisher: Versteck 1 geht auch ohne Kistenziehen

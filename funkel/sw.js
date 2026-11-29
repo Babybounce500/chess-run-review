@@ -2,8 +2,8 @@
    damit Updates sofort ankommen; ohne Netz (oder nach 4 s) die gespeicherte Fassung.
    VERSION und SHELL werden von tools/update-sw.mjs geschrieben. */
 const PREFIX = 'funkel-';
-const VERSION = PREFIX + '5fdb8ac875';
-const SHELL = ["./","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable.png","index.html","manifest.webmanifest","src/main.js","src/sim/room.js","src/sim/sim.js","src/ui/audio.js","src/ui/auto.js","src/ui/controls.js","src/ui/gpu.js","src/view/hero.js","src/view/view.js","src/view/world.js","style.css","vendor/babylon.js"];
+const VERSION = PREFIX + '2bb992d455';
+const SHELL = ["./","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable.png","index.html","manifest.webmanifest","src/main.js","src/sim/foes.js","src/sim/levels/index.js","src/sim/levels/l1-lichtung.js","src/sim/levels/l2-pilzgrotte.js","src/sim/levels/l3-windwipfel.js","src/sim/sim.js","src/ui/audio.js","src/ui/auto.js","src/ui/controls.js","src/ui/gpu.js","src/ui/save.js","src/view/creatures.js","src/view/hero.js","src/view/themes.js","src/view/view.js","src/view/world.js","style.css","vendor/babylon.js"];
 self.addEventListener('install', (e) => {
   // 'no-cache' fragt beim Server nach, lädt aber Unverändertes nicht doppelt
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'no-cache' })))).then(() => self.skipWaiting()));

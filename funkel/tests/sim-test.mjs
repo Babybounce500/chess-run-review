@@ -1,6 +1,6 @@
 // Logik-Tests ohne Browser: Messwerte, Erreichbarkeit, 1000 Zufallsläufe.   node tests/sim-test.mjs
 import { createGame, step, respawn, travel, nextMissing, playerBox, crateBox, C, HZ, moverAt } from '../src/sim/sim.js';
-import { ROOM } from '../src/sim/room.js';
+import { ROOM } from '../src/sim/levels/l1-lichtung.js';
 import { createBot, playAll } from './bot.mjs';
 import { createAuto } from '../src/ui/auto.js';
 
@@ -217,8 +217,8 @@ console.log('Automatische Qualität (simulierte Bildraten)');
   // fps(stufe) beschreibt ein gedachtes Gerät; gemessen wird, wohin die Automatik wechselt
   const device = (fps, seconds = 120) => { const changes = []; const auto = createAuto((n) => changes.push(n)); let t = 0; while (t < seconds) { const dt = 1 / fps(auto.level()); auto.frame(dt); t += dt; } return { end: auto.level(), changes }; };
   const strong = device(() => 60), mid = device((l) => (l === 'hoch' ? 30 : 60)), weak = device((l) => (l === 'niedrig' ? 52 : 25)), gap = device(() => 60, 3);
-  ok('Starkes Gerät landet auf Hoch', strong.end === 'hoch' && strong.changes.length === 1, strong);
-  ok('Mittleres Gerät bleibt nach einem Versuch auf Mittel (kein Pendeln)', mid.end === 'mittel' && mid.changes.join() === 'hoch,mittel', mid);
+  ok('Starkes Gerät bleibt auf Mittel (Hoch nur von Hand)', strong.end === 'mittel' && strong.changes.length === 0, strong);
+  ok('Mittleres Gerät bleibt ohne Pendeln auf Mittel', mid.end === 'mittel' && mid.changes.length === 0, mid);
   ok('Schwaches Gerät geht auf Niedrig und bleibt', weak.end === 'niedrig' && weak.changes.join() === 'niedrig', weak);
   ok('In den ersten Sekunden kein Wechsel', gap.changes.length === 0, gap);
   const auto = createAuto(() => { throw new Error('Wechsel'); }); for (let i = 0; i < 20; i++) auto.frame(2); ok('Lange Aussetzer (Tab gewechselt) zählen nicht', auto.level() === 'mittel');

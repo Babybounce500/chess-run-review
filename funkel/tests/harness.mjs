@@ -16,7 +16,8 @@ async function lock() {
   throw new Error('Testsperre nach 30 Minuten noch belegt: ' + LOCK);
 }
 
-export async function harness(url = process.argv[2] || '') {
+// minutes: Zeitlimit des ganzen Laufs (Sicherheitsnetz)
+export async function harness(url = process.argv[2] || '', { minutes = 20 } = {}) {
   const unlock = await lock();
   let pass = 0, fail = 0, server = null, base = url, browser = null, closed = false;
   const sockets = new Set();
@@ -24,7 +25,7 @@ export async function harness(url = process.argv[2] || '') {
   process.on('exit', release);
   for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { release(); process.exit(1); });
   // Sicherheitsnetz: ein hängender Lauf gibt die Sperre wieder frei
-  const guard = setTimeout(async () => { console.log('ABBRUCH: Zeitlimit'); if (browser) await browser.close().catch(() => {}); release(); process.exit(1); }, 480000);
+  const guard = setTimeout(async () => { console.log('ABBRUCH: Zeitlimit'); if (browser) await browser.close().catch(() => {}); release(); process.exit(1); }, minutes * 60000);
   try {
     if (!base) { ({ server } = await import('../server.js')); server.on('connection', (s) => { sockets.add(s); s.on('close', () => sockets.delete(s)); }); await new Promise((r) => server.listen(0, '127.0.0.1', r)); base = 'http://127.0.0.1:' + server.address().port + '/'; }
     browser = await puppeteer.launch({ executablePath: process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new', protocolTimeout: 120000,

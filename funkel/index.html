@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#150f30">
 <title>Funkel und der Klangwald</title>
-<meta name="description" content="Funkel und der Klangwald: Bewegungsprobe. Springen, gleiten und mit Gummiarmen schwingen, direkt im Browser.">
+<meta name="description" content="Funkel und der Klangwald: ein Jump-and-Run in drei Leveln. Springen, gleiten und mit Gummiarmen schwingen, direkt im Browser.">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -20,9 +20,10 @@
   <div class="chip"><span class="label">Klangsamen</span> <b id="seedCount">0 / 26</b></div>
   <div class="chip"><span class="label">Verstecke</span> <b id="goldCount">0 / 3</b></div>
   <div class="chip"><b id="clock">0:00.0</b></div>
+  <div class="chip" id="lightChip" hidden><span class="label">Licht</span> <b id="lights"></b></div>
   <button id="btnMenu" type="button">Menü</button>
 </header>
-<p id="hint" hidden></p>
+<p id="hint" hidden><b id="hintTitle"></b> <span id="hintText"></span></p>
 <div id="pointer" hidden aria-hidden="true"><i>➤</i><b></b></div>
 <pre id="stats" hidden></pre>
 
@@ -43,17 +44,25 @@
 
 <section id="start" class="screen">
   <div class="card">
-    <p class="kicker">Bewegungsprobe</p>
+    <p class="kicker">Jump-and-Run</p>
     <h1>Funkel <small>und der Klangwald</small></h1>
-    <p>Der Wald hat seine Musik verloren. Probiere in der Lichtung alles aus und sammle die <b>26 Klangsamen</b>. Dazu gibt es drei geheime Verstecke.</p>
+    <p>Der Wald hat seine Musik verloren. Hole sie in <b>drei Leveln</b> zurück: Sammle alle Klangsamen. Dazu gibt es in jedem Level drei geheime Verstecke.</p>
     <button id="btnStart" type="button" class="primary">Los geht's</button>
-    <p id="bestStart" class="quiet"></p>
+  </div>
+</section>
+
+<section id="levels" class="screen" hidden>
+  <div class="pick" role="dialog" aria-label="Levelauswahl">
+    <h2>Levelauswahl</h2>
+    <div id="levelList"></div>
+    <button id="btnBack" type="button">Zurück</button>
   </div>
 </section>
 
 <section id="menu" class="screen" hidden>
   <div class="card" role="dialog" aria-label="Pause">
     <h2>Pause</h2>
+    <p id="menuLevel" class="kicker"></p>
     <p id="best" class="quiet"></p>
     <button id="btnResume" type="button" class="primary">Weiter</button>
     <fieldset><legend>Grafik</legend>
@@ -71,16 +80,18 @@
     <div class="row">
       <button id="btnCheckpoint" type="button">Zum Lichtpunkt</button>
       <button id="btnTravel" type="button">Zum fehlenden Samen</button>
-      <button id="btnRestart" type="button">Raum neu starten</button>
+      <button id="btnRestart" type="button">Level neu starten</button>
+      <button id="btnLevels" type="button">Levelauswahl</button>
     </div>
   </div>
 </section>
 
 <section id="finish" hidden role="status">
-  <h2>Alle Klangsamen gesammelt!</h2>
+  <h2 id="finishTitle"></h2>
+  <p id="finishEnd" hidden>Lichtung, Pilzgrotte und Windwipfel klingen wieder. Danke, Funkel!</p>
   <p id="finishTime"></p>
   <p id="finishGold" class="quiet"></p>
-  <div class="row"><button id="btnAgain" type="button" class="primary">Nochmal</button><button id="btnContinue" type="button">Weiterspringen</button></div>
+  <div class="row"><button id="btnNext" type="button" class="primary">Nächstes Level</button><button id="btnAgain" type="button">Nochmal</button><button id="btnFinishLevels" type="button">Levelauswahl</button><button id="btnContinue" type="button">Weiterspringen</button></div>
 </section>
 
 <script src="vendor/babylon.js"></script>

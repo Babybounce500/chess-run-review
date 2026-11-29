@@ -1,7 +1,7 @@
 // Gesteuerter Spieler: spielt den ganzen Raum nur über Eingaben durch (kein Versetzen, keine Schummelwerte).
 // Alle Eingaben werden mitgeschrieben, damit der Browser-Test denselben Lauf wiederholen kann.
 import { createGame, step, C, ringCandidate, moverAt } from '../src/sim/sim.js';
-import { ROOM } from '../src/sim/room.js';
+import { ROOM } from '../src/sim/levels/l1-lichtung.js';
 
 export function createBot(room = ROOM) {
   const s = createGame(room), log = [], landed = new Set(), events = [], marks = [];

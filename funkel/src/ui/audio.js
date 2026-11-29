@@ -40,6 +40,13 @@ export function createAudio() {
     fall: () => tone(520, 90, 0.2, 0.5, 'sawtooth'),
     respawn: () => tone(260, 780, 0.14, 0.3, 'sine'),
     drop: () => tone(300, 180, 0.08, 0.08, 'triangle'),
+    defeat: () => { tone(520, 1200, 0.2, 0.14, 'square'); hiss(1800, 1, 0.12, 0.08); },
+    clank: () => { tone(1400, 1300, 0.12, 0.09, 'square'); tone(2100, 2000, 0.07, 0.12, 'triangle'); },
+    hurt: () => { tone(330, 150, 0.24, 0.22, 'sawtooth'); hiss(500, 1, 0.14, 0.1); },
+    down: () => [392, 311, 233].forEach((f, i) => tone(f, f * 0.97, 0.16, 0.22, 'triangle', i * 0.16)),
+    heal: () => tone(600, 1200, 0.1, 0.2, 'sine'),
+    station: () => [784, 988, 1319].forEach((f, i) => tone(f, f, 0.15, 0.24, 'triangle', i * 0.09)),
+    updraft: () => hiss(700, 0.6, 0.16, 0.6),
     ui: () => tone(660, 880, 0.12, 0.07, 'triangle')
   };
   return {

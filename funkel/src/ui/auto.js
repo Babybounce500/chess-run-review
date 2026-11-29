@@ -1,10 +1,11 @@
 // Automatische Qualität: misst in Fenstern von zwei Sekunden und wechselt die Stufe, ohne hin und her zu springen.
-const ORDER = ['niedrig', 'mittel', 'hoch'];
+// Die Automatik geht höchstens bis Mittel; Hoch gibt es nur auf ausdrücklichen Wunsch im Menü
+const ORDER = ['niedrig', 'mittel', 'hoch'], TOP = 1;
 export function createAuto(change) {
-  let at = 1, ceiling = 2, time = 0, frames = 0, good = 0, wait = 1.5;
+  let at = 1, ceiling = TOP, time = 0, frames = 0, good = 0, wait = 1.5;
   return {
     level: () => ORDER[at],
-    reset() { at = 1; ceiling = 2; time = 0; frames = 0; good = 0; wait = 1.5; },
+    reset() { at = 1; ceiling = TOP; time = 0; frames = 0; good = 0; wait = 1.5; },
     // dt in Sekunden; Aussetzer (Tab gewechselt) zählen nicht
     frame(dt) {
       if (dt > 0.5) return;

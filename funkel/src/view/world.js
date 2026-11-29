@@ -1,9 +1,9 @@
-// Baut den Wald aus Grundformen (alles selbst erzeugt, keine Modelldateien).
+// Baut ein Level aus Grundformen (alles selbst erzeugt, keine Modelldateien).
 // Gleiches Material wird je Abschnitt zu einem Netz zusammengefasst, damit wenige Zeichenbefehle nötig sind.
+import { rgb, seeded, THEMES, buildBackdrop } from './themes.js';
+
 const B = window.BABYLON;
 const CHUNK = 24;
-
-export const rgb = (hex) => B.Color3.FromHexString(hex);
 
 export function createKit(scene) {
   const mats = new Map(), batches = new Map(), glowing = [];
@@ -83,20 +83,29 @@ export function createKit(scene) {
   return { mat, make, place, still, bake, fuse, glowing, mats };
 }
 
-// Feste Zufallsfolge: der Wald sieht jedes Mal gleich aus
-export function seeded(n) { return () => { n = (n * 16807) % 2147483647; return n / 2147483647; }; }
+// Baustoffe je Aussehen
+const STYLE = {
+  lichtung: { soil: '#4a2f4e', soilDark: '#2e1f3d', moss: '#3fae6a', mossLight: '#7ddc72', body: '#a5683f', drip: ['#2fd6a2', 0.28], grip: ['#7a4a3a', '#2fd6a2'], leaves: ['#2f9b7a', '#55c98a'] },
+  grotte: { soil: '#33405e', soilDark: '#232c48', moss: '#2aa6a0', mossLight: '#8affe0', body: '#6a5a86', drip: ['#6af0e0', 0.55], grip: ['#5a3c66', '#7affd0'], leaves: ['#3a8a96', '#5ac0b0'] },
+  wipfel: { soil: '#8a5c46', soilDark: '#5e3c34', moss: '#58b84a', mossLight: '#a8e060', body: '#b07a4c', drip: ['#e8c060', 0.15], grip: ['#7a4a3a', '#f0d070'], leaves: ['#3f9a4c', '#77c455'] }
+};
 
-export function buildWorld(scene, kit, room) {
-  const { mat, make, still } = kit, rnd = seeded(4711);
-  const soil = mat('#4a2f4e'), soilDark = mat('#2e1f3d'), moss = mat('#3fae6a'), mossLight = mat('#7ddc72'), bark = mat('#7a4a3a'), barkDark = mat('#533048'),
-    vine = mat('#2fd6a2', { glow: 0.28 }), wood = mat('#a5683f'), leaf = mat('#2f9b7a'), leaf2 = mat('#55c98a'), stone = mat('#5a5f8a');
+export function buildWorld(scene, kit, room, name) {
+  const { mat, make, still } = kit, rnd = seeded(4711), S = STYLE[name], theme = THEMES[name];
+  const soil = mat(S.soil), soilDark = mat(S.soilDark), moss = mat(S.moss), mossLight = mat(S.mossLight), bark = mat(S.grip[0]),
+    vine = mat(S.grip[1], { glow: 0.3 }), wood = mat(S.body), leaf = mat(S.leaves[0]), leaf2 = mat(S.leaves[1]), drip = mat(S.drip[0], { glow: S.drip[1] }), stone = mat('#5a5f8a');
 
   for (const b of room.solids) {
     if (b.id.startsWith('rand')) {
-      // Raumgrenzen als dicke dunkle Baumstämme
       const x = b.id === 'randLinks' ? b.x + b.w - 1.1 : b.x + 1.1;
-      still(make.cyl(34, 2.0, 2.6, 10), barkDark, x, 7, 0.4);
-      for (let i = 0; i < 12; i++) still(make.rock(0.7 + rnd() * 0.6), leaf, x + (rnd() - 0.5) * 2, -1 + i * 2.2 + rnd(), 1.8 + rnd());
+      if (name === 'grotte') {
+        // Raumgrenzen als Felswände
+        for (let i = 0; i < 22; i++) still(make.rock(1.1 + rnd() * 0.5, 1), i % 3 ? soil : soilDark, x + (b.id === 'randLinks' ? -0.5 : 0.5) + (rnd() - 0.5) * 0.4, -6 + i * 1.6, 0.4 + rnd() * 0.6);
+        for (let i = 0; i < 7; i++) still(make.rock(0.2, 1), drip, x + (b.id === 'randLinks' ? 0.8 : -0.8), 1 + i * 3.7, 0.2);
+      } else {
+        still(make.cyl(40, 2.0, 2.6, 10), mat('#533048'), x, 10, 0.4);
+        for (let i = 0; i < 15; i++) still(make.rock(0.7 + rnd() * 0.6), leaf, x + (rnd() - 0.5) * 2, -1 + i * 2.2 + rnd(), 1.8 + rnd());
+      }
       continue;
     }
     const cx = b.x + b.w / 2, cy = b.y + b.h / 2, top = b.y + b.h;
@@ -114,89 +123,73 @@ export function buildWorld(scene, kit, room) {
     } else if (b.floor) {
       still(make.box(b.w, b.h - 0.3, 3.2), soil, cx, cy - 0.15, 0.4);
       for (let x = b.x + 0.5; x < b.x + b.w - 0.3; x += 1.1) still(make.rock(0.18 + rnd() * 0.3, 1), soilDark, x + rnd() * 0.5, top - 1 - rnd() * 4.5, -1.2, { sz: 0.5 });
+      // Grotte: glimmende Kristalle in der Wand
+      if (name === 'grotte') for (let x = b.x + 1; x < b.x + b.w - 0.6; x += 2.6) still(make.cyl(0.5 + rnd() * 0.4, 0, 0.22, 5), mat(rnd() < 0.5 ? '#7ae8ff' : '#c08aff', { glow: 0.6 }), x + rnd(), top - 1.2 - rnd() * 3.5, -1.3, { rz: (rnd() - 0.5) * 1.6 });
     } else {
       still(make.box(b.w, b.h - 0.14, 2.2), wood, cx, cy - 0.07, 0.1);
-      for (let x = b.x + 0.25; x < b.x + b.w; x += 0.6) still(make.cyl(0.3 + rnd() * 0.7, 0.1, 0.02, 5), vine, x, b.y - 0.2, -0.5 + rnd());
+      for (let x = b.x + 0.25; x < b.x + b.w; x += 0.6) still(make.cyl(0.3 + rnd() * 0.7, 0.1, 0.02, 5), drip, x, b.y - 0.2, -0.5 + rnd());
+      if (name === 'wipfel') {
+        // Schwebende Krone: Blätterbausch darunter, bei großen ein Stamm in die Tiefe
+        for (let i = 0; i < b.w * 2.2; i++) still(make.rock(0.45 + rnd() * 0.5, 1), i % 2 ? leaf : leaf2, b.x + rnd() * b.w, b.y - 0.35 - rnd() * 0.75, 0.7 + rnd() * 0.9, { sy: 0.7 });
+        // Rindenfurchen und Laub auch vorn, damit die Krone nicht wie ein Klotz wirkt
+        for (let x = b.x + 0.5; x < b.x + b.w - 0.3; x += 0.9 + rnd() * 0.8) { still(make.box(0.09, b.h * (0.35 + rnd() * 0.4), 0.06), soilDark, x, b.y + b.h * (0.25 + rnd() * 0.3), -1.04); still(make.rock(0.3 + rnd() * 0.35, 1), rnd() < 0.5 ? leaf : leaf2, x, b.y + rnd() * 0.15, -0.95, { sy: 0.7 }); }
+        if (b.w >= 8) still(make.cyl(16, 1.1, 1.9, 8), soilDark, cx, b.y - 8.2, 2.3);
+      }
+      if (name === 'grotte') still(make.cyl(14, 0.5, 0.9, 7), soilDark, cx, b.y - 7, 1.9);
     }
-    // Moosdecke: die Oberkante liegt genau auf der Standhöhe
+    // Deckschicht: die Oberkante liegt genau auf der Standhöhe
     const depth = b.floor ? 3.3 : b.grip ? 2.5 : b.tower ? 2.7 : 2.35, dz = b.floor ? 0.4 : b.tower ? 0.3 : 0.15;
     still(make.box(b.w, 0.28, depth), moss, cx, top - 0.14, dz);
+    // Helle Vorderkante: daran erkennt man in den neuen Leveln, worauf man stehen kann
+    if (name !== 'lichtung') still(make.box(b.w, 0.08, 0.08), mat(name === 'grotte' ? '#8affe0' : '#f4ff9a', { glow: 0.55 }), cx, top - 0.05, dz - depth / 2 - 0.02);
     for (let x = b.x + 0.2; x < b.x + b.w - 0.1; x += 0.42) {
       still(make.rock(0.2, 1), moss, x, top - 0.3, dz - depth / 2 + 0.06, { sy: 0.55 + rnd() * 0.6 });
       if (rnd() < 0.45) still(make.cyl(0.22 + rnd() * 0.28, 0, 0.09, 4), mossLight, x, top + 0.1, 0.7 + rnd() * 0.8, { rz: (rnd() - 0.5) * 0.6 });
     }
   }
 
-  // Zweige (nur von oben): Ast mit Blättern
+  // Flächen, die man nur von oben betritt
   for (const l of room.ledges) {
-    still(make.cyl(l.w, 0.34, 0.42, 8), wood, l.x + l.w / 2, l.y - 0.2, 0.1, { rz: Math.PI / 2 });
-    still(make.box(l.w, 0.1, 1.2), mossLight, l.x + l.w / 2, l.y - 0.05, 0.1);
-    for (let i = 0; i < l.w * 3; i++) still(make.rock(0.22 + rnd() * 0.16, 1), i % 2 ? leaf : leaf2, l.x + rnd() * l.w, l.y - 0.42 - rnd() * 0.25, 0.35 + rnd() * 0.7, { sy: 0.6 });
+    if (name === 'grotte') {
+      // Pilzhut als Sims: flache Kappe mit hellem Rand, Stiel hinter der Spielebene
+      const cap = mat('#b0508c'), rim = mat('#ffc8f0', { glow: 0.55 });
+      still(make.cyl(0.34, l.w, l.w * 0.62, 18), cap, l.x + l.w / 2, l.y - 0.24, 0.15, { sz: 1.8 / l.w });
+      still(make.box(l.w, 0.09, 1.3), rim, l.x + l.w / 2, l.y - 0.045, 0.1);
+      for (let i = 0; i < l.w * 1.6; i++) still(make.ball(0.16, 6), rim, l.x + 0.25 + i * 0.62, l.y - 0.28, -0.72);
+      still(make.cyl(12, 0.35, 0.6, 7), mat('#7a6a96'), l.x + l.w / 2, l.y - 6.3, 1.5);
+    } else {
+      still(make.cyl(l.w, 0.34, 0.42, 8), wood, l.x + l.w / 2, l.y - 0.2, 0.1, { rz: Math.PI / 2 });
+      still(make.box(l.w, 0.1, 1.2), mossLight, l.x + l.w / 2, l.y - 0.05, 0.1);
+      for (let i = 0; i < l.w * 3; i++) still(make.rock(0.22 + rnd() * 0.16, 1), i % 2 ? leaf : leaf2, l.x + rnd() * l.w, l.y - 0.42 - rnd() * 0.25, 0.35 + rnd() * 0.7, { sy: 0.6 });
+    }
   }
 
-  // Boden der Gräben: leuchtender Nebel weit unten
-  const mist = mat('#3b6fd0', { unlit: true, alpha: 0.28, fog: false });
-  for (const [a, b] of [[16, 24], [38.6, 52], [68, 92]]) for (let i = 0; i < 3; i++) still(make.plane(b - a, 1.4 - i * 0.3), mist, (a + b) / 2, -5.2 + i * 0.55, 1.5 - i * 0.8);
+  // Tiefe unter Abgründen: Nebelschleier
+  const floors = room.solids.filter((b) => !b.id.startsWith('rand'));
+  const mist = mat(theme.mist, { unlit: true, alpha: name === 'wipfel' ? 0.34 : 0.26, fog: false });
+  const gaps = room.id === 'lichtung' ? [[16, 24], [38.6, 52], [68, 92]] : room.id === 'pilzgrotte' ? [[22, 30], [70, 86]] : [[room.minX, room.maxX]];
+  for (const [a, b] of gaps) for (let i = 0; i < 3; i++) still(make.plane(b - a, 1.4 - i * 0.3), mist, (a + b) / 2, (room.killY - 0.2) + i * 0.55, 1.5 - i * 0.8);
 
   // Hängeranken zu den Ringen
-  for (const r of room.rings) { still(make.cyl(14, 0.07, 0.09, 5), leaf, r.x, r.y + 7.35, 0.05); for (let i = 0; i < 7; i++) still(make.rock(0.2, 1), leaf2, r.x + (i % 2 ? 0.18 : -0.18), r.y + 1 + i * 0.9, 0.1, { sy: 0.45, rz: i % 2 ? 0.5 : -0.5 }); }
+  for (const r of room.rings) { still(make.cyl(18, 0.07, 0.09, 5), leaf, r.x, r.y + 9.35, 0.05); for (let i = 0; i < 9; i++) still(make.rock(0.2, 1), leaf2, r.x + (i % 2 ? 0.18 : -0.18), r.y + 1 + i * 0.9, 0.1, { sy: 0.45, rz: i % 2 ? 0.5 : -0.5 }); }
 
   // Pilze als Farbtupfer hinter der Spielebene
-  const caps = ['#ff5fa8', '#39d8ff', '#ffb43c', '#b277ff'].map((c) => mat(c, { glow: 0.55 })), stem = mat('#d8cbe8');
-  for (const b of room.solids.filter((s) => s.floor)) for (let x = b.x + 1; x < b.x + b.w - 0.6; x += 2.3 + rnd() * 1.6) {
-    const h = 0.4 + rnd() * 1.1, top = b.y + b.h, z = 1.35 + rnd() * 0.5;
-    still(make.cyl(h, 0.14, 0.24, 6), stem, x, top + h / 2, z);
-    still(make.ball(0.5 + h * 0.45, 8), caps[Math.floor(rnd() * 4)], x, top + h, z, { sy: 0.5 });
+  if (name !== 'wipfel') {
+    // In der Grotte klein und gedeckt: Zierde soll nicht wie ein Federpilz aussehen
+    const deco = name === 'grotte';
+    const caps = (deco ? ['#3a6aa8', '#6a4a9a', '#2a8a8a', '#8a4a7a'] : ['#ff5fa8', '#39d8ff', '#ffb43c', '#b277ff']).map((c) => mat(c, { glow: deco ? 0.2 : 0.55 })), stem = mat(deco ? '#7a8aa8' : '#d8cbe8');
+    for (const b of floors.filter((s) => s.floor)) for (let x = b.x + 1; x < b.x + b.w - 0.6; x += 2.3 + rnd() * 1.6) {
+      const h = deco ? 0.2 + rnd() * 0.45 : 0.4 + rnd() * 1.1, top = b.y + b.h, z = 1.35 + rnd() * 0.5;
+      still(make.cyl(h, 0.14, 0.24, 6), stem, x, top + h / 2, z);
+      still(deco ? make.cyl(0.35 + h * 0.4, 0.02, 0.3 + h * 0.5, 8) : make.ball(0.5 + h * 0.45, 8), caps[Math.floor(rnd() * 4)], x, top + h, z, deco ? {} : { sy: 0.5 });
+    }
+  } else {
+    const petals = ['#ffd0e0', '#fff09a', '#ffffff'].map((c) => mat(c, { glow: 0.25 }));
+    for (const b of floors) for (let x = b.x + 0.7; x < b.x + b.w - 0.5; x += 1.4 + rnd() * 1.8) {
+      const top = b.y + b.h, z = 1 + rnd() * 0.35;
+      still(make.cyl(0.4, 0.04, 0.06, 5), leaf, x, top + 0.2, z); still(make.rock(0.14, 1), petals[Math.floor(rnd() * 3)], x, top + 0.44, z, { sz: 0.6 });
+    }
   }
 
-  buildBackdrop(scene, kit, room);
-}
-
-// Tiefe: Himmel, Mond, drei Baumreihen (als Vielfach-Kopien), stumme Riesenblüten
-function buildBackdrop(scene, kit, room) {
-  const { mat, make, still } = kit, rnd = seeded(99);
-  const sky = B.MeshBuilder.CreatePlane('sky', { width: 320, height: 130 }, scene);
-  const skyMat = new B.StandardMaterial('skyMat', scene);
-  const tex = new B.DynamicTexture('skyTex', { width: 4, height: 256 }, scene, false);
-  const g = tex.getContext(), grad = g.createLinearGradient(0, 0, 0, 256);
-  [[0, '#0d0b2b'], [0.34, '#241a5e'], [0.52, '#4a2f86'], [0.64, '#b4558f'], [0.72, '#ff9c6e'], [0.8, '#3a2a63'], [1, '#150f30']].forEach(([s, c]) => grad.addColorStop(s, c));
-  g.fillStyle = grad; g.fillRect(0, 0, 4, 256); tex.update();
-  skyMat.disableLighting = true; skyMat.emissiveTexture = tex; skyMat.fogEnabled = false; skyMat.diffuseColor = B.Color3.Black(); skyMat.specularColor = B.Color3.Black();
-  sky.material = skyMat; sky.position.set(46, 14, 75); sky.isPickable = false; sky.freezeWorldMatrix();
-  still(make.ball(6, 20), mat('#fff1cf', { unlit: true, fog: false }), 62, 24, 60);
-  for (let i = 0; i < 90; i++) still(make.rock(0.09 + rnd() * 0.1, 1), mat('#cfd6ff', { unlit: true, fog: false }), -30 + rnd() * 150, 16 + rnd() * 30, 70);
-
-  const layers = [
-    { z: 9.5, n: 22, h: [7, 13], trunk: '#3c2350', crown: ['#175a5c', '#1f6652', '#2c4474'], y: -7 },
-    { z: 18, n: 30, h: [9, 17], trunk: '#33245c', crown: ['#2a4a80', '#3b3a86', '#215c74'], y: -9 },
-    { z: 31, n: 40, h: [14, 28], trunk: '#2b2057', crown: ['#3a2c72', '#4b3480', '#2f3a78'], y: -12 }
-  ];
-  const forest = [];
-  layers.forEach((L, li) => {
-    const trunk = make.cyl(1, 0.35, 0.75, 6); trunk.material = mat(L.trunk);
-    const crown = make.rock(1, 2); crown.material = mat('#ffffff');   // Farbe kommt je Kopie
-    const tm = [], cm = [], cc = [], m = new B.Matrix(), q = new B.Quaternion();
-    const span = room.maxX - room.minX + 40 + L.z * 2;
-    for (let i = 0; i < L.n; i++) {
-      const x = room.minX - 20 - L.z + (i + rnd() * 0.8) * (span / L.n), h = L.h[0] + rnd() * (L.h[1] - L.h[0]), z = L.z + rnd() * 3.5, w = 0.7 + rnd() * 0.9;
-      B.Matrix.ComposeToRef(new B.Vector3(w, h, w), B.Quaternion.Identity(), new B.Vector3(x, L.y + h / 2, z), m); tm.push(...m.asArray());
-      for (let k = 0; k < 3; k++) {
-        const r = (1.4 + rnd() * 1.5) * (1 + li * 0.35) * (k ? 0.72 : 1), col = B.Color3.FromHexString(L.crown[Math.floor(rnd() * 3)]);
-        B.Quaternion.RotationYawPitchRollToRef(rnd() * 6, rnd(), rnd(), q);
-        B.Matrix.ComposeToRef(new B.Vector3(r, r * 0.78, r), q, new B.Vector3(x + (k ? (k === 1 ? -1 : 1) * r * 0.85 : 0), L.y + h - (k ? r * 0.55 : 0), z + (rnd() - 0.5)), m);
-        cm.push(...m.asArray()); cc.push(col.r, col.g, col.b, 1);
-      }
-    }
-    for (const [mesh, mats, cols] of [[trunk, tm, null], [crown, cm, cc]]) {
-      mesh.thinInstanceSetBuffer('matrix', new Float32Array(mats), 16, true);
-      if (cols) mesh.thinInstanceSetBuffer('color', new Float32Array(cols), 4, true);
-      mesh.alwaysSelectAsActiveMesh = true; mesh.isPickable = false; mesh.freezeWorldMatrix(); mesh.doNotSyncBoundingInfo = true;
-      forest.push({ mesh, full: mats.length / 16 });
-    }
-  });
-  // Sanfte Hügel
-  for (let x = -40; x < 140; x += 17) still(make.ball(24, 10), mat('#241a52'), x + rnd() * 6, -17, 38 + rnd() * 4, { sy: 0.7 + rnd() * 0.35 });
-
-  // Grobe Dichte für die Qualitätsstufen
-  scene.metadata = { forest, back: [...forest.map((f) => f.mesh), sky] };
+  return buildBackdrop(scene, kit, room, name);
 }
