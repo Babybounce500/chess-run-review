@@ -42,6 +42,10 @@ h2 { color: var(--gold); }
 .big { font-size: 34px; font-weight: 900; color: var(--mint); }
 .quiet { color: var(--soft); font-size: 13px; }
 .quiet:empty { display: none; }
+.parks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.parks button { padding: 6px 2px; font-size: 13px; line-height: 1.2; }
+.parks small { display: block; font-weight: 400; font-size: 11px; color: var(--soft); }
+.parks button[aria-pressed="true"] { background: var(--mint); color: #12203a; border-color: transparent; } .parks button[aria-pressed="true"] small { color: #12203a; }
 .row { display: flex; gap: 8px; flex-wrap: wrap; }
 .row button { flex: 1 1 150px; }
 details { text-align: left; font-size: 13px; }

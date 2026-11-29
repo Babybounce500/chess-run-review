@@ -1,6 +1,6 @@
 // Logik-Tests: Fahrgefühl, jeder Trick, jede Lektion, jedes Ziel, unsinnige Spielweisen.   node tests/sim-test.mjs
-import { createGame, step, C, HZ, LESSONS, GOALS, mult } from '../src/sim/sim.js';
-import { PARKS, height, slope } from '../src/sim/park.js';
+import { createGame, step, C, HZ, LESSONS, goalsFor, mult } from '../src/sim/sim.js';
+import { PARKS, PARK_ORDER, height, slope } from '../src/sim/park.js';
 
 let pass = 0, fail = 0;
 const ok = (n, c, x) => { if (c) { pass++; console.log('  ok   ' + n); } else { fail++; console.log('  FAIL ' + n + (x === undefined ? '' : '  -> ' + JSON.stringify(x).slice(0, 400))); } };
@@ -108,6 +108,51 @@ console.log('Dachsprung, Buchstaben, Ziele');
   ok('Läufe enden immer', hop.over && flips.over && random.over, [hop.over, flips.over, random.over]);
 }
 
+console.log('Neue Parks');
+for (const id of PARK_ORDER) {
+  const Q = PARKS[id];
+  const put = (x, v, extra = {}) => { const g = createGame({ park: id, mode: 'training' }); Object.assign(g.p, { x, y: height(Q, x), v, ...extra }); return g; };
+  let worst = 0; for (let x = 0.05; x < Q.length - 0.1; x += 0.05) worst = Math.max(worst, Math.abs(height(Q, x + 0.05) - height(Q, x)));
+  ok(Q.name + ': Profil ohne Sprünge', worst < 0.35, worst);
+  ok(Q.name + ': Teile überlappen nicht', Q.pieces.slice().sort((a, b) => a.x0 - b.x0).every((p, i, l) => !i || p.x0 >= l[i - 1].x1 - 1e-9), Q.pieces.map((p) => [p.x0, p.x1]));
+  // Keine Sackgasse: von überall kommt man nur mit „links“ oder „rechts“ halten und Pendeln an beide Enden
+  const stuck = [];
+  for (let x = 1; x < Q.length - 1; x += 1.5) for (const goal of [2, Q.length - 2]) {
+    // Wie ein Mensch: aufs Ziel zu halten; geht es nicht voran, kurz zurückfahren und Anlauf nehmen
+    const g = put(x, 0); let there = false, best = Math.abs(goal - x), since = 0, back = 0;
+    for (let k = 0; k < 7200 && !there; k++) {
+      const toward = Math.sign(goal - g.p.x) || 1; run(g, 1, { x: g.p.state === 'air' ? 0 : back > 0 ? -toward : toward });
+      const d = Math.abs(goal - g.p.x); there = d < 3; if (back > 0) back--; else if (d < best - 0.3) { best = d; since = 0; } else if (++since > 240) { back = 70 + (k % 4) * 40; since = 0; best += 3; }
+    }
+    if (!there) stuck.push([+x.toFixed(1), goal, +g.p.x.toFixed(1)]);
+  }
+  ok(Q.name + ': von überall an beide Enden (keine Sackgasse)', stuck.length === 0, stuck.slice(0, 8));
+  for (const r of Q.rails) {
+    let hits = 0, tries = 0; const dirs = r.y2 !== undefined && r.y2 > r.y ? [1] : [1, -1];
+    for (const d of dirs) for (let off = 0.5; off <= 3; off += 0.25) for (const hold of [6, 14, 22]) { const start = d > 0 ? r.x1 - off : r.x2 + off; if (start < 1 || start > Q.length - 1) continue; const g = put(start, 7 * d); run(g, hold, { jump: true }); until(g, { grind: true }, (q) => q.p.state === 'grind' || (q.p.state !== 'air' && q.tick > hold + 4), 120); tries++; if (g.p.state === 'grind') hits++; }
+    console.log('    ' + r.name + ': ' + hits + ' von ' + tries);
+    ok(Q.name + ' / ' + r.name + ': Stange gut erreichbar', hits / tries >= 0.2, [hits, tries]);
+  }
+  // Ziel-Stange lang genug grindbar
+  { const r = Q.rails.find((q) => q.id === Q.goals.rail.id); let good = 0; for (const d of [1, -1]) for (let off = 0.4; off <= 3.4; off += 0.2) for (const v of [5, 7, 9]) for (const hold of [2, 8, 16]) { const start = d > 0 ? r.x1 - off : r.x2 + off; const g = put(start, v * d), b = balancer(12); run(g, hold, { jump: true }); until(g, { grind: true }, (q) => q.p.state === 'grind' || (q.p.state !== 'air' && q.tick > hold + 4), 120); if (g.p.state === 'grind') { until(g, (q) => ({ x: b(q), grind: true }), (q) => q.p.state !== 'grind', 400); if (g.stats.longRail >= Q.goals.rail.seconds) good++; } }
+    console.log('    Zielstange ' + r.name + ': ' + good + ' Anläufe schaffen die Zeit'); ok(Q.name + ': Stangenziel schaffbar (mehrere Anläufe)', good >= 8, good); }
+  // Sprung über die Lücke und Fenster im Anlauftempo
+  { const G = Q.gaps[0], speeds = []; for (let v = 5; v <= 10.01; v += 0.25) { const g = put(G.from[0] - 2.2, v); until(g, { x: 1 }, (q) => q.p.state === 'air', 90); until(g, {}, (q) => q.p.state !== 'air', 300); if (g.stats.gap && g.p.state === 'ground') speeds.push(v); }
+    console.log('    ' + G.name + ' ab Tempo ' + (speeds[0] ?? 'nie')); ok(Q.name + ': Sprung mit vollem Anschwung sicher, auch etwas langsamer', speeds.length >= 6 && speeds.includes(10), speeds); }
+  for (const l of Q.lips.filter((q) => q.spine)) for (const d of [1, -1]) {
+    const go = (hold) => { const g = put(l.x - d * 6, 10 * d); until(g, (q) => ({ x: Math.abs(q.p.x - l.x) > 1.2 ? d : hold }), (q) => q.p.state === 'air', 120); until(g, { x: hold }, (q) => q.p.state !== 'air', 300); return g; };
+    const over = go(d), back = go(-d);
+    ok(Q.name + ': Spine bei ' + l.x + (d > 0 ? ' nach rechts' : ' nach links') + ' hinüber und zurück', over.p.state === 'ground' && (over.p.x - l.x) * d > 0.3 && over.stats.transfer === 1 && back.p.state === 'ground' && (back.p.x - l.x) * d < 0, [over.p.x, over.p.state, over.stats.transfer, back.p.x, back.p.state]);
+  }
+  const got = Q.letters.map(() => false);
+  for (let x = 1.5; x < Q.length - 1; x += 1.2) for (const v of [-13, -11, -10, -8, -6, -3, 3, 6, 8, 10, 11, 13]) for (const hold of [0, 22]) { if (got.every(Boolean)) break; const q = put(x, v); for (let k = 0; k < 200; k++) { run(q, 1, { jump: k < hold, x: q.p.state === 'air' ? 0 : Math.sign(v) }); q.letters.forEach((on, i) => { if (on) got[i] = true; }); } }
+  ok(Q.name + ': alle Buchstaben erreichbar', got.every(Boolean), got);
+  let seed = 9 + Q.length; const R = () => (seed = (seed * 48271) % 2147483647) / 2147483647; let cur = {}, bad = null; const g = createGame({ park: id }); for (let k = 0; k < 9000 && !g.over; k++) { if (k % 9 === 0) cur = { x: Math.floor(R() * 3) - 1, y: Math.floor(R() * 3) - 1, jump: R() < 0.4, flip: R() < 0.3, grab: R() < 0.25, grind: R() < 0.3 }; run(g, 1, cur); if (!(g.p.x >= 0 && g.p.x <= Q.length && Number.isFinite(g.p.y + g.p.v) && g.p.y > -0.5 && g.p.y < 14)) { bad = g.p; break; } }
+  ok(Q.name + ': wahllose Eingaben bleiben im Park und verfehlen das erste Punkteziel', !bad && g.over && g.score < Q.goals.p1, [bad, g.score, g.over]);
+}
+{ const g = createGame({ park: 'gipfel', mode: 'training' }); Object.assign(g.p, { v: 6 }); run(g, 22, { jump: true }); run(g, 2, N); run(g, 1, { flip: true }); until(g, {}, (q) => q.p.state !== 'air'); ok('Snowboard: Backflip aus dem Stand schaffbar', g.p.state === 'ground' && g.combo.items.some((i) => i.name === 'Backflip'), [g.p.state, g.combo.items]);
+  let latest = 0; for (let d = 0; d < 50; d++) { const q = createGame({ park: 'gipfel', mode: 'training' }); Object.assign(q.p, { v: 6 }); run(q, 22, { jump: true }); run(q, 1, N); run(q, d, N); if (q.p.state !== 'air') break; run(q, 1, { flip: true }); until(q, {}, (w) => w.p.state !== 'air'); if (q.p.state === 'ground') latest = d; } console.log('    Backflip darf bis ' + (latest / HZ).toFixed(2) + ' s nach dem Absprung kommen'); ok('Snowboard: mindestens 0,2 s Zeit für den Backflip', latest / HZ >= 0.2, latest); }
+
 console.log('Training: jede Lektion mit genau dem Beschriebenen');
 {
   const s = createGame({ mode: 'training' }); const done = () => s.lesson;
@@ -125,6 +170,6 @@ console.log('Training: jede Lektion mit genau dem Beschriebenen');
   ok('Alle ' + LESSONS.length + ' Lektionen abgeschlossen', s.lesson === LESSONS.length, [s.lesson, LESSONS[s.lesson] && LESSONS[s.lesson].id, s.p, s.stats]);
   const a = createGame({ seed: 3 }), b2 = createGame({ seed: 3 }); const script = (q, k) => ({ x: k % 100 < 50 ? 1 : -1, jump: k % 70 < 12, flip: k % 70 === 16, grind: k % 200 === 90 }); for (let k = 0; k < 1500; k++) { run(a, 1, script(a, k)); run(b2, 1, script(b2, k)); }
   ok('Deterministisch', JSON.stringify(a) === JSON.stringify(b2));
-  ok('Ziele sind eindeutig', new Set(GOALS.map((g) => g.id)).size === GOALS.length);
+  ok('Ziele sind eindeutig', ['dachviertel', 'hafen', 'gipfel'].every((p) => new Set(goalsFor(p).map((g) => g.id)).size === goalsFor(p).length));
 }
 console.log(`\n${pass} bestanden, ${fail} fehlgeschlagen`); process.exit(fail ? 1 : 0);

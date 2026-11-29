@@ -54,7 +54,7 @@ try {
   await p.click('#btnHome'); await sleep(200);
   console.log('Anleitung und Menü per Tastatur');
   await p.reload({ waitUntil: 'load' }); await p.waitForFunction(() => document.body.classList.contains('ready'));
-  await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter'); await sleep(300);
+  for (let k = 0; k < 10 && !(await p.evaluate(() => document.activeElement.tagName === "SUMMARY")); k++) await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter'); await sleep(300);
   ok('Pfeiltasten und Enter öffnen die Anleitung', await p.$eval('#helpStartBox', (e) => e.open), await p.evaluate(() => document.activeElement.textContent));
   const help = await p.$eval('#helpStart', (e) => e.textContent); ok('Anleitung nennt Grinden, alle Tricks und Kombos', ['So grindest du', 'Nosegrind', 'Manual', 'Boden-Dreier', 'Stangenkette'].every((w) => help.includes(w)), help.slice(0, 200)); await shot(p, '11-anleitung');
   await p.click('#btnTraining'); await sleep(300); await p.evaluate(() => window.__game.freeze(true)); await place(p, { x: 41, y: 0, v: 5, state: 'ground' }); ok('Hinweis vor der Stange', await until(() => p.$eval('#cue', (e) => !e.hidden && /Stange voraus/.test(e.textContent)), 2000)); await shot(p, '12-hinweis'); await p.evaluate(() => window.__game.freeze(false));
@@ -64,7 +64,7 @@ try {
   await p.evaluate(() => { window.__game.freeze(true); window.__game.input({ x: 1 }); window.__game.step(90); window.__game.input({ jump: true }); window.__game.step(20); window.__game.input({}); window.__game.step(2); window.__game.input({ flip: true }); window.__game.step(1); window.__game.input({}); window.__game.step(7000); window.__game.freeze(false); });
   ok('Lauf endet mit Ergebnis', await until(async () => (await p.evaluate(() => window.__game.screen())) === 'result', 8000), (await st(p)).time);
   await sleep(300); await shot(p, '10-ergebnis');
-  const score = (await st(p)).score; ok('Bestwert gespeichert', score > 0 && (await p.evaluate(() => Number(localStorage.getItem('kf_best')))) === score, score);
+  const score = (await st(p)).score; ok('Bestwert gespeichert', score > 0 && (await p.evaluate(() => Number(localStorage.getItem('kf_best_dachviertel')))) === score, score);
   await p.click('#btnAgain'); await sleep(300); ok('Noch einmal: frischer Lauf', (await st(p)).score === 0 && (await st(p)).time > 88);
   await p.evaluate(() => window.__game.input(null));
   console.log('Leistung');
@@ -106,6 +106,23 @@ try {
     }
     await q.evaluate(() => document.getElementById('btnMenu').click()); await sleep(250); ok(name + ': Pausenmenü bedienbar', await inside('#btnRestart'));
     clean(q, name); await q.ctx.close();
+  }
+  console.log('Alle Parks');
+  {
+    const q = await open({ width: 1280, height: 720 });
+    for (const id of ['hafen', 'gipfel', 'dachviertel', 'gipfel']) {
+      await q.click(`[data-park="${id}"]`); ok(id + ': Park wird geladen', await until(async () => (await q.evaluate(() => !window.__game.loading() && window.__game.park())) === id && (await st(q)).park === id, 15000), await st(q).then((x) => x.park)); await sleep(500); await shot(q, '30-start-' + id);
+    }
+    for (const [id, spots] of [['hafen', [['kicker', 24.5, 3, 7, 'air'], ['spine', 36.4, 1, 7, 'ground'], ['treppe', 52.5, 2.1, 5, 'grind'], ['rampe', 6, 5, 0, 'air'], ['kran', 63, 0, 6, 'ground']]], ['gipfel', [['schanze', 19.5, 3.4, 8, 'air'], ['grat', 35, 4, 3, 'air'], ['box', 47, 2.2, 5, 'grind'], ['rampe', 82, 5.2, 0, 'air'], ['boden', 70, 0, 8, 'ground']]]]) {
+      await q.evaluate(() => document.getElementById('btnHome').click()); await sleep(100); await q.click(`[data-park="${id}"]`); await until(async () => (await q.evaluate(() => !window.__game.loading())) && (await st(q)).park === id, 15000);
+      await q.click('#btnRun'); await sleep(400);
+      for (const [name, x, y, v, state] of spots) { await q.evaluate(() => window.__game.freeze(true)); const rails = state === 'grind'; await place(q, { x, y, v, vx: v, vy: 0, state, rail: rails ? 1 : -1, flip: null, grab: null, rot: 0, air: 0.4 }); if (rails) await q.evaluate((x) => { const s = window.__game.state(); }, x); if (rails) { await place(q, { state: 'air', y: y + 0.2 }); await q.evaluate(() => { window.__game.input({ grind: true }); window.__game.step(14); window.__game.input(null); }); } await sleep(500); await shot(q, '31-' + id + '-' + name); }
+      await place(q, { x: 20, y: 0, v: 8, state: 'ground', rail: -1 }); await q.evaluate(() => window.__game.freeze(false)); await q.keyboard.down('ArrowRight');
+      const f = await q.evaluate(() => new Promise((res) => { let n = 0; const t0 = performance.now(); (function g() { n++; if (performance.now() - t0 < 4000) requestAnimationFrame(g); else res(n / ((performance.now() - t0) / 1000)); })(); })); await q.keyboard.up('ArrowRight');
+      const i = await q.evaluate(() => window.__game.view()); console.log('    ' + id + ': ' + f.toFixed(1) + ' Bilder/s, ' + i.calls + ' Aufrufe, ' + i.triangles + ' Dreiecke'); ok(id + ': mindestens 45 Bilder/s', f >= 45, f);
+    }
+    clean(q, 'Parks'); await q.ctx.close();
+    const m = await open({ width: 390, height: 844, hasTouch: true, isMobile: true }, '?test&park=gipfel'); ok('Handy: Parkwahl sichtbar und Snowboard-Anleitung', (await m.$eval('#helpStart', (e) => e.textContent)).includes('Backflip') && (await m.$$('[data-park]')).length === 3); await shot(m, '32-handy-gipfel'); await m.$eval('#btnTraining', (e) => e.scrollIntoView({ block: 'nearest' })); await m.tap('#btnTraining'); await sleep(800); await shot(m, '33-handy-gipfel-spiel'); clean(m, 'Handy Gipfel'); await m.ctx.close();
   }
   console.log('Offline');
   const o = await open({ width: 1280, height: 720 }, '');

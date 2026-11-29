@@ -42,9 +42,11 @@
 
 <section id="start" class="screen">
   <div class="card">
-    <p class="kicker">Dachviertel · Skate</p>
+    <p class="kicker" id="parkKicker">Einstieg · Skate</p>
     <h1>Kantenflug</h1>
     <p>Tricks, Grinds, Kombos: Punkte zählen erst bei sauberer Landung.</p>
+    <div class="parks" role="group" aria-label="Park wählen"><button type="button" data-park="dachviertel">Dachviertel<small>Einstieg</small></button><button type="button" data-park="hafen">Hafendocks<small>Fortgeschritten</small></button><button type="button" data-park="gipfel">Gipfelrinne<small>Snowboard · Profi</small></button></div>
+    <p id="parkInfo" class="quiet"></p>
     <div class="row"><button id="btnRun" type="button" class="primary">Wertungslauf</button><button id="btnTraining" type="button">Training</button></div>
     <p id="bestStart" class="quiet"></p>
     <details id="helpStartBox"><summary>Steuerung, Tricks und Kombos</summary><div id="helpStart"></div></details>

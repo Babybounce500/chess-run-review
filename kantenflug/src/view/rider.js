@@ -18,10 +18,18 @@ function joint(a, b, l1, l2, bend, out) {
   return out.copy(a).addScaledVector(dir, t).addScaledVector(side, h);
 }
 
-export function createRider() {
+export function createRider(sport = 'skate') {
+  const snow = sport === 'snow';
   const root = new THREE.Group(), spin = new THREE.Group(), tilt = new THREE.Group(), board = new THREE.Group(), body = new THREE.Group();
   tilt.scale.setScalar(1.22); root.add(tilt); tilt.add(spin); spin.add(board, body);
-  const hoodie = mat(0x1fe0c8, { emissive: 0x0c6a60 }), hoodieDark = mat(0x14a294, { emissive: 0x063a34 }), pants = mat(0x3b4a86, { emissive: 0x111636 }), shoe = mat(0xf2f2f2), sole = mat(0x20232b), skin = mat(0xe8b08a, { emissive: 0x3a2014 }), helmet = mat(0xff8a2f, { roughness: 0.4, emissive: 0x6a2600 }), deck = mat(0x2a2236), grip = mat(0xffc23c), wheel = mat(0xf6f1e4), metal = mat(0x9aa7b8, { metalness: 0.6, roughness: 0.35 });
+  const hoodie = mat(snow ? 0xff5a36 : 0x1fe0c8, { emissive: snow ? 0x5a1400 : 0x0c6a60 }), hoodieDark = mat(snow ? 0xb8341c : 0x14a294, { emissive: snow ? 0x300a00 : 0x063a34 }), pants = mat(0x3b4a86, { emissive: 0x111636 }), shoe = mat(0xf2f2f2), sole = mat(0x20232b), skin = mat(0xe8b08a, { emissive: 0x3a2014 }), helmet = mat(0xff8a2f, { roughness: 0.4, emissive: 0x6a2600 }), deck = mat(0x2a2236), grip = mat(0xffc23c), wheel = mat(0xf6f1e4), metal = mat(0x9aa7b8, { metalness: 0.6, roughness: 0.35 });
+  if (snow) {
+    // Snowboard: lang, ohne Rollen, mit Bindungen
+    const deckTop = mat(0x6a35d9, { emissive: 0x1c0a48 }), base = mat(0x16d0e8, { emissive: 0x05404a });
+    const mid = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.06, 0.34), deckTop); mid.position.y = 0.15; board.add(mid);
+    const under = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.02, 0.32), base); under.position.y = 0.11; board.add(under);
+    for (const s of [-1, 1]) { const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.06, 16, 1, false, s > 0 ? 0 : Math.PI, Math.PI), deckTop); tip.position.set(s * 0.675, 0.175, 0); tip.rotation.z = s * 0.34; board.add(tip); const bind = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.09, 0.28), sole); bind.position.set(s * 0.3, 0.2, 0); board.add(bind); }
+  } else {
   // Brett
   const plank = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.055, 0.34), deck); plank.position.y = 0.17; board.add(plank);
   const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.02, 0.1), grip); stripe.position.y = 0.135; board.add(stripe);
@@ -30,6 +38,7 @@ export function createRider() {
     nose.position.set(s * 0.575, 0.185, 0); nose.rotation.z = s * 0.22; board.add(nose);
     const truck = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.07, 0.36), metal); truck.position.set(s * 0.36, 0.11, 0); board.add(truck);
     for (const z of [-0.18, 0.18]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.07, 14), wheel); w.rotation.x = Math.PI / 2; w.position.set(s * 0.36, 0.075, z); board.add(w); }
+  }
   }
   // Körper
   const torso = new THREE.Group(); body.add(torso);
@@ -55,7 +64,7 @@ export function createRider() {
   let angle = 0, yaw = 0, fall = 0;
   function update(s, x, y, theta, dt, t) {
     const p = s.p, k = (r) => 1 - Math.exp(-dt * r);
-    root.position.set(x, y, 0);
+    root.position.set(x, y + (snow && p.flip && !p.flip.done ? 0.35 : 0), 0);
     const air = p.state === 'air', grind = p.state === 'grind', manual = p.state === 'manual', bail = p.state === 'bail';
     // Neigung: am Boden der Bahn folgen, in der Luft zur Landebahn drehen
     const target = grind ? 0 : manual ? p.face * 0.26 : air ? theta * 0.75 : theta;
@@ -67,11 +76,11 @@ export function createRider() {
     // Brett: Flips und Griffe
     board.rotation.set(0, 0, 0); board.position.set(0, 0, 0);
     if (p.flip && !p.flip.done) {
-      const a = Math.min(1, p.flip.t / 0.42) * Math.PI * 2;
-      if (p.flip.name === 'Pop Shove-it') board.rotation.y = a; else board.rotation.x = (p.flip.name === 'Heelflip' ? -a : a);
-      board.position.y = -0.14 * Math.sin(a / 2);
+      const a = Math.min(1, p.flip.t / (snow ? 0.5 : 0.42)) * Math.PI * 2;
+      if (snow) { const dir = p.flip.name === 'Frontflip' ? -1 : 1; tilt.rotation.z += dir * p.face * a; if (p.flip.name === 'Cork') spin.rotation.y += a; }
+      else { if (p.flip.name === 'Pop Shove-it') board.rotation.y = a; else board.rotation.x = (p.flip.name === 'Heelflip' ? -a : a); board.position.y = -0.14 * Math.sin(a / 2); }
     }
-    if (grind) { board.rotation.z = s.combo.items.length && s.combo.items[s.combo.items.length - 1].name === 'Nosegrind' ? -0.2 : s.combo.items.some((i) => i.name === '5-0') ? 0.2 : 0; }
+    if (grind) { const last = s.combo.items.length ? s.combo.items[s.combo.items.length - 1].name : ''; board.rotation.z = last === 'Nosegrind' || last === 'Nosepress' ? -0.2 : last === '5-0' || last === 'Tailpress' ? 0.2 : 0; if (last === 'Boardslide') board.rotation.y = Math.PI / 2.6; }
     fall += ((bail ? 1 : 0) - fall) * k(bail ? 10 : 6);
     const wantCrouch = p.charge > 0 ? 0.85 : grind ? 0.45 : manual ? 0.3 : air ? (p.grab ? 1 : p.flip && !p.flip.done ? 0.75 : 0.4) : 0.2 + Math.min(0.35, Math.abs(theta) * 0.4);
     pose.crouch += (wantCrouch - pose.crouch) * k(16);

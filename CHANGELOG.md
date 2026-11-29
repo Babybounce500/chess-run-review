@@ -1,5 +1,8 @@
 # Änderungsprotokoll
 
+## 2026-11-29 (Kantenflug Parks)
+- Kantenflug: zwei neue Parks, Hafendocks (Skate) und Gipfelrinne (Snowboard).
+
 ## 2026-11-29 (Kantenflug Anleitung)
 - Kantenflug: Anleitung mit Tricks und Kombos im Menü, Hinweis vor Stangen, leichteres Grinden.
 

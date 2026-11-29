@@ -3,6 +3,14 @@
 Plan: `../PLAN-KANTENFLUG.md`. **Etappe 1 (Skate, ein Park) gebaut am 29.11.2026, wartet auf die Probefahrt des Nutzers.**
 Am 29.11.2026 auf Wunsch des Nutzers zum Testen veröffentlicht. Etappen 2 bis 4 nicht begonnen.
 
+## Drei Parks (29.11. abends)
+- **Dachviertel** (Skate, Einstieg), **Hafendocks** (Skate, Fortgeschritten: Hafenbecken-Sprung, Spine, Treppengeländer),
+  **Gipfelrinne** (Snowboard, Profi: Gletscherspalte, zwei Grate, Boxen; Tricks Backflip/Frontflip/Cork, Boardslide, Butter)
+- Neu in der Engine: Spine mit Hinüber oder Zurück, schräge Stangen, Sportart als Daten, Ziele und Bestwert je Park
+- Alle Parks sofort wählbar. Tests: Logik 84/84, Browser 62/62, 60 Bilder/s in allen Parks
+- Schwächen: Punkteziele der neuen Parks sind ungespielt und geschätzt (18.000/45.000, 25.000/65.000); die neuen Orte haben
+  einfache gemalte Hintergründe; Backflip muss spätestens 0,22 s nach dem Absprung kommen (bei kleinen Sprüngen knapp)
+
 ## Starten
 `node server.js`, dann http://localhost:5000
 
@@ -22,6 +30,6 @@ Anleitung mit Grind-Erklärung, Trickliste und Kombos im Start- und Pausenmenü,
 
 ## Ehrliche Schwächen
 - Noch kein Mensch hat es gefahren: Tempo, Balance, Punkteziele (10.000 / 30.000) und Kombo-Gefühl sind nur geschätzt
-- Nur ein Park, keine Gegner, keine Karriere; Figur und Kulissen sind einfach, Publikum bewegt sich nicht
+- Keine Gegner, keine Karriere; Figur und Kulissen sind einfach, Publikum bewegt sich nicht
 - Echte Handys, echtes Gamepad und die Töne sind ungetestet; kein Pausieren per Handy-Geste
 - Beim Drehen um 180 Grad gibt es keine eigene Rückwärts-Fahrhaltung (die Figur dreht sich zur Fahrtrichtung)
