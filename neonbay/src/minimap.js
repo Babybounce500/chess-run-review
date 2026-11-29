@@ -21,7 +21,7 @@ export function createMinimap(canvas, world) {
 
   const ctx = canvas.getContext('2d');
   return {
-    draw(me, car, yaw, onFoot, range) {
+    draw(me, car, yaw, onFoot, range, blips = []) {
       const css = canvas.clientWidth || 140, ratio = Math.min(2, window.devicePixelRatio || 1), size = Math.round(css * ratio);
       if (canvas.width !== size) canvas.width = canvas.height = size;
       const r = size / 2, s = r / range;                              // Bildpunkte je Meter
@@ -34,6 +34,15 @@ export function createMinimap(canvas, world) {
       // Richtung im Bild für einen Kartenpunkt
       const to = (x, z) => { const dx = (x - me.x) * s, dz = (z - me.z) * s, a = yaw + Math.PI, c = Math.cos(a), n = Math.sin(a); return [dx * c - dz * n, dx * n + dz * c]; };
       ctx.save(); ctx.translate(r, r);
+      // Ziele: Suchkreise, Punkte; wichtige bleiben am Rand sichtbar
+      for (const b of blips) {
+        let [x, y] = to(b.x, b.z); const l = Math.hypot(x, y), max = r - 9 * ratio;
+        if (b.area) { ctx.beginPath(); ctx.arc(x, y, b.area * s, 0, 7); ctx.fillStyle = 'rgba(55,230,224,.22)'; ctx.fill(); ctx.lineWidth = 2 * ratio; ctx.strokeStyle = '#37e6e0'; ctx.stroke(); if (l - b.area * s < max) continue; }
+        if (l > max) { if (!b.edge) continue; x *= max / l; y *= max / l; }
+        const k = (b.big ? 5.5 : 4) * ratio * (b.dim ? 0.7 : 1);
+        ctx.beginPath(); ctx.moveTo(x, y - k * 1.3); ctx.lineTo(x + k, y); ctx.lineTo(x, y + k * 1.3); ctx.lineTo(x - k, y); ctx.closePath();
+        ctx.fillStyle = b.color; ctx.fill(); ctx.lineWidth = 1.5 * ratio; ctx.strokeStyle = '#12082a'; ctx.stroke();
+      }
       if (onFoot) {
         let [x, y] = to(car.x, car.z); const l = Math.hypot(x, y), max = r - 9 * ratio; if (l > max) { x *= max / l; y *= max / l; }
         ctx.beginPath(); ctx.arc(x, y, 6 * ratio, 0, Math.PI * 2); ctx.fillStyle = '#ff2f7e'; ctx.fill(); ctx.lineWidth = 2 * ratio; ctx.strokeStyle = '#fff'; ctx.stroke();

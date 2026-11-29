@@ -4,15 +4,17 @@ const BUTTONS = [
   { id: 'jump', label: 'SPRUNG', mode: 'foot', color: '#ff8a30' },
   { id: 'sprint', label: 'SPRINT', mode: 'foot', color: '#37e6e0' },
   { id: 'enter', label: 'EIN­STEIGEN', mode: 'foot', color: '#ffd34d' },
+  { id: 'talk', label: 'REDEN', mode: 'foot', color: '#ffd34d' },
+  { id: 'alt', label: 'WINKEN', mode: 'any', color: '#c58bff' },
   { id: 'gas', label: 'GAS', mode: 'car', color: '#2ee59d' },
   { id: 'brake', label: 'BREMSE', mode: 'car', color: '#ff5a6e' },
   { id: 'hand', label: 'DRIFT', mode: 'car', color: '#c58bff' },
   { id: 'exit', label: 'AUS­STEIGEN', mode: 'car', color: '#ffd34d' }
 ];
 
-export function createControls({ surface, onPause } = {}) {
+export function createControls({ surface, onPause, onNav } = {}) {
   const held = new Set(), tapped = new Set(), touch = {}; let sx = 0, sy = 0, stickId = null, origin = null, enabled = false, mode = 'foot';
-  let lookX = 0, lookY = 0, drag = null, padPrev = [], source = 'keyboard';
+  let lookX = 0, lookY = 0, drag = null, padPrev = [], source = 'keyboard', navHeld = 0, wasEnabled = false;
   const make = (tag, id) => { const e = document.createElement(tag); if (id) e.id = id; return e; };
   const wrap = make('div', 'touch'); wrap.hidden = true;
   const zone = make('div', 'stickZone'), base = make('div', 'stickBase'), knob = make('div', 'stickKnob'), label = make('span', 'stickLabel');
@@ -53,7 +55,7 @@ export function createControls({ surface, onPause } = {}) {
     surface.addEventListener('pointerup', end); surface.addEventListener('pointercancel', end); surface.addEventListener('lostpointercapture', end);
   }
 
-  const GAME_KEYS = /^(Arrow|Key[WASDEFHJLR]$|Space|Shift|Enter$)/;
+  const GAME_KEYS = /^(Arrow|Key[WASDEFHJLRQ]$|Space|Shift|Enter$)/;
   addEventListener('keydown', (e) => {
     if (!enabled || (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === 'KeyP') { if (!e.repeat && onPause) onPause(); return; }
@@ -69,7 +71,7 @@ export function createControls({ surface, onPause } = {}) {
   let onChange = null;
   addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') { source = 'touch'; if (!touched) { touched = true; sync(); } } }, true);
   const sync = () => { wrap.hidden = !(enabled && touched); const was = document.body.classList.contains('has-touch'); document.body.classList.toggle('has-touch', touched); if (was !== touched && onChange) onChange(); };
-  const show = () => { for (const b of BUTTONS) els[b.id].classList.toggle('off', b.mode !== mode); label.textContent = mode === 'car' ? '◀ LENKEN ▶' : ''; base.classList.toggle('car', mode === 'car'); };
+  const show = () => { for (const b of BUTTONS) els[b.id].classList.toggle('off', b.mode !== mode && b.mode !== 'any'); label.textContent = mode === 'car' ? '◀ LENKEN ▶' : ''; base.classList.toggle('car', mode === 'car'); };
   show(); sync();
 
   return {
@@ -77,21 +79,35 @@ export function createControls({ surface, onPause } = {}) {
     setMode(m) {
       if (m === mode) return; mode = m;
       // Knöpfe des alten Modus loslassen, Stick neu beginnen
-      for (const b of BUTTONS) if (b.mode !== m) { delete touch[b.id]; tapped.delete(b.id); els[b.id].classList.remove('on'); }
+      for (const b of BUTTONS) if (b.mode !== m && b.mode !== 'any') { delete touch[b.id]; tapped.delete(b.id); els[b.id].classList.remove('on'); }
       rest(); show(); document.body.dataset.mode = m;
     },
-    showButton(id, on) { if (els[id]) els[id].classList.toggle('away', !on); },
+    showButton(id, on, text) { const e = els[id]; if (!e) return; e.classList.toggle('away', !on); if (text && e.textContent !== text) e.textContent = text; },
     onTouchChange(fn) { onChange = fn; },
     isTouch: () => source === 'touch' || (touched && source !== 'keyboard' && source !== 'pad'),
     source: () => source,
     clear,
     // dt in Sekunden (für den rechten Stick). Einmal je Bild aufrufen.
     read(dt = 1 / 60) {
-      const out = { x: 0, y: 0, gas: 0, brake: 0, hand: false, sprint: false, jump: false, use: false, horn: false, lookDx: 0, lookDy: 0 };
+      const out = { x: 0, y: 0, gas: 0, brake: 0, hand: false, sprint: false, jump: false, use: false, alt: false, horn: false, lookDx: 0, lookDy: 0 };
       const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(Boolean) : null;
-      // Start-Taste am Gamepad wirkt auch in der Pause
+      if (!enabled) {
+        // Menüs, Gespräche und Karten: Steuerkreuz oder Stick wählen, A bestätigt, B zurück, Start öffnet/schließt
+        if (gp && onNav) {
+          const btn = (i) => !!(gp.buttons[i] && gp.buttons[i].pressed), edge = (i) => btn(i) && !padPrev[i], ay = gp.axes[1] || 0, ax0 = gp.axes[0] || 0;
+          const dir = Math.abs(ay) > 0.55 ? Math.sign(ay) * 2 : Math.abs(ax0) > 0.55 ? Math.sign(ax0) : 0;
+          if (edge(12)) onNav('up'); if (edge(13)) onNav('down'); if (edge(14)) onNav('left'); if (edge(15)) onNav('right');
+          if (dir && dir !== navHeld) onNav(dir === 2 ? 'down' : dir === -2 ? 'up' : dir > 0 ? 'right' : 'left');
+          navHeld = dir;
+          if (edge(0)) onNav('ok'); else if (edge(1)) onNav('back'); else if (edge(9)) onNav('start');
+          if (gp.buttons.some((b) => b.pressed) || dir) source = 'pad';
+        }
+        tapped.clear(); lookX = lookY = 0; wasEnabled = false; padPrev = gp ? gp.buttons.map((b) => b.pressed) : []; return out;
+      }
+      // Tasten, die beim Verlassen eines Menüs noch gedrückt sind, zählen nicht als neuer Druck
+      if (gp && !wasEnabled) padPrev = gp.buttons.map((b) => b.pressed);
+      wasEnabled = true;
       if (gp && gp.buttons[9] && gp.buttons[9].pressed && !padPrev[9] && onPause) onPause();
-      if (!enabled) { tapped.clear(); lookX = lookY = 0; padPrev = gp ? gp.buttons.map((b) => b.pressed) : []; return out; }
       const key = (...k) => k.some((c) => held.has(c)), hit = (...k) => k.some((c) => tapped.has(c)), down = (id) => touch[id] !== undefined || tapped.has(id);
       let x = (key('ArrowRight', 'KeyD') ? 1 : 0) - (key('ArrowLeft', 'KeyA') ? 1 : 0);
       let y = (key('ArrowDown', 'KeyS') ? 1 : 0) - (key('ArrowUp', 'KeyW') ? 1 : 0);
@@ -101,8 +117,9 @@ export function createControls({ surface, onPause } = {}) {
       out.hand = mode === 'car' && (key('Space') || down('hand'));
       out.sprint = mode === 'foot' && (key('ShiftLeft', 'ShiftRight') || down('sprint'));
       out.jump = mode === 'foot' && (hit('Space') || tapped.has('jump'));
-      out.use = hit('KeyE', 'KeyF', 'Enter') || tapped.has('enter') || tapped.has('exit');
+      out.use = hit('KeyE', 'KeyF', 'Enter') || tapped.has('enter') || tapped.has('exit') || tapped.has('talk');
       out.horn = mode === 'car' && hit('KeyH');
+      out.alt = hit('KeyQ') || tapped.has('alt');
       out.lookDx = lookX + ((key('KeyL') ? 1 : 0) - (key('KeyJ') ? 1 : 0)) * 2.2 * dt; out.lookDy = lookY; lookX = lookY = 0;
       // Lenkung am Finger: in der Mitte feinfühliger
       x += mode === 'car' ? Math.sign(sx) * Math.pow(Math.abs(sx), 1.35) : sx; y += sy;
@@ -113,8 +130,8 @@ export function createControls({ surface, onPause } = {}) {
         if (gx || gy || gp.buttons.some((b) => b.pressed)) source = 'pad';
         x += gx; y += gy;
         out.lookDx += ax(gp.axes[2]) * 2.6 * dt; out.lookDy += ax(gp.axes[3]) * 1.6 * dt;
-        if (mode === 'car') { out.gas = Math.max(out.gas, val(7)); out.brake = Math.max(out.brake, val(6)); out.hand = out.hand || btn(0) || btn(5); out.horn = out.horn || edge(10) || edge(2); }
-        else { out.jump = out.jump || edge(0); out.sprint = out.sprint || btn(1) || btn(2) || btn(7); }
+        if (mode === 'car') { out.gas = Math.max(out.gas, val(7)); out.brake = Math.max(out.brake, val(6)); out.hand = out.hand || btn(0) || btn(5); out.horn = out.horn || edge(10) || edge(2); out.alt = out.alt || edge(1); }
+        else { out.jump = out.jump || edge(0); out.sprint = out.sprint || btn(1) || btn(7); out.alt = out.alt || edge(2); }
         out.use = out.use || edge(3);
         padPrev = gp.buttons.map((b) => b.pressed);
       }

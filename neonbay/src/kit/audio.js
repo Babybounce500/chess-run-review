@@ -27,7 +27,17 @@ export function createAudio(id = 'game') {
     jump: () => tone(260, 470, 0.12, 0.12, 'sine'),
     land: () => hiss(260, 1, 0.2, 0.08),
     horn: () => { tone(392, 392, 0.2, 0.35, 'square'); tone(494, 494, 0.16, 0.35, 'square'); },
-    ui: () => tone(660, 880, 0.12, 0.07, 'triangle')
+    ui: () => tone(660, 880, 0.12, 0.07, 'triangle'),
+    honk: () => { tone(330, 325, 0.07, 0.18, 'square'); tone(415, 410, 0.05, 0.18, 'square', 0.22); },
+    huh: () => tone(420, 620, 0.07, 0.11, 'triangle'),
+    talk: () => tone(520, 600, 0.06, 0.05, 'sine'),
+    good: () => { tone(523, 523, 0.14, 0.12, 'triangle'); tone(659, 659, 0.14, 0.12, 'triangle', 0.1); tone(784, 784, 0.16, 0.24, 'triangle', 0.2); },
+    bad: () => { tone(330, 300, 0.15, 0.2, 'sawtooth'); tone(247, 200, 0.15, 0.35, 'sawtooth', 0.18); },
+    tick: () => tone(880, 880, 0.12, 0.08, 'square'),
+    go: () => tone(1320, 1320, 0.16, 0.3, 'square'),
+    ping: () => tone(980, 1480, 0.1, 0.12, 'sine'),
+    boom: () => { tone(90, 40, 0.18, 0.5); hiss(1800, 0.5, 0.14, 0.5, 'bandpass', 0.08); },
+    thunder: () => { hiss(160, 0.7, 0.35, 1.6, 'lowpass', 0, 0.08); tone(60, 30, 0.25, 1.2); }
   };
   function stopEngine() { if (!motor) return; const m = motor; motor = null; try { m.gain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.04); m.a.stop(ctx.currentTime + 0.25); m.b.stop(ctx.currentTime + 0.25); } catch (e) { /* ok */ } }
   return {

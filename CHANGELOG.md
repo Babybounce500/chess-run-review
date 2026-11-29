@@ -1,5 +1,8 @@
 # Änderungsprotokoll
 
+## 2026-11-29 (Neon Bay Story)
+- Neon Bay: Geschichte „Die Wacht an der Bucht“ mit fünf Kapiteln, 15 Hauptmissionen, 8 Nebenaufgaben, 5 Rennen, Gesprächen, Verkehr, Passanten, drei Spielstandplätzen mit Export und Import, drei Enden.
+
 ## 2026-11-29 (Funkel)
 - Neu: Funkel und der Klangwald unter funkel/, eine Bewegungsprobe als 3D-Jump-and-Run (Babylon.js): Laufen, Doppelsprung, Gleiten, Schlagarm, Ringe, 29 Klangsamen, Tastatur, Gamepad, Touch.
 

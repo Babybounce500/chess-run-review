@@ -41,7 +41,10 @@ async function run(label, viewport, quality, required) {
   const spots = [...byTris.slice(0, 3), ...byCalls.slice(0, 2)]; let worst = null;
   for (const s of spots) {
     await set(p, { mode: 'car', car: { x: s.x, z: s.z, h: s.h, vx: 0, vz: 0, w: 0 }, yaw: s.h }); await sleep(600);
+    await sleep(5000); const n = await p.evaluate(() => ({ ...window.__test.counts(), calls: window.__game.view().calls }));
     const m = await measure(p, 5000);
+    console.log(`    mit Leben: ${n.cars} Autos, ${n.peds} Passanten, ${n.calls} Zeichenaufrufe`);
+    ok(label + ': Verkehr und Passanten sind während der Messung da, unter 150 Zeichenaufrufe', n.cars >= 6 && n.peds >= 15 && n.calls < 150, n);
     console.log(`    dichte Stelle (${s.x.toFixed(0)} | ${s.z.toFixed(0)}), ${s.calls} Aufrufe, ${s.tris} Dreiecke: ${m.fps} Bilder/s, Bildzeit p50 ${m.p50} / p95 ${m.p95} / p99 ${m.p99} ms, ${m.slow} % langsamer als 45/s`);
     if (!worst || m.fps < worst.fps) worst = m;
   }

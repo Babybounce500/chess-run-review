@@ -1,4 +1,4 @@
-// Eigene Modelle: Palme, Laterne, Poller, Bank, Fahrzeuge und die Figur.
+// Eigene Modelle: Palme, Laterne, Poller, Bank und die Figur (Fahrzeuge: vehiclemodels.js).
 import * as THREE from '../vendor/three.module.js';
 import { createBuilder, col, mat } from './geo.js';
 
@@ -28,57 +28,6 @@ export function lampGlowGeometry() { const B = createBuilder(); B.box(-0.18, 5.3
 export function bollardGeometry() { const B = createBuilder(); B.add(new THREE.CylinderGeometry(0.2, 0.26, 0.8, 8), mat(0, 0.4, 0), col('#3d3552')); B.add(new THREE.CylinderGeometry(0.24, 0.24, 0.14, 8), mat(0, 0.82, 0), col('#ffc65a')); return B.build(); }
 export function benchGeometry() { const B = createBuilder(), w = col('#b5714e'), m = col('#4b3d63'); B.box(-1.1, 0.42, -0.35, 1.1, 0.52, 0.2, w); B.box(-1.1, 0.62, -0.42, 1.1, 0.98, -0.34, w); for (const x of [-0.95, 0.85]) B.box(x, 0, -0.38, x + 0.1, 0.62, 0.18, m); return B.build(); }
 export function planterGeometry() { const B = createBuilder(); B.add(new THREE.CylinderGeometry(0.8, 0.65, 0.7, 10), mat(0, 0.35, 0), col('#d99a7a')); B.add(new THREE.IcosahedronGeometry(0.65, 0), mat(0, 0.9, 0), col('#3f9d6b')); return B.build(); }
-
-/* ---------- Fahrzeug "Brandung GT" ---------- */
-// Seitenprofil (z nach vorn, y nach oben) entlang der Breite gezogen
-function profile(points, width, bevel) {
-  const s = new THREE.Shape(); points.forEach(([z, y], i) => (i ? s.lineTo(z, y) : s.moveTo(z, y))); s.closePath();
-  const g = new THREE.ExtrudeGeometry(s, { depth: width - bevel * 2, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelOffset: -bevel, bevelSegments: 1 });
-  g.translate(0, 0, -(width - bevel * 2) / 2); g.rotateY(-Math.PI / 2); return g;
-}
-const LOWER = [[-2.22, 0.34], [-2.26, 0.78], [-2.1, 0.98], [-1.3, 1.02], [0.95, 0.96], [2.0, 0.76], [2.27, 0.58], [2.24, 0.34], [1.85, 0.3], [-1.85, 0.3]];
-const GLASS = [[-1.55, 0.98], [-0.8, 1.44], [0.22, 1.44], [1.08, 0.94]];
-const ROOF = [[-0.92, 1.4], [-0.72, 1.5], [0.16, 1.5], [0.34, 1.4]];
-const wheelPositions = [[-0.93, 0.38, 1.42], [0.93, 0.38, 1.42], [-0.93, 0.38, -1.38], [0.93, 0.38, -1.38]];
-function carBody(B, paint, dark) {
-  B.add(profile(LOWER, 1.96, 0.09), null, paint);
-  B.add(profile(GLASS, 1.7, 0.05), null, col('#22304f'));
-  B.add(profile(ROOF, 1.56, 0.04), null, paint);
-  B.box(-1.0, 0.28, -0.75, -0.9, 0.46, 0.8, dark); B.box(0.9, 0.28, -0.75, 1.0, 0.46, 0.8, dark);
-  B.box(-0.8, 0.32, 2.2, 0.8, 0.46, 2.32, dark); B.box(-0.85, 0.3, -2.3, 0.85, 0.46, -2.18, dark);
-  for (const x of [-0.9, 0.78]) B.box(x, 0.98, -2.22, x + 0.12, 1.14, -1.96, dark);
-  B.box(-0.98, 1.12, -2.26, 0.98, 1.19, -1.98, paint);
-  for (const x of [-1.12, 0.96]) B.box(x, 0.98, 0.78, x + 0.16, 1.1, 0.95, paint);
-  for (const [x, , z] of wheelPositions) { const s = Math.sign(x); B.add(new THREE.CylinderGeometry(0.47, 0.47, 0.04, 14), mat(s * 0.965, 0.42, z, 0, 0, Math.PI / 2), dark); }
-}
-function wheel(B, x, y, z) {
-  B.add(new THREE.CylinderGeometry(0.4, 0.4, 0.3, 14), mat(x, y, z, 0, 0, Math.PI / 2), col('#17131f'));
-  B.add(new THREE.CylinderGeometry(0.24, 0.24, 0.32, 10), mat(x, y, z, 0, 0, Math.PI / 2), col('#d9d4e4'));
-  B.box(x - 0.17, y - 0.045, z - 0.22, x + 0.17, y + 0.045, z + 0.22, col('#6a6478'));
-}
-export const CAR_COLORS = ['#e9e4ee', '#3fb8c9', '#f0a33c', '#7a5cc4', '#d6455c', '#4a7be0', '#59b87a', '#4a4358'];
-export function parkedGeometry() {
-  const B = createBuilder(), dark = col('#2a2436'); carBody(B, [1, 1, 1], dark);
-  for (const [x, y, z] of wheelPositions) wheel(B, x, y + 0.02, z);
-  B.box(-0.8, 0.62, 2.24, -0.35, 0.74, 2.28, col('#fff3cf')); B.box(0.35, 0.62, 2.24, 0.8, 0.74, 2.28, col('#fff3cf'));
-  B.box(-0.85, 0.72, -2.31, -0.3, 0.86, -2.25, col('#c0253a')); B.box(0.3, 0.72, -2.31, 0.85, 0.86, -2.25, col('#c0253a'));
-  return B.build();
-}
-export function playerCar() {
-  const group = new THREE.Group(), lean = new THREE.Group(); group.add(lean);
-  const paintMat = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 70, specular: 0x886655 });
-  const lit = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const B = createBuilder(); carBody(B, col('#ff2f7e'), col('#241c30'));
-  B.box(-0.09, 1.505, -0.72, 0.09, 1.52, 0.16, col('#fff2e8')); B.box(-0.09, 0.985, 1.12, 0.09, 1.0, 1.5, col('#fff2e8'));
-  lean.add(new THREE.Mesh(B.build(), paintMat));
-  const head = createBuilder(); head.box(-0.82, 0.6, 2.24, -0.34, 0.73, 2.3, col('#fff6d8')); head.box(0.34, 0.6, 2.24, 0.82, 0.73, 2.3, col('#fff6d8')); head.box(-0.7, 0.34, -2.32, 0.7, 0.38, -2.3, col('#37e6e0'));
-  lean.add(new THREE.Mesh(head.build(), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })));
-  const tail = createBuilder(); tail.box(-0.9, 0.72, -2.32, -0.25, 0.86, -2.25, [1, 1, 1]); tail.box(0.25, 0.72, -2.32, 0.9, 0.86, -2.25, [1, 1, 1]);
-  const tailMat = new THREE.MeshBasicMaterial({ color: 0x80101e, toneMapped: false }); lean.add(new THREE.Mesh(tail.build(), tailMat));
-  const wheelB = createBuilder(); wheel(wheelB, 0, 0, 0); const wheelGeo = wheelB.build();
-  const wheels = wheelPositions.map(([x, y, z], i) => { const pivot = new THREE.Group(), spin = new THREE.Mesh(wheelGeo, lit); pivot.position.set(x, y + 0.02, z); pivot.add(spin); group.add(pivot); return { pivot, spin, front: i < 2 }; });
-  return { group, lean, wheels, tailMat };
-}
 
 /* ---------- Figur mit Gelenken ---------- */
 export function person() {

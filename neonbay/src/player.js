@@ -1,5 +1,5 @@
 // Figur zu Fuß: laufen, sprinten, springen, Kollision; sichere Ausstiegsstellen.
-import { CAR, PLAYER } from './config.js';
+import { PLAYER, specOf } from './config.js';
 import { deepest, touch, isFree, crossesSolid } from './world.js';
 import { wrapAngle } from './vehicles.js';
 
@@ -10,9 +10,9 @@ function deepestAll(world, cars, x, z, r, out) {
   let best = deepest(world, x, z, r, out);
   for (const car of cars) {
     if (Math.abs(car.x - x) > 5 || Math.abs(car.z - z) > 5) continue;
-    const s = Math.sin(car.h), c = Math.cos(car.h);
-    for (const off of CAR.offsets) {
-      one.t = 1; one.x = car.x + s * off; one.z = car.z + c * off; one.r = CAR.radius;
+    const s = Math.sin(car.h), c = Math.cos(car.h), S = specOf(car);
+    for (const off of S.offsets) {
+      one.t = 1; one.x = car.x + s * off; one.z = car.z + c * off; one.r = S.radius;
       const d = touch(one, x, z, r, tmp);
       if (d > best) { best = d; out.nx = tmp.nx; out.nz = tmp.nz; out.depth = d; }
     }
@@ -50,7 +50,8 @@ export function stepPlayer(world, p, input, cars, dt, events) {
 export function distanceToCar(car, x, z) {
   const dx = x - car.x, dz = z - car.z, s = Math.sin(car.h), c = Math.cos(car.h);
   const along = dx * s + dz * c, side = -dx * c + dz * s;
-  return Math.hypot(Math.max(0, Math.abs(along) - CAR.length / 2), Math.max(0, Math.abs(side) - CAR.width / 2));
+  const S = specOf(car);
+  return Math.hypot(Math.max(0, Math.abs(along) - S.length / 2), Math.max(0, Math.abs(side) - S.width / 2));
 }
 
 // Kann man von hier aus wirklich weggehen? Mindestens eine Richtung ist 1,6 m weit frei.
@@ -67,7 +68,8 @@ function canWalk(world, cars, x, z) {
 export function exitSpot(world, car, cars) {
   const s = Math.sin(car.h), c = Math.cos(car.h);
   const at = (side, along) => ({ x: car.x - c * side + s * along, z: car.z + s * side + c * along });
-  const list = [at(-1.75, 0.2), at(1.75, 0.2), at(-1.75, -1.1), at(1.75, -1.1), at(0, -3.1), at(0, 3.1)];
+  const S = specOf(car), side = S.width / 2 + 0.75, end = S.length / 2 + 0.85;
+  const list = [at(-side, 0.2), at(side, 0.2), at(-side, -1.1), at(side, -1.1), at(0, -end), at(0, end)];
   for (let r = 2.2; r <= 9; r += 0.6) for (let a = 0; a < 24; a++) { const w = car.h - Math.PI / 2 + a * Math.PI / 12; list.push({ x: car.x + Math.sin(w) * r, z: car.z + Math.cos(w) * r }); }
   for (const q of list) {
     if (!isFree(world, q.x, q.z, PLAYER.radius + 0.08)) continue;

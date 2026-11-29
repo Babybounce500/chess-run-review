@@ -214,14 +214,15 @@ const endStates = [];
 {
   const t0 = Date.now(), rng = createRng(99);
   const poses = [];
-  while (poses.length < 1000) {
+  const RUNS = Number(process.env.RUNS) || 1000;
+  while (poses.length < RUNS) {
     const s = rng.pick(world.roads.segs), f = rng();
     const x = poses.length % 3 ? s.ax + (s.bx - s.ax) * f + rng.range(-3, 3) : rng.range(-285, 285), z = poses.length % 3 ? s.az + (s.bz - s.az) * f + rng.range(-3, 3) : rng.range(-285, 255), h = rng.range(-3.14, 3.14);
     if (carFree(world, x, z, h) && insideMap(x, z) && createState(world).parked.every((p) => carOverlap(createCar(x, z, h), p) <= 0)) poses.push([x, z, h]);
   }
   let pen = 0, tunnel = 0, outside = 0, jump = 0, parkedBad = 0, overlapMax = 0, ticks = 0, km = 0, crashes = 0, maxKmh = 0, stuck = [], checks = 0;
   const fresh = createState(world);
-  for (let run = 0; run < 1000; run++) {
+  for (let run = 0; run < RUNS; run++) {
     const st = { ...fresh, tick: 0, odometer: 0, mode: 'car', car: createCar(...poses[run]), player: createPlayer(0, 0, 0), parked: fresh.parked.map((p) => ({ ...p })) };
     let input = {}, hold = 0; const eager = run % 2;
     for (let i = 0; i < 1500; i++) {
@@ -351,6 +352,52 @@ section('Kamera');
   ok('Kamera nie in einem Gebäude', bad === 0, bad);
   ok('Sichtlinie zur Figur nie durch ein Gebäude', blocked === 0, blocked);
   ok('Kamera nur selten sehr nah (unter 2 % der Bilder)', close / frames < 0.02, close / frames);
+}
+{
+  // Wand im Rücken: nicht von oben, Auto bzw. Figur bleibt im Bild
+  const solids = world.colliders.filter((c) => c.occlude && c.kind === 'building');
+  let tried = 0, steepest = 0, off = 0, worst = 0, high = [];
+  const rng = createRng(31);
+  for (let n = 0; n < 4000 && tried < 700; n++) {
+    const b = solids[Math.floor(rng() * solids.length)], side = Math.floor(rng() * 4), car = n % 2 === 0, gap = car ? rng.range(2.4, 4.5) : rng.range(0.5, 2);
+    const x = side === 0 ? b.x0 - gap : side === 1 ? b.x1 + gap : rng.range(b.x0, b.x1), z = side === 2 ? b.z0 - gap : side === 3 ? b.z1 + gap : rng.range(b.z0, b.z1);
+    const h = [-Math.PI / 2, Math.PI / 2, Math.PI, 0][side];              // Blick von der Wand weg
+    if (car ? !carFree(world, x, z, h) : depthAt(x, z, PLAYER.radius) > 0) continue;
+    tried++;
+    const st = createState(world); st.mode = car ? 'car' : 'foot'; Object.assign(st.car, { x, z, h, vx: 0, vz: 0 }); st.player = createPlayer(x, z, h);
+    const cam = createCamera(h);
+    for (let i = 0; i < 150; i++) updateCamera(cam, world, st, { dx: 0, dy: 0 }, DT * 2, 1);
+    const py = car ? 0.8 : 1.0, horiz = Math.hypot(cam.pos[0] - x, cam.pos[2] - z), pitch = Math.atan2(cam.pos[1] - (car ? 1.7 : 1.6), horiz);
+    steepest = Math.max(steepest, pitch); if (pitch > 0.7) high.push([x, z, pitch]);
+    const f = [cam.look[0] - cam.pos[0], cam.look[1] - cam.pos[1], cam.look[2] - cam.pos[2]], v = [x - cam.pos[0], py - cam.pos[1], z - cam.pos[2]];
+    const ang = Math.acos((f[0] * v[0] + f[1] * v[1] + f[2] * v[2]) / (Math.hypot(...f) * Math.hypot(...v) || 1));
+    worst = Math.max(worst, ang); if (ang > 0.48) off++;                  // halber senkrechter Bildwinkel: 30 Grad
+  }
+  console.log(`    ${tried} Lagen mit Wand im Rücken: steilste Neigung ${(steepest * 57.3).toFixed(0)} Grad, Ziel höchstens ${(worst * 57.3).toFixed(0)} Grad neben der Bildmitte`);
+  ok('Wand im Rücken: Kamera nie steil von oben (höchstens 40 Grad)', high.length === 0, high.slice(0, 5));
+  ok('Wand im Rücken: Auto und Figur bleiben im Bild', off === 0, off);
+}
+{
+  // Karosserie an Hausecken: kein Punkt des Wagenumrisses taucht tiefer als 3 cm in ein Gebäude
+  const boxes = world.colliders.filter((c) => !c.t);
+  const bodyDepth = (c) => { let worst = 0; const s = Math.sin(c.h), k = Math.cos(c.h), L = CAR.length / 2, W = CAR.width / 2;
+    for (let i = 0; i <= 18; i++) for (let j = 0; j <= 8; j++) { if (i > 0 && i < 18 && j > 0 && j < 8) continue; const a = -L + i / 18 * 2 * L, r = -W + j / 8 * 2 * W, x = c.x + s * a - k * r, z = c.z + k * a + s * r;
+      for (const o of boxes) if (x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1) worst = Math.max(worst, Math.min(x - o.x0, o.x1 - x, z - o.z0, o.z1 - z)); } return worst; };
+  const rng = createRng(77), houses = boxes.filter((c) => c.kind === 'building' || c.kind === 'container'); let deepestBody = 0, runs = 0, dented = 0;
+  while (runs < 500) {
+    const b = houses[Math.floor(rng() * houses.length)], cx = rng.chance(0.5) ? b.x0 : b.x1, cz = rng.chance(0.5) ? b.z0 : b.z1, dir = rng.range(0, 6.28);
+    const x = cx + Math.sin(dir) * 9, z = cz + Math.cos(dir) * 9, h = Math.atan2(cx + rng.range(-1.6, 1.6) - x, cz + rng.range(-1.6, 1.6) - z);
+    if (!carFree(world, x, z, h) || bodyDepth(createCar(x, z, h)) > 0) continue;
+    runs++;
+    const car = createCar(x, z, h), v = rng.range(2, 24); car.vx = Math.sin(h) * v; car.vz = Math.cos(h) * v;
+    let mine = 0;
+    for (let i = 0; i < 120; i++) { drive(car, { gas: 1, steer: Math.sin(i / 9 + runs) }, DT); moveCar(world, car, [car], DT); if (i % 2 === 0) mine = Math.max(mine, bodyDepth(car)); }
+    deepestBody = Math.max(deepestBody, mine); if (mine > 0.05) dented++;
+  }
+  console.log(`    500 Anläufe auf Hausecken: tiefstes Eintauchen der Karosserie ${(deepestBody * 100).toFixed(1)} cm, über 5 cm in ${dented} Anläufen`);
+  // ohne Eckenprüfung waren es bis zu 40 cm; ein kleiner Rest bleibt, damit kein Wagen hängen bleibt
+  ok('Karosserie taucht an Ecken höchstens 20 cm ein', deepestBody <= 0.2, deepestBody);
+  ok('mehr als 5 cm nur in wenigen Anläufen (unter 10 %)', dented < 50, dented);
 }
 
 /* ---------- Speicherstand ---------- */

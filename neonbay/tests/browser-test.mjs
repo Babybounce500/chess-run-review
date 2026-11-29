@@ -54,7 +54,23 @@ try {
   await set(p, { car: { x: wall.x, z: wall.z + 14, h: Math.PI, vx: 0, vz: -22, w: 0, damage: 0 }, yaw: Math.PI });
   ok('Aufprall: Schaden und Krachen', !!(await when(p, (s) => s.car.damage > 5, 'Schaden', 5000)) && (await p.evaluate(() => window.__game.sounds())).includes('crash'));
   await sleep(500); await shot(p, '05-aufprall-1280'); a = await sim(p); ok('Auto bleibt vor der Wand', a.car.z - 2.1 > wall.z - 0.1, [a.car.z, wall.z]);
-  ok('Kamera frei trotz Wand', (await p.evaluate(() => window.__game.view())).camera.pos.every(Number.isFinite));
+  // Wand voraus, dann Wand im Rücken: Kamera außerhalb aller Gebäude, nicht steil von oben, Auto im Bild
+  const camCheck = () => p.evaluate(() => {
+    const w = window.__test.world(), c = window.__game.view().camera, s = window.__game.sim().car, [x, y, z] = c.pos;
+    const inside = w.colliders.some((o) => o.occlude && x > o.x0 - 0.25 && x < o.x1 + 0.25 && z > o.z0 - 0.25 && z < o.z1 + 0.25 && y < o.h + 0.25);
+    const pitch = Math.atan2(y - 1.7, Math.hypot(x - s.x, z - s.z)) * 180 / Math.PI;
+    const q = window.__test.screen(s.x, 0.8, s.z);
+    return { inside, pitch, dist: Math.hypot(x - s.x, z - s.z), seen: q.front && q.x > 0 && q.x < innerWidth && q.y > 0 && q.y < innerHeight };
+  });
+  const front = await camCheck();
+  ok('Kamera frei trotz Wand', !front.inside && front.pitch <= 40 && front.seen, front);
+  await set(p, { car: { x: wall.x, z: wall.z + 2.9, h: 0, vx: 0, vz: 0, w: 0 }, yaw: 0 }); await sleep(1500);
+  const back = await camCheck(); await shot(p, '05b-wand-im-ruecken');
+  ok('Wand im Rücken: Kamera weicht zur Seite, nicht steil, Auto im Bild', !back.inside && back.pitch <= 40 && back.seen && back.dist > 3, back);
+  const cover = await p.evaluate(() => { const e = document.getElementById('prompt'); if (e.hidden) return { hidden: true }; const r = e.getBoundingClientRect(), s = window.__game.sim().car, hit = [];
+    for (const f of [-2.25, 0, 2.25]) for (const k of [-1, 0, 1]) for (const y of [0.1, 0.8, 1.5]) { const q = window.__test.screen(s.x + Math.sin(s.h) * f - Math.cos(s.h) * k, y, s.z + Math.cos(s.h) * f + Math.sin(s.h) * k); if (q.front && q.x > r.left && q.x < r.right && q.y > r.top && q.y < r.bottom) hit.push([q.x, q.y]); }
+    return { hidden: false, hit: hit.length, rect: [r.left, r.top, r.width, r.height] }; });
+  ok('Aussteigen-Hinweis verdeckt das Auto nicht', !cover.hidden && cover.hit === 0, cover);
   await p.keyboard.press('KeyH'); await sleep(200); ok('Hupe', (await p.evaluate(() => window.__game.sounds())).includes('horn'));
 
   console.log('\nMotor, Pause, Einstellungen');

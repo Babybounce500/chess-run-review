@@ -22,18 +22,22 @@ export function createShell(cfg) {
     <h1><span>NEON</span><em>BAY</em></h1><p class="sub">Eine Küstenstadt im Abendlicht. Fahren, laufen, entdecken.</p>
     <button id="btnPlay" class="primary" type="button">Losfahren</button>
     <button id="btnNew" class="ghost" type="button" hidden>Neu beginnen</button>
+    <button id="btnSlots" class="ghost" type="button">Spielstände</button>
     <div class="settings"><button class="setSound" type="button"></button><button class="setEngine" type="button"></button><button class="setQuality" type="button"></button></div>
     <details><summary>So wird gespielt</summary><div class="help"></div></details>
-    <p class="note">Phase 1: Fahren und Stadt. Der Spielstand bleibt nur auf diesem Gerät.</p>
+    <p id="storeNote" class="note">Der Spielstand bleibt nur auf diesem Gerät.</p>
   </div></section>
   <section id="pause" class="sheet dim" hidden><div class="card">
     <h2>Pause</h2>
     <button id="btnResume" class="primary" type="button">Weiter</button>
+    <div class="menu2"><button id="btnTasks" type="button">Aufgaben</button><button id="btnSave" type="button">Spielstand speichern</button><button id="btnGarage" type="button">Fahrzeug und Lack</button><button id="btnSlots2" type="button">Spielstände</button></div>
+    <p id="saveNote" class="note" role="status" hidden></p>
     <button id="btnRecover" class="friend" type="button">Auto herholen und reparieren</button>
     <div class="settings"><button class="setSound" type="button"></button><button class="setEngine" type="button"></button><button class="setQuality" type="button"></button></div>
     <details><summary>Steuerung</summary><div class="help"></div></details>
     <button id="btnQuit" class="ghost" type="button">Ins Menü</button>
-  </div></section>`;
+  </div></section>
+  <section id="panel" class="sheet dim" hidden><div class="card wide"><div class="head"><h2 id="panelTitle"></h2><button id="panelClose" type="button">Zurück</button></div><div id="panelBody"></div></div></section>`;
   document.body.appendChild(root);
   const $ = (id) => document.getElementById(id);
   for (const h of root.querySelectorAll('.help')) h.innerHTML = cfg.help || '';
@@ -53,16 +57,48 @@ export function createShell(cfg) {
   }
   function menuButtons() { const saved = cfg.hasSave(); $('btnPlay').textContent = saved ? 'Weiterspielen' : 'Losfahren'; $('btnNew').hidden = !saved; $('btnNew').textContent = 'Neu beginnen'; delete $('btnNew').dataset.sure; }
   function toast(text) { const e = $('toast'); e.textContent = text; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { e.hidden = true; }, 2800); }
-  function play(fresh) { audio.unlock(); show('play'); cfg.onStart(fresh); if (document.activeElement) document.activeElement.blur(); }
+  function play(fresh) { audio.unlock(); closePanel(); show('play'); cfg.onStart(fresh); if (document.activeElement) document.activeElement.blur(); }
   function setPaused(p) {
-    if (p) { if (S.screen !== 'play') return; show('pause'); } else { if (S.screen !== 'pause') return; show('play'); if (document.activeElement) document.activeElement.blur(); }
+    if (p) { if (S.screen !== 'play') return; show('pause'); } else { if (S.screen !== 'pause') return; closePanel(); show('play'); if (document.activeElement) document.activeElement.blur(); }
     cfg.onPause(p);
   }
   function toMenu() { cfg.onMenu(); show('menu'); menuButtons(); }
 
+  /* ---------- Tafel über Menü oder Pause ---------- */
+  let panel = null;
+  function renderPanel() { if (!panel) return; const body = $('panelBody'), top = $('panel').scrollTop; body.textContent = ''; panel.build(body); $('panel').scrollTop = top; }
+  function openPanel(title, build) { panel = { build }; $('panelTitle').textContent = title; $('panel').hidden = false; renderPanel(); $('panel').scrollTop = 0; if (document.activeElement) document.activeElement.blur(); }
+  function closePanel() { if (!panel) return false; panel = null; $('panel').hidden = true; if (S.screen === 'menu') menuButtons(); return true; }
+  $('panelClose').onclick = closePanel;
+  /* ---------- Bedienung ohne Maus und Finger (Gamepad) ---------- */
+  const visible = (e) => !e.disabled && e.getClientRects().length > 0;
+  function layer() {
+    if (panel) return $('panel');
+    for (const id of ['overlay', 'intro', 'dialog']) { const e = $(id); if (e && !e.hidden) return e; }
+    return S.screen === 'menu' ? $('menu') : S.screen === 'pause' ? $('pause') : null;
+  }
+  function nav(action) {
+    const box = layer();
+    if (action === 'start') { if (S.screen === 'menu') { if (panel) closePanel(); else play(false); } else if (S.screen === 'pause') { closePanel(); setPaused(false); } else setPaused(true); return; }
+    if (!box) return;
+    const list = [...box.querySelectorAll('button, summary')].filter(visible), at = list.indexOf(document.activeElement);
+    const main = list.find((e) => e.classList.contains('primary')) || list[0];
+    if (action === 'back') { if (closePanel()) return; if (S.screen === 'pause') setPaused(false); else if (box.id === 'dialog') { const b = $('dlgSkip'); if (b && visible(b)) b.click(); } return; }
+    if (!list.length) return;
+    if (action === 'ok') { const e = at >= 0 ? list[at] : main; e.click(); return; }
+    const step = action === 'down' || action === 'right' ? 1 : -1;
+    const next = at < 0 ? main : list[(at + step + list.length) % list.length];
+    next.focus({ focusVisible: true }); next.scrollIntoView({ block: 'nearest' });
+    document.body.classList.add('padnav');
+  }
+  addEventListener('pointerdown', () => document.body.classList.remove('padnav'), true);
+
   $('btnPlay').onclick = () => play(false);
+  $('btnSlots').onclick = () => cfg.onSlots(); $('btnSlots2').onclick = () => cfg.onSlots();
+  $('btnTasks').onclick = () => cfg.onTasks(); $('btnGarage').onclick = () => cfg.onGarage();
+  $('btnSave').onclick = () => { const ok = cfg.onSave(); const n = $('saveNote'); n.textContent = ok ? 'Gespeichert.' : 'Nicht gespeichert: Der Gerätespeicher ist voll oder gesperrt.'; n.dataset.ok = ok ? '1' : ''; n.hidden = false; clearTimeout(nav.t); nav.t = setTimeout(() => { n.hidden = true; }, 4000); };
   $('btnNew').onclick = () => { const b = $('btnNew'); if (b.dataset.sure) return play(true); b.dataset.sure = '1'; b.textContent = 'Spielstand wirklich löschen?'; };
-  $('btnPause').onclick = () => setPaused(S.screen !== 'pause'); $('btnResume').onclick = () => setPaused(false);
+  $('btnPause').onclick = () => { closePanel(); setPaused(S.screen !== 'pause'); }; $('btnResume').onclick = () => setPaused(false);
   $('btnRecover').onclick = () => { setPaused(false); cfg.onRecover(); };
   $('btnQuit').onclick = toMenu;
   const sound = () => { audio.toggle(); labels(); audio.play('ui'); };
@@ -74,13 +110,17 @@ export function createShell(cfg) {
   let mapTimer = 0;
   $('mapBox').onclick = () => { const big = $('mapBox').classList.toggle('big'); $('mapBox').blur(); clearTimeout(mapTimer); if (big) mapTimer = setTimeout(() => $('mapBox').classList.remove('big'), 7000); };
   // Esc schaltet um; P setzt hier nur fort (das Pausieren übernimmt die Steuerung)
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setPaused(S.screen !== 'pause'); else if (e.code === 'KeyP' && !e.repeat && S.screen === 'pause') setPaused(false); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { if (!closePanel()) setPaused(S.screen !== 'pause'); }
+    else if (e.code === 'KeyP' && !e.repeat && S.screen === 'pause' && !panel && !/TEXTAREA|INPUT/.test(e.target.tagName)) setPaused(false);
+  });
   document.addEventListener('visibilitychange', () => { if (document.hidden && S.screen === 'play') setPaused(true); });
   document.addEventListener('contextmenu', (e) => e.preventDefault());
 
   show('menu'); labels();
   return {
-    state: S, store, toast, show, setPaused, toMenu, $,
+    state: S, store, toast, show, setPaused, toMenu, $, nav, openPanel, closePanel, renderPanel, play, menuButtons,
+    panelOpen: () => !!panel,
     prompt(text) { const e = $('prompt'); if (e.textContent !== (text || '')) e.textContent = text || ''; e.hidden = !text; },
     // erst aufrufen, wenn das Spiel fertig verdrahtet ist (hasSave greift auf die Hülle zu)
     start() { menuButtons(); const b = $('boot'); if (b) b.remove(); const qs = new URLSearchParams(location.search); if (window.isSecureContext && 'serviceWorker' in navigator && !qs.has('nosw')) navigator.serviceWorker.register('sw.js').catch(() => {}); },
