@@ -1,0 +1,2 @@
+Eigene Bilder (kf-skate-himmel.png, kf-skate-fern.png, kf-skate-mitte.png, kf-skate-publikum.png) hier ablegen
+und ihre Dateinamen in liste.json eintragen, zum Beispiel ["kf-skate-fern.png"]. Danach node tools/update-sw.mjs.

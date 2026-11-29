@@ -1,5 +1,8 @@
 # Änderungsprotokoll
 
+## 2026-11-29 (Kantenflug)
+- Neu: Kantenflug, ein Skate-Spiel mit Tricks, Grinds und Kombos (erste Etappe: Park Dachviertel).
+
 ## 2026-11-29 (Funkel Helligkeit)
 - Funkel: Grafikstufe Hoch ist nicht mehr zu dunkel.
 
