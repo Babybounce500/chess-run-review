@@ -105,8 +105,8 @@ body.has-touch #hint{bottom:auto;top:calc(128px + var(--safe-t))}
 body{background:#070a1f}
 #stage{cursor:default}
 h1 em{color:#ffd34d;text-shadow:0 0 28px rgba(255,211,77,.55)}
-/* Online folgt in einer spaeteren Phase */
-#btnHost,#btnJoinLink,#pasteBox{display:none!important}
+/* Online gegen Freunde */
+#menu .card>#btnHost{min-height:46px}
 #side0 .nm{color:#ff7a5c}#side1 .nm{color:#6ba4ff}
 #hud .score{width:min(470px,100%)}
 .mid small{font-size:.74rem}

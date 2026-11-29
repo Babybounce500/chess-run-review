@@ -25,9 +25,6 @@ const audio = createAudio('elevennights', {
   head: (a, { tone, hiss }) => { tone(300, 120, 0.3, 0.09, 'triangle'); hiss(900, 1, 0.2, 0.05); },
   blip: (a, { tone }) => tone(720, 1040, 0.07, 0.06, 'triangle')
 });
-// Online kommt in einer späteren Phase: ein Einladungslink wird hier noch nicht angenommen
-if (/^#m=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
-
 let view;
 try { view = createView($('stage'), { reducedMotion: calm }); }
 catch (e) { $('boot').textContent = 'Dieser Browser kann die 3D-Grafik nicht darstellen.'; throw e; }
@@ -69,13 +66,14 @@ const shell = createShell({
   help: `<p><b>Ziel:</b> mehr Tore als der Gegner. Im Einzelspiel führst du ${CLUBS[0].name} (zweimal drei Minuten), im <b>Weltturnier</b> dein Land. Der Ring und der gelbe Pfeil zeigen deinen Spieler.</p>
   <p><b>Elfmeterschießen im Käfig</b> (eigener Modus, auch nach einem Unentschieden im Einzelspiel): zum Tor wischen, Richtung zielt, Tempo ist Kraft, Bogen gibt Effet. Als Torwart aufs Tor tippen. Tastatur: Pfeile zielen, Leertaste halten; Q W E und A S D halten.</p>
   <p><b>Elfmeter im Weltturnier:</b> Stick wählt die Ecke, SCHUSS halten bestimmt die Höhe. Als Torwart beim Schuss den Stick nach links oder rechts halten.</p>
+  <p><b>Online gegen einen Freund:</b> „Freund herausfordern“, den Link verschicken, den Antwort-Code einfügen, verbinden. Du bist Lichtwerk, dein Freund Nordhafen. Die Verbindung läuft direkt zwischen euren Browsern.</p>
   <p><b>Mit Ball:</b> PASS kurz tippen, länger halten spielt weiter. PASS nach oben wischen = Steilpass. SCHUSS halten lädt die Stärke; mit dem Stick zielst du auf eine Ecke. SPRINT kostet Ausdauer.</p>
   <p><b>Passhilfe</b> (Menü und Pause): <i>voll</i> wählt den gemeinten Mitspieler großzügig, meidet zugestellte Wege, spielt in den Lauf und hilft bei der Annahme; <i>halb</i> hilft weniger; <i>aus</i> spielt genau in Stickrichtung. Der grüne Ring zeigt, wer den Ball bekommt.</p>
   <p><b>Ohne Ball:</b> DRUCK halten: dein Spieler läuft den Ballführenden selbst an, bleibt zwischen Ball und Tor und stochert, sobald der Ball erreichbar ist (der Stick lenkt mit). Kurz tippen stochert sofort; wer danebensticht, gerät aus dem Tritt. 2. MANN halten schickt den nächsten Mitspieler dazu. GRÄTSCHE ist weit, aber wer danebenrutscht, liegt am Boden. WECHSEL nimmt den Spieler näher am Ball.</p>
   <p><b>Tastatur:</b> WASD oder Pfeile laufen, J Pass/Druck, I Steilpass, K Schuss/Grätsche, L 2. Mann, Shift Sprint, Leertaste Wechsel. <b>Gamepad:</b> Stick, A Pass/Druck, B Schuss/Grätsche, X 2. Mann, Y Steilpass, LB Wechsel, RT Sprint.</p>
   <p>Ohne Eingabe läuft dein Spieler von selbst mit. Standards (Einwurf, Ecke, Abstoß) führt nach einigen Sekunden der Computer aus.</p>`,
   onSolo: ({ seed, level }) => { begin(); rt.solo(seed, level); },
-  onOnline: ({ role, seed }) => { begin(); rt.online(role, seed); },
+  onOnline: ({ role, seed }) => { pending = null; begin(); wantIntro = false; rt.online(role, seed); },       // online ohne Einlauf: beide fangen gleichzeitig an
   onMenu: () => stop(), onLost: () => stop()
 });
 hud = createHud(view, { onGoals: () => show.showGoals(), onContinue: () => show.continueHalf() });
@@ -266,6 +264,6 @@ shell.start();
 window.__game = {
   shell: () => shell.snapshot(), sim: () => rt.state(), controls: () => controls.read(), sounds: () => audio.log.slice(),
   cage: () => cageActive(), cup: () => cup.info(), intro: () => present.active(), names: () => view.match().squads.map((q) => q.map((p) => p.num + ' ' + p.n)), view: () => view.info(), replay: () => ({ active: show.busy(), goals: show.goals().length, hold: stage.hold, cam: stage.view ? stage.view.cam : '' }), hud: () => hud.visible(), project: (x, y, z) => view.project(x, y, z), input: () => aim,
-  // nur für Tests: Zustand gezielt herstellen (nur mit ?test und gegen den Computer)
-  set: (fn) => { const s = rt.state(); if (!s || !qs.has('test') || rt.mode() !== 'solo') return false; new Function('s', fn)(s); return true; }
+  // nur für Tests: Zustand gezielt herstellen (nur mit ?test; online nur beim Gastgeber, der ohnehin rechnet)
+  set: (fn) => { const s = rt.state(); if (!s || !qs.has('test') || (rt.mode() !== 'solo' && rt.mode() !== 'host')) return false; new Function('s', fn)(s); return true; }
 };

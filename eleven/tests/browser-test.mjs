@@ -40,7 +40,7 @@ try {
   console.log('Desktop und Tastatur');
   const p = await T.open({ width: 1280, height: 720 }, '?speed=1&nosw&test');
   ok('Menü: Spiel gegen den Computer, drei Stufen', await p.evaluate(() => !!document.getElementById('btnSolo') && document.querySelectorAll('[data-level]').length === 3));
-  ok('Online-Knöpfe sind ausgeblendet', await p.evaluate(() => ['btnHost', 'btnJoinLink'].every((id) => getComputedStyle(document.getElementById(id)).display === 'none')));
+  ok('Online-Knöpfe sind da', await p.evaluate(() => ['btnHost', 'btnJoinLink'].every((id) => getComputedStyle(document.getElementById(id)).display !== 'none')));
   await sleep(800); await shot(p, 'menu-1280x720');
   await p.click('[data-level="easy"]'); await p.click('#btnSolo');
   ok('Spiel startet', !!(await playing(p)));
