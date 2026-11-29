@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Die flüsternde Brise</title>
+<meta name="theme-color" content="#1c1230">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="Spielszene"></canvas>
+<div id="marks" aria-hidden="true"></div>
+<div id="label" hidden></div>
+
+<header id="top" hidden>
+  <div id="where"></div>
+  <nav>
+    <button id="bMarks" title="Orte hervorheben (H)">Orte</button>
+    <button id="bTip" title="Tipp (T)">Tipp</button>
+    <button id="bTasks" title="Aufgaben (J)">Aufgaben</button>
+    <button id="bLog" title="Protokoll (L)">Protokoll</button>
+    <button id="bMenu" title="Menü (M)">Menü</button>
+  </nav>
+</header>
+
+<div id="wheel" hidden role="menu">
+  <div class="name"></div>
+  <button data-verb="look">Ansehen</button>
+  <button data-verb="take">Nehmen</button>
+  <button data-verb="talk">Reden</button>
+  <button data-verb="use">Benutzen</button>
+</div>
+
+<div id="dial" hidden><div class="ring"><span class="needle"></span></div><div class="word"></div></div>
+
+<div id="sub" hidden aria-live="polite"><b></b><p></p><i>antippen: weiter</i></div>
+<div id="choices" hidden></div>
+
+<footer id="bag" hidden>
+  <div id="held" hidden><span></span><button id="bLookItem">Ansehen</button><button id="bDrop">Weglegen</button></div>
+  <div id="slots"></div>
+</footer>
+
+<div id="toast" hidden></div>
+<div id="fade"></div>
+
+<section id="title">
+  <div class="card">
+    <h1>Die flüsternde Brise</h1>
+    <p class="lead">Joris „Knopfauge“ Windt, ein verfluchter Sturmkompass und sehr viele Möwen, die rückwärts fliegen.</p>
+    <div id="saves"></div>
+    <div class="row"><button id="tImport">Spielstand einfügen</button><button id="tHelp">Bedienung</button></div>
+    <p class="small">Etappe 1: Hafenplatz und Taverne</p>
+  </div>
+</section>
+
+<div id="modal" hidden><div class="card" role="dialog" aria-modal="true"><h2></h2><div class="body"></div><div class="row foot"></div></div></div>
+<div id="cursor" hidden></div>
+<div id="fail" hidden></div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

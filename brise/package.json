@@ -1,0 +1,14 @@
+{
+  "name": "monolith-brise",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "icons": "node tools/make-icons.mjs",
+    "update:sw": "node tools/update-sw.mjs",
+    "test": "node tools/update-sw.mjs --check && node tests/sim-test.mjs",
+    "test:browser": "node tests/browser-test.mjs",
+    "test:perf": "node tests/perf-test.mjs"
+  }
+}

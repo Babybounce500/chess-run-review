@@ -1,5 +1,11 @@
 # Änderungsprotokoll
 
+## 2026-11-29 (Lichtrausch)
+- Neu: Lichtrausch, Lichtrennen mit sieben Strecken, zwei Arenen und Kampagne.
+
+## 2026-11-29 (Die flüsternde Brise)
+- Neu: Die flüsternde Brise, ein Point-and-Click-Abenteuer (Etappe 1: Hafenplatz und Taverne).
+
 ## 2026-11-29 (Neon Gridiron Playoffs)
 - Neon Gridiron: Playoffs mit acht Teams, Turnierbaum und Gitterpokal-Finale.
 
