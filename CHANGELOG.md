@@ -1,5 +1,8 @@
 # Änderungsprotokoll
 
+## 2026-11-29 (Eleven Nights Spielerfiguren)
+- Eleven Nights: rundere Spieler mit Händen und Gesichtern, weiche Übergänge beim Laufen, Drehen und Schießen.
+
 ## 2026-11-29 (Neon Gridiron Wertung)
 - Neon Gridiron: Wertung nach Football-Regeln (Touchdown, Extrapunkt, Zwei-Punkte-Versuch, Feldtor, Safety), Kick-Spiel, besseres Passen und Fangen, drei Trickspielzüge.
 

@@ -137,12 +137,30 @@ export function createView(container, opts = {}) {
 
   /* ---------- Figuren ---------- */
   const mat = new THREE.MeshLambertMaterial({ emissive: 0x161616 });
-  const limb = (r0, r1, len) => { const g = new THREE.CylinderGeometry(r0, r1, len, 6); g.translate(0, -len / 2, 0); return g; };
-  const PARTS = {
-    torso: [new THREE.CylinderGeometry(0.27, 0.2, 0.6, 8).scale(1, 1, 0.65), 1], shorts: [new THREE.CylinderGeometry(0.21, 0.23, 0.27, 8).scale(1, 1, 0.72), 1],
-    head: [new THREE.SphereGeometry(0.17, 10, 8), 1], hair: [new THREE.SphereGeometry(0.178, 10, 5, 0, Math.PI * 2, 0, Math.PI * 0.46), 1],
-    uarm: [limb(0.085, 0.065, 0.32), 2], farm: [limb(0.062, 0.048, 0.3), 2], thigh: [limb(0.11, 0.08, 0.45), 2], shin: [limb(0.078, 0.052, 0.44), 2], boot: [new THREE.BoxGeometry(0.13, 0.1, 0.29), 2]
+  // Runde Formen aus Drehkörpern: Profil als [Radius, Höhe] von unten nach oben
+  const turned = (profile, seg, depth = 1) => new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), seg).scale(1, 1, depth);
+  // Glied mit gerundeten Enden, vom Gelenk (Ursprung) nach unten
+  const limb = (r0, r1, len) => turned([[0.001, -len - r1 * 0.8], [r1 * 0.72, -len - r1 * 0.5], [r1, -len], [(r0 + r1) * 0.53, -len * 0.55], [r0 * 1.04, -len * 0.25], [r0, 0], [r0 * 0.72, r0 * 0.55], [0.001, r0 * 0.8]], 7);
+  const oval = (rx, ry, rz, x = 0, y = 0, z = 0, w = 8, h = 6) => new THREE.SphereGeometry(1, w, h).scale(rx, ry, rz).translate(x, y, z);
+  // mehrere Formen zu einem Teil verschmelzen
+  const join = (...list) => {
+    const pos = [], nor = [];
+    for (const g0 of list) { const g = g0.index ? g0.toNonIndexed() : g0; for (const v of g.attributes.position.array) pos.push(v); for (const v of g.attributes.normal.array) nor.push(v); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); return g;
   };
+  const PARTS = {
+    torso: [join(turned([[0.001, -0.33], [0.17, -0.3], [0.185, -0.18], [0.215, 0.02], [0.262, 0.17], [0.255, 0.25], [0.17, 0.31], [0.075, 0.34], [0.001, 0.345]], 11, 0.66),
+      oval(0.105, 0.095, 0.12, -0.235, 0.19, 0, 7, 5), oval(0.105, 0.095, 0.12, 0.235, 0.19, 0, 7, 5)), 1],
+    shorts: [join(turned([[0.001, -0.16], [0.19, -0.14], [0.225, -0.05], [0.2, 0.08], [0.17, 0.135], [0.001, 0.14]], 9, 0.74)), 1],
+    head: [join(oval(0.158, 0.18, 0.165, 0, 0.005, 0, 11, 8), oval(0.115, 0.095, 0.12, 0, -0.065, 0.032, 7, 5), oval(0.026, 0.045, 0.032, -0.155, -0.005, 0, 5, 3), oval(0.026, 0.045, 0.032, 0.155, -0.005, 0, 5, 3),
+      oval(0.023, 0.034, 0.028, 0, -0.025, 0.163, 5, 3), new THREE.CylinderGeometry(0.068, 0.082, 0.16, 7, 1, true).translate(0, -0.17, -0.01)), 1],
+    hair: [join(new THREE.SphereGeometry(0.178, 11, 5, 0, Math.PI * 2, 0, Math.PI * 0.47).scale(0.97, 1.05, 1.02).rotateX(-0.32), oval(0.15, 0.13, 0.12, 0, 0.01, -0.062, 7, 5), oval(0.1, 0.05, 0.085, 0.028, 0.158, 0.075, 6, 4)), 1],
+    uarm: [limb(0.09, 0.066, 0.31), 2], farm: [limb(0.066, 0.045, 0.27), 2], thigh: [limb(0.128, 0.083, 0.45), 2], shin: [limb(0.088, 0.055, 0.41), 2],
+    hand: [oval(0.047, 0.07, 0.057, 0, -0.335, 0.006, 6, 4), 2],
+    boot: [join(oval(0.087, 0.065, 0.17, 0, 0.012, 0.018, 8, 5), oval(0.072, 0.07, 0.085, 0, 0.045, -0.045, 6, 4)), 2]
+  };
+  // Augen und Brauen behalten ihre Farbe (eigenes Teil ohne Einfärben)
+  const faces = instanced(join(...[-1, 1].flatMap((s) => [oval(0.021, 0.025, 0.012, s * 0.058, 0.018, 0.156, 5, 3), new THREE.BoxGeometry(0.06, 0.016, 0.016).rotateZ(s * -0.1).translate(s * 0.06, 0.064, 0.157)])), new THREE.MeshBasicMaterial({ color: 0x20141a }), N);
   const meshes = {};
   for (const [name, [geo, n]] of Object.entries(PARTS)) meshes[name] = instanced(geo, mat, N * n);
   // Gelenke: ein Gerüst, das für jede Figur neu gestellt wird
@@ -152,9 +170,31 @@ export function createView(container, opts = {}) {
   node('torso', chest, 0, 0.32, 0); const neck = node('neck', chest, 0, 0.8, 0); node('head', neck, 0, 0, 0); node('hair', neck, 0, 0.02, -0.012);
   for (const [i, side] of [[0, -1], [1, 1]]) {
     const sh = node('sh' + i, chest, side * 0.3, 0.55, 0), el = node('el' + i, sh, 0, -0.32, 0); node('uarm' + i, sh, 0, 0, 0); node('farm' + i, el, 0, 0, 0);
-    const hp = node('hp' + i, hips, side * 0.13, -0.04, 0), kn = node('kn' + i, hp, 0, -0.45, 0); node('thigh' + i, hp, 0, 0, 0); node('shin' + i, kn, 0, 0, 0); node('boot' + i, kn, 0, -0.45, 0.07);
+    const hp = node('hp' + i, hips, side * 0.13, -0.04, 0), kn = node('kn' + i, hp, 0, -0.45, 0); node('thigh' + i, hp, 0, 0, 0); node('shin' + i, kn, 0, 0, 0); node('hand' + i, el, 0, 0, 0); node('boot' + i, kn, 0, -0.45, 0.07);
   }
   const phase = Array.from({ length: N }, (_, i) => (i * 1.7) % 6.28);
+  // Weiche Übergänge: jede Figur gleitet von ihrer letzten Haltung zur neuen, statt umzuspringen
+  const SOFT = ['hips', 'chest', 'neck', 'sh0', 'sh1', 'el0', 'el1', 'hp0', 'hp1', 'kn0', 'kn1'];
+  const past = Array.from({ length: N }, () => ({ rot: new Float32Array(SOFT.length * 3), y: 0, face: 0, speed: 0, x: 0, z: 0, set: false }));
+  function smooth(i, p, dt) {
+    const m = past[i], jump = !m.set || Math.hypot(p.x - m.x, p.z - m.z) > 2.5;      // Anstoß, Schnitt in der Wiederholung
+    const quick = p.act === ACT.kick || p.act === ACT.poke || p.act === ACT.dive;
+    const k = jump ? 1 : 1 - Math.exp(-dt * (quick ? 30 : p.act ? 20 : 14));
+    SOFT.forEach((name, n) => {
+      const r = J[name].rotation, o = n * 3;
+      m.rot[o] += (r.x - m.rot[o]) * k; m.rot[o + 1] += (r.y - m.rot[o + 1]) * k; m.rot[o + 2] += (r.z - m.rot[o + 2]) * k;
+      r.set(m.rot[o], m.rot[o + 1], m.rot[o + 2]);
+    });
+    m.y += (J.hips.position.y - m.y) * k; J.hips.position.y = m.y;
+    m.x = p.x; m.z = p.z; m.set = true;
+  }
+  // Blickrichtung und Tempo ebenfalls geglättet
+  function turn(i, p, v, dt) {
+    const m = past[i], jump = !m.set || Math.hypot(p.x - m.x, p.z - m.z) > 2.5, goal = Math.PI / 2 - p.f;
+    if (jump) { m.face = goal; m.speed = v; }
+    else { m.face += Math.atan2(Math.sin(goal - m.face), Math.cos(goal - m.face)) * (1 - Math.exp(-dt * 15)); m.speed += (v - m.speed) * (1 - Math.exp(-dt * 9)); }
+    return m;
+  }
   // die laufende Begegnung: Mannschaften, Trikots, Kader
   let line = { teams: [CLUBS[0], CLUBS[1]], kits: pickKits(CLUBS[0], CLUBS[1]), squads: [CLUBS[0].players, CLUBS[1].players] };
   function paint() {
@@ -162,16 +202,16 @@ export function createView(container, opts = {}) {
     for (let i = 0; i < N; i++) {
       const team = line.kits[i < 11 ? 0 : 1], gk = i % 11 === 0, shirt = gk ? team.gk : team.shirt, shorts = gk ? 0x1a1a28 : team.shorts, skin = SKIN[(i * 7 + 3) % SKIN.length], hair = HAIR[(i * 5 + 1) % HAIR.length];
       set('torso', i, shirt); set('shorts', i, shorts); set('head', i, skin); set('hair', i, hair);
-      for (let k = 0; k < 2; k++) { const j = i * 2 + k; set('uarm', j, gk ? shirt : team.trim); set('farm', j, gk ? 0xf4f4f4 : skin); set('thigh', j, skin); set('shin', j, gk ? shorts : shirt); set('boot', j, 0x15151c); }
+      for (let k = 0; k < 2; k++) { const j = i * 2 + k; set('uarm', j, gk ? shirt : team.trim); set('farm', j, gk ? shirt : skin); set('hand', j, gk ? 0xf4f4f4 : skin); set('thigh', j, skin); set('shin', j, gk ? shorts : shirt); set('boot', j, 0x15151c); }
     }
     for (const m of Object.values(meshes)) if (m.instanceColor) m.instanceColor.needsUpdate = true;
   }
   paint();
   function pose(i, p, s, dt, time) {
-    const v = Math.hypot(p.vx, p.vz), a = Math.min(1, v / 6.5), holder = s.ball.own === i;
+    const v = Math.hypot(p.vx, p.vz), soft = turn(i, p, v, dt), a = Math.min(1, soft.speed / 6.5), holder = s.ball.own === i;
     phase[i] = (phase[i] + v * dt * 2.35 / (1 + v * 0.09)) % (Math.PI * 2);
     const sw = Math.sin(phase[i]), cw = Math.cos(phase[i]);
-    const ry = Math.PI / 2 - p.f;
+    const ry = soft.face;
     root.position.set(p.x, 0, p.z); root.rotation.set(0, ry, 0);
     hips.position.y = 0.98 - a * 0.04 + Math.abs(cw) * a * 0.06 + (v < 0.3 ? Math.sin(time * 2.2 + i) * 0.008 : 0);
     hips.rotation.set(0, 0, 0); chest.rotation.set(a * 0.22, sw * a * 0.14, 0); neck.rotation.set(-a * 0.1, 0, 0);
@@ -203,10 +243,12 @@ export function createView(container, opts = {}) {
     else if (p.act === ACT.throw) { const u = clamp(t / 0.12, 0, 1); for (let k = 0; k < 2; k++) { J['sh' + k].rotation.set(-3.0 + u * 1.7, 0, 0); J['el' + k].rotation.x = -0.8 * (1 - u); } chest.rotation.x = -0.15 + u * 0.35; }
     else if (holder && s.ball.hands) { for (let k = 0; k < 2; k++) { J['sh' + k].rotation.set(s.ph === 'set' ? -2.9 : -0.9, 0, 0); J['el' + k].rotation.x = s.ph === 'set' ? -0.5 : -0.8; } }
     else if (i % 11 === 0 && v < 2 && !holder) { hips.position.y -= 0.08; for (let k = 0; k < 2; k++) { J['sh' + k].rotation.set(-0.5, 0, (k ? 1 : -1) * 0.5); J['hp' + k].rotation.x -= 0.25; J['kn' + k].rotation.x += 0.4; } }
+    smooth(i, p, dt);
     root.updateMatrixWorld(true);
     placeNumber(i);
     for (const n of ['torso', 'shorts', 'head', 'hair']) meshes[n].setMatrixAt(i, J[n].matrixWorld);
-    for (const n of ['uarm', 'farm', 'thigh', 'shin', 'boot']) for (let k = 0; k < 2; k++) meshes[n].setMatrixAt(i * 2 + k, J[n + k].matrixWorld);
+    for (const n of ['uarm', 'farm', 'hand', 'thigh', 'shin', 'boot']) for (let k = 0; k < 2; k++) meshes[n].setMatrixAt(i * 2 + k, J[n + k].matrixWorld);
+    faces.setMatrixAt(i, J.head.matrixWorld); faces.instanceMatrix.needsUpdate = true;
   }
 
   /* ---------- Rückennummern: ein gemeinsames Netz aus 22 Rechtecken ---------- */
