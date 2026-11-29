@@ -1,5 +1,8 @@
 # Änderungsprotokoll
 
+## 2026-11-29 (Eleven Nights Weltturnier)
+- Eleven Nights: neues Pressing und Stochern, Passhilfe in drei Stufen, Torwiederholungen, Weltturnier mit 32 Ländern, Elfmeterschießen und Kader-Editor, neu gestaltete Menüs und Stadionoptik.
+
 ## 2026-11-29 (Neon Bay Story)
 - Neon Bay: Geschichte „Die Wacht an der Bucht“ mit fünf Kapiteln, 15 Hauptmissionen, 8 Nebenaufgaben, 5 Rennen, Gesprächen, Verkehr, Passanten, drei Spielstandplätzen mit Export und Import, drei Enden.
 

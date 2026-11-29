@@ -6,7 +6,7 @@ export const MATCH = {
   stoppage: 3,        // so lange darf ein laufender Schuss die Halbzeit verlängern
   setMin: 0.8,        // frühestens dann darf eine Standardsituation ausgeführt werden
   setAuto: 6,         // spätestens dann führt der Computer sie aus
-  goalPause: 3.2,
+  goalPause: 5.2,     // Jubel, dann läuft die Wiederholung (siehe replay.js), dann Anstoß
   halfPause: 3.5
 };
 
@@ -27,7 +27,8 @@ export const KICK = {
   passEnd: 7.5,                 // Ankunftstempo eines flachen Passes
   loftFrom: 30,                 // ab dieser Entfernung fliegt der Ball
   shotMin: 18, shotMax: 31,
-  passErr: 0.045, shotErr: 0.055   // Streuung in Radiant, ohne Druck
+  passErr: 0.045, shotErr: 0.055,  // Streuung in Radiant, ohne Druck
+  longFrom: 19, longSpread: 7      // Fernschüsse streuen zusätzlich: ab dieser Entfernung, je so viele Meter einmal mehr
 };
 
 export const TACKLE = {
@@ -35,6 +36,45 @@ export const TACKLE = {
   base: 0.40, front: 0.14, behind: -0.2, sprinting: 0.12,
   slideTime: 0.55, slideSpeed: 9.2, slideDown: 0.65, slideReach: 1.05
 };
+
+// Pressen und Stochern der geführten Spieler (DRUCK, ZWEITER MANN)
+export const PRESS = {
+  tapRange: 2.6,                 // Antippen stochert, wenn der Ball so nah ist
+  autoRange: 1.55, wait: 0.1, helperWait: 0.26,   // beim Halten stochert der Spieler von selbst
+  pokeTime: 0.32, lunge: 3.2, leg: 0.85, foot: 0.95, body: 1.25, cooldown: 0.65, miss: 0.28,
+  early: 0.25,                   // so früh vor Ende der Schonzeit nach der Annahme darf gestochert werden
+  least: 0.08, front: 0.72, side: 0.54, behind: 0.18, shield: 0.24, helper: 0.2, manual: 0.18, clean: 0.62,
+  close: 4.5, stick: 0.45, keepHelper: 2.5, grace: 0.22
+};
+
+// Wirkung der Mannschaftsstärken (Abweichung vom Durchschnitt, siehe sim.js)
+export const STRENGTH = {
+  speed: 0.06,                    // Lauftempo je Mannschaftsteil
+  pass: 0.5, touch: 0.14,         // Mittelfeld: Passstreuung, erster Kontakt
+  shot: 0.55, power: 0.08,        // Angriff: Schussstreuung, Schusstempo
+  tackle: 0.22,                   // Abwehr gegen Mittelfeld/Angriff im Zweikampf
+  save: 0.3, reach: 0.12          // Torwart: Haltechance, Reichweite
+};
+
+// Elfmeterschießen
+export const PENS = { aimWait: 1.2, autoShoot: 9, speed: 22, wide: 3.55, reach: 1.5, result: 1.7 };
+
+// Torwart beim Schuss: Haltechance und Reichweite
+export const KEEPER = {
+  reach: 0.95, dive: 1.1,
+  base: 1.06, speed: 0.015,     // je m/s über 15 sinkt die Chance
+  off: 0.28,                    // Abzug, wenn der Ball weit neben dem Körper vorbeizieht
+  high: 0.1,
+  long: 0.55,                   // Zuschlag je Sekunde Flugzeit über 0,5 s (lange Schüsse sieht er kommen)
+  level: 0.55, stretch: 0.45    // Unterschied zwischen den Stufen: Haltechance und Reichweite
+};
+
+// Passhilfe der geführten Spieler: 0 aus, 1 halb, 2 voll
+export const ASSIST = [
+  { cone: 0.5,  aim: 0.3,  open: 0,   fit: 18, pull: 0,    lead: 0,    err: 1,    touch: 0,    reach: 0.98 },
+  { cone: 1.0,  aim: 0.55, open: 0.5, fit: 9,  pull: 0.65, lead: 0.5,  err: 0.75, touch: 0.7,  reach: 1.05 },
+  { cone: 1.4,  aim: 0.75, open: 1.2, fit: 7,  pull: 1,    lead: 0.7,  err: 0.45, touch: 0.92, reach: 1.15 }
+];
 
 // Computerstufen: nur Reaktion und Entscheidungsgüte, Tempo und Physik sind für alle gleich
 export const LEVELS = {
@@ -57,10 +97,3 @@ export const FORMATION = [
   { r: 'fwd', n: 'ST', x: 8,   z: -9 },
   { r: 'fwd', n: 'ST', x: 11,  z: 8 }
 ];
-
-// Erfundene Nachnamen, je Mannschaft elf
-export const NAMES = [
-  ['Falkner', 'Orwin', 'Brannic', 'Tessmar', 'Jelko', 'Quirin', 'Moravec', 'Sandow', 'Ilves', 'Varga-Lind', 'Korbeck'],
-  ['Eisvogt', 'Norrby', 'Calder', 'Wieland-Os', 'Petrak', 'Haveloh', 'Zettin', 'Imrek', 'Douvan', 'Rastelle', 'Umbach']
-];
-export const TEAMS = [{ name: 'Lichtwerk', kit: 0xff5a36, trim: 0xffffff, shorts: 0x2a1030, gk: 0xffd21f }, { name: 'Nordhafen', kit: 0x2f7dff, trim: 0xffffff, shorts: 0xf2f5ff, gk: 0x25e08a }];

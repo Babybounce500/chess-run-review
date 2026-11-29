@@ -75,13 +75,41 @@ try {
   await p.evaluate(() => { navigator.getGamepads = () => []; });
   console.log('Pause, Halbzeit, Ende');
   await p.click('#btnPause'); await sleep(300); const t1 = (await sim(p)).t; await sleep(400); ok('Pause hält an', (await sim(p)).t === t1); await shot(p, 'pause-1280x720'); await p.click('#btnResume');
-  await set(p, "s.clock = 179.9; s.ph='play'; s.rs=null; s.shot=null;");
+  await set(p, give(-10, 0) + "s.clock = 179.9;");            // Ball liegt sicher im Feld: kein Schuss von vorhin kann noch ins Tor
   ok('Halbzeit mit Statistik', !!(await until(async () => (await sim(p)).ph === 'half' && (await p.evaluate(() => window.__game.hud().panel)), 6000, 'halbzeit')));
   await sleep(500); await shot(p, 'halbzeit-1280x720');
-  ok('zweite Halbzeit beginnt', !!(await until(async () => (await sim(p)).half === 2, 9000, 'hz2')));
+  await sleep(4000);
+  ok('Halbzeittafel bleibt stehen bis Weiter', (await sim(p)).half === 1 && (await p.evaluate(() => window.__game.hud().panel)) && (await p.evaluate(() => document.getElementById('btnGoals').hidden)));
+  await p.click('#btnHalfGo');
+  ok('zweite Halbzeit beginnt', !!(await until(async () => (await sim(p)).half === 2, 6000, 'hz2')));
+  // Tor erzwingen: Ball läuft ins leere Tor
+  const scoreNow = `const d = s.half === 1 ? 1 : -1; s.ph = 'play'; s.rs = null; s.pass = null; s.imm = s.t + 30; const k = s.pl[11]; k.x = d * 30; k.z = 25; s.shot = { team: 0, from: 9, t: s.t, on: false }; Object.assign(s.ball, { own: -1, last: 9, hands: false, x: d * 44, z: 0.5, y: 0.5, vx: d * 22, vz: 0, vy: 1 });`;
+  await sleep(2500); await set(p, scoreNow);
+  ok('Tor fällt', !!(await until(async () => (await sim(p)).ph === 'goal', 4000, 'tor2')));
+  await sleep(1300); await shot(p, 'torjubel-1280x720');
+  ok('Jubel: großes Tor-Banner und Bauchbinde mit Schütze', await p.evaluate(() => { const c = document.getElementById('goalcap'); return !c.hidden && /10 Varga-Lind/.test(c.textContent) && /Minute/.test(c.textContent) && /goal/.test(document.getElementById('banner').className); }));
+  ok('Wiederholung startet von selbst', !!(await until(() => p.evaluate(() => window.__game.replay().active), 9000, 'wdh')));
+  await sleep(500); const frozen = JSON.stringify(await sim(p)); await shot(p, 'wiederholung-seite-1280x720'); await sleep(1200);
+  ok('während der Wiederholung steht das Spiel unverändert', JSON.stringify(await sim(p)) === frozen && (await p.evaluate(() => !document.getElementById('replay').hidden && /TOR für/.test(document.querySelector('#replay .cap').textContent))));
+  ok('zweiter Winkel hinter dem Tor', !!(await until(() => p.evaluate(() => window.__game.replay().cam === 'goal'), 12000, 'winkel')));
+  await sleep(1400); await shot(p, 'wiederholung-tor-1280x720');
+  await p.keyboard.press('Enter');
+  ok('Enter überspringt', !!(await until(() => p.evaluate(() => !window.__game.replay().active && document.getElementById('replay').hidden), 2000, 'skip')));
+  ok('danach Anstoß', !!(await until(async () => { const s = await sim(p); return s.ph === 'set' && s.rs.k === 'kickoff'; }, 6000, 'anstoss2')));
+  await set(p, scoreNow); await until(() => p.evaluate(() => window.__game.replay().active), 9000, 'wdh2'); await sleep(600); await p.click('#btnSkip');
+  ok('Knopf überspringt', !!(await until(() => p.evaluate(() => !window.__game.replay().active), 2000, 'skip2')));
+  await until(async () => (await sim(p)).ph === 'set', 6000, 'anstoss3');
+  await set(p, scoreNow); await until(() => p.evaluate(() => window.__game.replay().active), 9000, 'wdh3'); await sleep(600); await p.mouse.click(600, 300);
+  ok('Antippen überspringt', !!(await until(() => p.evaluate(() => !window.__game.replay().active), 2000, 'skip3')));
+  await until(async () => (await sim(p)).ph === 'set', 6000, 'anstoss4');
   await set(p, "s.sc = [2, 1]; s.clock = 179.9; s.ph='play'; s.rs=null; s.shot=null;");
   ok('Ergebnisbild', !!(await until(async () => (await shell(p)).screen === 'end', 12000, 'ende')));
   ok('Ergebnis mit Statistik', await p.evaluate(() => document.querySelectorAll('#endStats tr').length >= 6 && /2 : 1/.test(document.getElementById('endScore').textContent)));
+  ok('Spieler des Spiels wird genannt', await p.evaluate(() => /Spieler des Spiels/.test(document.getElementById('motm').textContent) && document.querySelector('#motm b').textContent.length > 4));
+  await p.click('#btnEndGoals');
+  ok('Tore ansehen nach dem Abpfiff', !!(await until(() => p.evaluate(() => window.__game.replay().active && /von 3/.test(document.querySelector('#replay .tag').textContent) && getComputedStyle(document.getElementById('end')).display === 'none'), 4000, 'alle')));
+  await sleep(700); await p.keyboard.press('Enter');
+  ok('zurück zum Ergebnisbild', !!(await until(() => p.evaluate(() => !window.__game.replay().active && getComputedStyle(document.getElementById('end')).display !== 'none'), 3000, 'zurueck')));
   await sleep(300); await shot(p, 'ende-1280x720');
   await p.click('#btnAgain'); ok('Noch einmal: neues Spiel', !!(await until(async () => { const s = await sim(p); return s && s.half === 1 && s.sc[0] === 0 && (await shell(p)).screen === 'play'; }, 8000, 'neu')));
   const sounds = await p.evaluate(() => window.__game.sounds()); ok('Töne nur bei Ereignissen', sounds.length > 0 && sounds.every((n) => ['kick', 'tackle', 'slide', 'head', 'blip', 'save', 'post', 'net', 'cheer', 'groan', 'whistle', 'ui'].includes(n)), [...new Set(sounds)]);
@@ -142,10 +170,33 @@ try {
       ok('ohne Ball heißen die Knöpfe DRUCK und GRÄTSCHE', await q.evaluate(() => document.querySelector('[data-act=pass]').textContent === 'DRUCK' && document.querySelector('[data-act=shoot]').textContent === 'GRÄTSCHE'));
       await shot(q, 'abwehr-' + name);
     }
+    // eigene Standards: alle vier Ecken und Einwürfe auf der kameranahen und -fernen Seite, in beiden Halbzeitrichtungen
+    if (name === '844x390' || name === '320x568') {
+      const bad = [];
+      const spots = [['corner', 52.2, 33.7], ['corner', 52.2, -33.7], ['corner', -52.2, 33.7], ['corner', -52.2, -33.7], ['throw', 30, 34], ['throw', -30, 34], ['throw', 51, 34], ['throw', -51, 34], ['throw', 0, 34], ['throw', 0, -34], ['goalkick', 47, 5], ['goalkick', -47, -5]];
+      for (const half of [1, 2]) for (const [kind, x, z] of spots) {
+        await set(q, `s.half = ${half}; s.clock = 20; s.ph = 'set'; s.pt = 0; s.pass = null; s.shot = null; const t = 7; s.rs = { k: '${kind}', team: 0, taker: t, x: ${x}, z: ${z} }; const p = s.pl[t], b = s.ball; p.f = Math.atan2(${-Math.sign(z)}, 0); p.x = ${x} - Math.cos(p.f) * 0.5; p.z = ${z} - Math.sin(p.f) * 0.5; p.vx = p.vz = 0; p.act = 0; b.x = ${x}; b.z = ${z}; b.y = 0.11; b.own = t; b.last = t; b.hands = ${kind === 'throw'}; b.vx = b.vy = b.vz = 0; s.ctl[0] = t; s.poss = 0; s.idle = [0, 0]; s.chg[0] = { k: '', t: 0 };`);
+        await sleep(1100);
+        const s = await sim(q); if (s.ph !== 'set') continue;
+        const pts = await q.evaluate(() => { const s = window.__game.sim(), p = s.pl[s.rs.taker]; return [0, 1.1, 2.2].map((y) => window.__game.project(p.x, y, p.z)); });
+        const rs = await rects(q);
+        for (const at of pts) {
+          if (at.x < 0 || at.x > vp.width || at.y < 0 || at.y > vp.height) { bad.push([half, kind, x, z, 'außerhalb']); break; }
+          const hit = Object.entries(rs).find(([, v]) => at.x > v.x - 4 && at.x < v.r + 4 && at.y > v.y - 4 && at.y < v.b + 4);
+          if (hit) { bad.push([half, kind, x, z, hit[0]]); break; }
+        }
+        if (half === 1 && z > 0 && (x === 52.2 || x === 0)) await shot(q, 'standard-' + kind + '-' + name);
+      }
+      ok('eigener Standard: Ausführender in allen Ecken und bei Einwürfen frei sichtbar', !bad.length, bad);
+      await set(q, "s.half = 1; s.ph = 'play'; s.rs = null;");
+    }
     await set(q, "s.clock = 179.9; s.ph='play'; s.rs=null; s.shot=null;"); await until(async () => (await sim(q)).ph === 'half', 6000, 'hz'); await sleep(700); await shot(q, 'halbzeit-' + name);
     ok('Halbzeitbild passt', await q.evaluate(() => { const r = document.getElementById('panel').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; }));
-    await until(async () => (await sim(q)).half === 2, 9000, 'hz2'); await set(q, "s.sc=[1,0]; s.clock = 179.9; s.ph='play'; s.rs=null; s.shot=null;"); await until(async () => (await shell(q)).screen === 'end', 12000, 'ende'); await sleep(300); await shot(q, 'ende-' + name);
-    ok('Ergebnisbild: beide Knöpfe ohne Rollen sichtbar', await q.evaluate(() => ['btnAgain', 'btnMenu'].every((id) => { const r = document.getElementById(id).getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.height >= 40; })));
+    await q.click('#btnHalfGo'); await until(async () => (await sim(q)).half === 2, 9000, 'hz2'); await set(q, "s.sc=[1,0]; s.clock = 179.9; s.ph='play'; s.rs=null; s.shot=null;"); await until(async () => (await shell(q)).screen === 'end', 12000, 'ende'); await sleep(300); await shot(q, 'ende-' + name);
+    await q.evaluate(() => { document.getElementById('btnEndGoals').hidden = false; });          // voller Fall: drei Knöpfe
+    const endBox = await q.evaluate(() => { const c = document.querySelector('#end .card'), k = c.getBoundingClientRect(); return { scroll: c.scrollHeight - c.clientHeight, buttons: ['btnEndGoals', 'btnAgain', 'btnMenu'].map((id) => { const r = document.getElementById(id).getBoundingClientRect(); return r.top >= 0 && r.bottom <= Math.min(innerHeight, k.bottom + 0.5) && r.height >= 40; }) }; });
+    ok('Ergebnisbild: beide Knöpfe ohne Rollen sichtbar', endBox.buttons.every(Boolean) && endBox.scroll <= 1, endBox);
+    await shot(q, 'ende-drei-' + name);
     ok('keine Fehler', !q.errors.length && !q.external.length && !q.bad.length, [q.errors, q.external, q.bad]);
     await q.close();
   }
@@ -155,7 +206,7 @@ try {
   const goalSeen = await until(async () => (await sim(g))?.ph === 'goal', 90000, 'tor');
   if (goalSeen) { await sleep(120); await shot(g, 'tor-1280x720'); }
   ok('ein Tor fällt, Netzton ist zu hören', !!goalSeen && !!(await until(() => g.evaluate(() => window.__game.sounds().includes('net')), 3000, 'netz')));
-  ok('Spiel läuft bis zum Ergebnisbild', !!(await until(async () => (await shell(g)).screen === 'end', 150000, 'ende')));
+  ok('Spiel läuft bis zum Ergebnisbild', !!(await until(async () => { await g.evaluate(() => { const b = document.getElementById('btnHalfGo'); if (b && b.offsetParent) b.click(); }); return (await shell(g)).screen === 'end'; }, 200000, 'ende')));
   const fin = await sim(g);
   ok('Endstand passt zur Anzeige, Statistik gefüllt', fin.ph === 'over' && (await shell(g)).score.join() === fin.sc.join() && fin.stats.pas[0] + fin.stats.pas[1] > 20, [fin.sc, fin.stats.pas]);
   ok('keine Fehler während des ganzen Spiels', !g.errors.length && !g.bad.length, g.errors);
@@ -169,6 +220,85 @@ try {
     ok(name + ': unter 60 Zeichenaufrufe (' + m.view.calls + ')', m.view.calls < 60);
     ok(name + ': mindestens 55 Bilder/s (' + m.fps.toFixed(1) + ')', m.fps >= 55);
     await q.close();
+  }
+
+  for (const [name, vp] of [SIZES[0], SIZES[2], SIZES[4]]) {
+    console.log('Weltturnier ' + name);
+    const c = await T.open(vp, '?speed=1&nosw&test');
+    const press = (id) => c.evaluate((i) => document.getElementById(i).click(), id);
+    const view = () => c.evaluate(() => document.getElementById('cup').hidden ? '' : document.getElementById('cup').dataset.view);
+    const fits = () => c.evaluate(() => { const e = document.querySelector('#cup .card'), r = e.getBoundingClientRect(); return r.left >= -0.5 && r.right <= innerWidth + 0.5 && e.scrollWidth <= e.clientWidth + 1; });
+    await c.click('#btnCup');
+    ok('32 Mannschaften mit Flaggen zur Wahl', (await view()) === 'setup' && (await c.evaluate(() => document.querySelectorAll('.nations button svg').length)) === 32 && (await fits()));
+    await shot(c, 'turnier-wahl-' + name);
+    await c.evaluate(() => document.querySelector('.nations [data-code=GHA]').click()); await press('cupStart');
+    ok('Übersicht mit Gruppe und Spielansage', (await view()) === 'hub' && (await c.evaluate(() => document.querySelectorAll('#cup table.group tr').length)) === 5 && (await fits()));
+    await shot(c, 'turnier-uebersicht-' + name);
+    await press('cupSquads'); await c.evaluate(() => { const i = document.querySelector('#cup .players input.name'); i.value = 'Mein Torwart'; }); await press('edSave'); await press('edOne');
+    ok('Kader: ändern, speichern, als Text ausgeben', await c.evaluate(() => /Gespeichert/.test(document.getElementById('edMsg').textContent) && /GHA;1;Mein Torwart/.test(document.getElementById('edText').value)));
+    await c.evaluate(() => { document.getElementById('edText').value = 'GHA;1;<img src=x onerror=alert(1)>'; }); await press('edImport');
+    ok('Kader: Unsinn wird abgelehnt', await c.evaluate(() => document.getElementById('edMsg').className === 'err' && !document.querySelector('#cup img')));
+    const wide = await c.evaluate(() => { const e = document.querySelector('#cup .card'), r = e.getBoundingClientRect(); return [...e.querySelectorAll('*')].filter((x) => { const q = x.getBoundingClientRect(); return q.width && (q.right > r.right + 1 || q.left < r.left - 1) && !x.closest('.confetti'); }).slice(0, 4).map((x) => x.tagName + '.' + x.className); });
+    ok('Kader-Editor passt in die Breite', (await fits()) && !wide.length, wide);
+    await shot(c, 'turnier-kader-' + name); await press('edBack');
+    await c.reload({ waitUntil: 'load' }); await c.waitForFunction(() => window.__game, { timeout: 30000 }); await c.click('#btnCup');
+    ok('nach Neuladen: Stand und eigener Name sind da', (await view()) === 'hub' && (await c.evaluate(() => window.__game.cup().team === 'GHA' && /Mein Torwart/.test(localStorage.getItem('elevennights_squads')))));
+    await press('cupPlay'); await playing(c); await sleep(900);
+    ok('eigenes Spiel startet mit Ländernamen und eigenem Kader', await c.evaluate(() => document.getElementById('name0').textContent === 'Ghana' && window.__game.names()[0][0] === '1 Mein Torwart'));
+    await shot(c, 'turnier-spiel-' + name);
+    await set(c, "s.half = 2; s.sc = [3, 0]; s.clock = 999; s.ph = 'play'; s.rs = null; s.shot = null;");
+    ok('Ergebnis wird eingetragen', !!(await until(async () => (await shell(c)).screen === 'end', 12000, 'ende')) && (await c.evaluate(() => window.__game.cup().round === 1 && document.getElementById('btnAgain').hidden)));
+    await press('btnMenu'); ok('zurück zur Übersicht', (await view()) === 'hub');
+    // bis ins K.-o. rechnen, dort Elfmeterschießen spielen
+    for (let k = 0; k < 2; k++) { await press('cupPlay'); await playing(c); await set(c, "s.half = 2; s.sc = [4, 0]; s.clock = 999; s.ph = 'play'; s.rs = null; s.shot = null;"); await until(async () => (await shell(c)).screen === 'end', 12000, 'ende'); await press('btnMenu'); }
+    ok('Achtelfinale erreicht', await c.evaluate(() => window.__game.cup().round === 3 && window.__game.cup().alive)); await shot(c, 'turnier-ko-' + name);
+    await press('cupPlay'); await playing(c); await set(c, "s.half = 4; s.sc = [1, 1]; s.clock = 999; s.ph = 'play'; s.rs = null; s.shot = null; s.first = 0;");
+    ok('Elfmeterschießen beginnt mit Anzeige', !!(await until(async () => (await sim(c)).ph === 'pens', 5000, 'elfer')) && (await c.evaluate(() => !document.getElementById('pens').hidden)));
+    await sleep(900); await shot(c, 'elfmeter-' + name);
+    if (vp.hasTouch) {
+      const r = await rects(c); ok('als Schütze nur der Schussknopf', !!r.shoot && !r.pass && !r.sprint && !r.switch, Object.keys(r));
+      const f = await finger(c), [sx, sy] = mid(r.stick); await f.down(1, sx, sy); await f.move(1, sx + 55, sy); await f.down(2, ...mid(r.shoot)); await sleep(300); await f.up(2);
+      const s = await until(async () => { const v = await sim(c); return v.pen.stage !== 'aim' ? v : null; }, 4000, 'schuss') || await sim(c); await f.up(1);
+      ok('Finger: nach rechts zielen und schießen', s.pen.stage !== 'aim' && s.pen.z > 1.2, s.pen);
+    } else {
+      await c.keyboard.down('KeyD'); await c.keyboard.down('KeyK'); await sleep(300); await c.keyboard.up('KeyK');
+      const s = await until(async () => { const v = await sim(c); return v.pen.stage !== 'aim' ? v : null; }, 4000, 'schuss') || await sim(c); await c.keyboard.up('KeyD');
+      ok('Tastatur: nach rechts zielen und schießen', s.pen.stage !== 'aim' && s.pen.z > 1.2, s.pen);
+    }
+    ok('der erste Elfmeter wird gewertet', !!(await until(async () => (await sim(c)).pen.kicks[0].length === 1, 4000, 'wert')));
+    await set(c, "s.pen.turn = 0; s.pen.stage = 'result'; s.pen.t = 9; s.pen.res = 'tor'; s.pen.kicks = [[1,1,1,1,1],[0,0,0,0,0]]; s.pen.goals = [5,0];");
+    ok('Elfmeterschießen endet, Ergebnis mit „i. E.“', !!(await until(async () => (await shell(c)).screen === 'end', 12000, 'ende2')) && (await c.evaluate(() => /i\. E\./.test(document.getElementById('endScore').textContent) && window.__game.cup().round === 4)));
+    await press('btnMenu');
+    for (let k = 0; k < 3; k++) { await press('cupPlay'); await playing(c); await set(c, "s.half = 2; s.sc = [2, 0]; s.clock = 999; s.ph = 'play'; s.rs = null; s.shot = null;"); await until(async () => (await shell(c)).screen === 'end', 12000, 'ende'); await press('btnMenu'); }
+    ok('Siegerehrung mit Pokal', (await view()) === 'champion' && (await c.evaluate(() => !!document.querySelector('#cup .trophy') && window.__game.cup().champion === 'GHA')) && (await fits()));
+    ok('Finalergebnis steht aus Sicht des Siegers', await c.evaluate(() => /Finale gegen [^:]+: 2 : 0/.test(document.querySelector('#cup .winner small').textContent)));
+    await sleep(1200); await shot(c, 'turnier-sieger-' + name);
+    await press('cupBack'); await c.click('#btnSolo'); await playing(c);
+    ok('Einzelspiel danach wieder mit den zwei Klubs', await c.evaluate(() => window.__game.names()[0][0] === '1 Falkner' && window.__game.names()[1][0] === '1 Eisvogt'));
+    ok('keine Fehler', !c.errors.length && !c.external.length && !c.bad.length, [c.errors, c.external, c.bad]);
+    await c.close();
+  }
+
+  for (const [name, vp] of SIZES) {
+    console.log('Einlauf und Anzeige ' + name);
+    const e = await T.open(vp, '?speed=1&nosw&test&intro');
+    await e.click('#btnSolo'); await until(() => e.evaluate(() => window.__game.intro()), 8000, 'einlauf'); await sleep(900); const t0 = (await sim(e)).t; await sleep(2600);
+    ok('Einlauf mit beiden Aufstellungen, Spiel wartet', await e.evaluate(() => document.querySelectorAll('#intro .lineups p').length === 22 && !document.getElementById('intro').hidden) && (await sim(e)).t === t0);
+    const box = await e.evaluate(() => ['#intro .title', '#intro .lineups', '#btnIntro'].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom, r.height]; }));
+    const [title, lines, btn] = box;
+    ok('Einlauf passt ins Bild ohne Überlappung', box.every((r) => r[0] >= -0.5 && r[1] >= -0.5 && r[2] <= vp.width + 0.5 && r[3] <= vp.height + 0.5) && title[3] <= lines[1] + 1 && (btn[1] >= lines[3] - 1 || btn[0] >= title[2] - 1 || btn[3] <= lines[1] + 1) && btn[4] >= 44, box);
+    await shot(e, 'einlauf-' + name);
+    await e.click('#btnIntro');
+    ok('Überspringen führt zum Anstoß', !!(await until(async () => !(await e.evaluate(() => window.__game.intro())) && (await sim(e)).t > t0 + 0.2, 4000, 'anstoss')));
+    await sleep(1500); await shot(e, 'anzeige-' + name);
+    ok('keine Fehler', !e.errors.length && !e.bad.length, e.errors);
+    await e.close();
+  }
+  {
+    const e = await T.open({ width: 900, height: 600 }, '?speed=1&nosw&test&intro');
+    await e.evaluate(() => document.querySelector('[data-intro="0"]').click()); await e.click('#btnSolo'); await playing(e); await sleep(700);
+    ok('Einlauf lässt sich abschalten', !(await e.evaluate(() => window.__game.intro())) && (await sim(e)).t > 0.3);
+    await e.evaluate(() => document.querySelector('[data-intro="1"]').click()); await e.close();
   }
 
   console.log('Ohne Netz');
