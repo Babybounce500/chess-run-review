@@ -69,6 +69,24 @@ function grindRail(lag) { const s = at(39, 7); until(s, { x: 1 }, (g) => g.p.x >
   ok('Wiederholter Trick bringt immer weniger', gains[0] > gains[1] && gains[1] > gains[2] && gains[3] < gains[0] * 0.6, gains);
 }
 
+console.log('Grinden und die Kombo-Rezepte aus der Anleitung');
+{
+  // Für jede Stange: aus einem breiten Bereich vor ihr springen und danach nur "Grind" halten
+  for (const r of P.rails) {
+    let hits = 0, tries = 0;
+    for (let d = 0.5; d <= 3.0; d += 0.25) for (const hold of [6, 14, 22]) { const g = at(r.x1 - d, 6); run(g, hold, { jump: true }); until(g, { grind: true }, (q) => q.p.state === 'grind' || (q.p.state !== 'air' && q.tick > hold + 4), 120); tries++; if (g.p.state === 'grind') hits++; }
+    console.log('    ' + r.name + ': ' + hits + ' von ' + tries + ' Sprüngen landen auf der Stange');
+    ok(r.name + ': mindestens die Hälfte der Sprünge davor gelingt', hits / tries >= 0.5, [hits, tries]);
+  }
+  const names = (g, seen) => seen.filter((e) => e.type === 'trick').map((e) => e.name);
+  const a = at(8, 6), s1 = []; run(a, 20, { jump: true }, s1); run(a, 2, N, s1); run(a, 1, { flip: true }, s1); until(a, {}, (q) => q.p.state === 'ground', 200, s1); run(a, 3, N, s1); run(a, 1, { grind: true }, s1); run(a, 6, N, s1); run(a, 20, { jump: true }, s1); run(a, 2, N, s1); run(a, 1, { flip: true, y: 1 }, s1); until(a, {}, (q) => q.p.state !== 'air', 200, s1); run(a, 60, N, s1);
+  ok('Rezept Boden-Dreier ergibt drei Tricks in einer Kombo', ['Kickflip', 'Manual', 'Heelflip'].every((n) => names(a, s1).includes(n)) && a.stats.bestMult === 3, [names(a, s1), a.stats.bestMult]);
+  const b = at(41.2, 7), s2 = [], bb = balancer(12); run(b, 8, { jump: true }, s2); run(b, 1, N, s2); run(b, 1, { flip: true }, s2); until(b, { grind: true }, (q) => q.p.state === 'grind' || q.p.state !== 'air', 120, s2); const onRail = b.p.state === 'grind'; run(b, 30, (q) => ({ x: bb(q), grind: true }), s2); run(b, 1, { jump: true }, s2); run(b, 1, N, s2); run(b, 1, { flip: true, y: -1 }, s2); until(b, {}, (q) => q.p.state !== 'air', 200, s2); run(b, 60, N, s2);
+  ok('Rezept Stangenkette gelingt', onRail && ['Kickflip', '50-50', 'Pop Shove-it'].every((n) => names(b, s2).includes(n)) && b.stats.bestMult === 3, [onRail, names(b, s2), b.p.state, b.stats]);
+  const c = at(15, -10.5), s3 = []; until(c, { x: -1 }, (q) => q.p.state === 'air', 300, s3); run(c, 18, { grab: true }, s3); run(c, 1, N, s3); run(c, 25, { x: 1 }, s3); until(c, {}, (q) => q.p.state !== 'air', 300, s3); run(c, 60, N, s3);
+  ok('Rezept Rampen-Klassiker gelingt', ['Indy Grab', 'Spin 180'].every((n) => names(c, s3).includes(n)) && c.p.state === 'ground', [names(c, s3), c.p.state]);
+}
+
 console.log('Dachsprung, Buchstaben, Ziele');
 {
   const g = at(28.6, 8.5); until(g, { x: 1 }, (q) => q.p.state === 'air', 90); until(g, { x: 1 }, (q) => q.p.state !== 'air');

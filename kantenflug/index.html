@@ -25,6 +25,7 @@
   </header>
   <p id="lesson" hidden></p>
   <p id="toast" hidden></p>
+  <p id="cue" hidden></p>
   <div id="combo" hidden><span id="comboNames"></span><b id="comboPoints"></b></div>
   <div id="balance" hidden><i id="balanceDot"></i></div>
 </div>
@@ -46,17 +47,7 @@
     <p>Tricks, Grinds, Kombos: Punkte zählen erst bei sauberer Landung.</p>
     <div class="row"><button id="btnRun" type="button" class="primary">Wertungslauf</button><button id="btnTraining" type="button">Training</button></div>
     <p id="bestStart" class="quiet"></p>
-    <details><summary>Steuerung</summary>
-      <dl>
-        <dt>← → / A D</dt><dd>Anschieben, in der Luft drehen, Balance halten</dd>
-        <dt>↓ / S</dt><dd>Auf Rampen pumpen</dd>
-        <dt>Leertaste</dt><dd>Halten und loslassen: Sprung</dd>
-        <dt>J</dt><dd>Flip (mit ↑ Heelflip, mit ↓ Shove-it)</dd>
-        <dt>K halten</dt><dd>Grab (mit ↑ Melon, mit ↓ Tail), vor der Landung loslassen</dd>
-        <dt>L halten</dt><dd>Grind auf Stangen; am Boden tippen: Manual</dd>
-        <dt>Gamepad</dt><dd>A Sprung, X Flip, B Grab, Y Grind</dd>
-      </dl>
-    </details>
+    <details id="helpStartBox"><summary>Steuerung, Tricks und Kombos</summary><div id="helpStart"></div></details>
     <details><summary>Ziele</summary><ul id="goalsStart" class="goals"></ul></details>
   </div>
 </section>
@@ -65,7 +56,8 @@
   <div class="card" role="dialog" aria-label="Pause">
     <h2>Pause</h2>
     <button id="btnResume" type="button" class="primary">Weiter</button>
-    <ul id="goalsMenu" class="goals"></ul>
+    <details id="helpMenuBox" open><summary>Steuerung, Tricks und Kombos</summary><div id="helpMenu"></div></details>
+    <details><summary>Ziele</summary><ul id="goalsMenu" class="goals"></ul></details>
     <label><input id="optSound" type="checkbox"> Töne</label>
     <div class="row"><button id="btnRestart" type="button">Neu starten</button><button id="btnHome" type="button">Startseite</button></div>
   </div>

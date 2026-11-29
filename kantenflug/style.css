@@ -51,6 +51,15 @@ dt { font-weight: 700; } dd { color: var(--soft); }
 .goals { list-style: none; text-align: left; font-size: 13px; columns: 2 170px; }
 .goals li::before { content: "○ "; color: var(--soft); }
 .goals li.done { color: var(--mint); } .goals li.done::before { content: "● "; color: var(--mint); }
+#cue { position: fixed; z-index: 4; top: 40%; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 20px); background: rgba(255, 194, 60, 0.94); color: #2a1236; font-weight: 800; border-radius: 999px; padding: 6px 14px; text-align: center; pointer-events: none; }
+.help h3 { color: var(--gold); font-size: 14px; margin: 10px 0 4px; }
+.help ol, .help ul { padding-left: 20px; } .help li { margin-bottom: 3px; } .help p { color: var(--soft); }
+.help table { width: 100%; border-collapse: collapse; }
+.help th { text-align: left; color: var(--mint); padding: 6px 0 2px; }
+.help td { padding: 3px 4px 3px 0; border-bottom: 1px solid rgba(200, 180, 255, 0.18); vertical-align: top; }
+.help td.key { font-weight: 800; } .help td.pts { text-align: right; color: var(--soft); }
+.help small { display: block; color: var(--soft); }
+@media (max-height: 460px) { #cue { top: 28%; font-size: 13px; } }
 label { display: flex; gap: 10px; align-items: center; min-height: 34px; }
 input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--mint); }
 

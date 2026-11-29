@@ -1,5 +1,8 @@
 # Änderungsprotokoll
 
+## 2026-11-29 (Kantenflug Anleitung)
+- Kantenflug: Anleitung mit Tricks und Kombos im Menü, Hinweis vor Stangen, leichteres Grinden.
+
 ## 2026-11-29 (Funkel drei Level)
 - Funkel: zwei neue Level (Pilzgrotte, Windwipfel), Levelauswahl und Spielstand; Grafik-Automatik höchstens Mittel.
 

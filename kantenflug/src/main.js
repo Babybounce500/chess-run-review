@@ -3,6 +3,8 @@ import { createGame, step, mult, comboPoints, GOALS, LESSONS, DT } from './sim/s
 import { createView } from './view/view.js';
 import { createControls } from './ui/controls.js';
 import { createAudio } from './ui/audio.js';
+import { buildHelp } from './ui/help.js';
+import { PARKS } from './sim/park.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -30,8 +32,19 @@ function start(view) {
   if (touchDevice) document.body.classList.add('touch');
   addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') document.body.classList.add('touch'); }, true);
 
+  let helpTouch = null;
+  function help() { const t = document.body.classList.contains('touch'); if (t === helpTouch) return; helpTouch = t; buildHelp($('helpStart'), t); buildHelp($('helpMenu'), t); }
+  // Hinweis rund um Stangen: erst springen, dann Grind halten
+  function railCue() {
+    const p = state.p, t = document.body.classList.contains('touch'), rails = PARKS[state.park].rails;
+    if (screen !== 'play') return '';
+    if (p.state === 'ground' && Math.abs(p.v) > 2 && rails.some((r) => { const d = p.v > 0 ? r.x1 - p.x : p.x - r.x2; return d > 0.2 && d < 3.2; })) return 'Stange voraus: ' + (t ? 'SPRUNG' : 'Leertaste') + ', dann ' + (t ? 'GRIND' : 'L') + ' halten';
+    if (p.state === 'air' && rails.some((r, i) => p.x > r.x1 - 1 && p.x < r.x2 && p.y > r.y - 0.2 && p.y < r.y + 2.5 && i !== p.lastRail)) return (t ? 'GRIND' : 'L') + ' halten!';
+    return '';
+  }
   function goalList(el, done) { el.replaceChildren(...GOALS.map((g) => { const li = document.createElement('li'); li.textContent = g.text; if (done[g.id]) li.className = 'done'; return li; })); }
   function refresh() {
+    help();
     controls.setEnabled(screen === 'play');
     show('start', screen === 'start'); show('menu', screen === 'menu'); show('result', screen === 'result'); show('hud', screen === 'play' || screen === 'menu'); show('touch', screen === 'play');
     text('bestStart', best ? 'Bestwert: ' + num(best) : ''); goalList($('goalsStart'), goals); goalList($('goalsMenu'), { ...goals, ...state.goals });
@@ -67,6 +80,7 @@ function start(view) {
     const items = state.combo.items; show('combo', items.length > 0);
     if (items.length) { text('comboNames', items.slice(-4).map((i) => i.name).join(' + ') + (items.length > 4 ? ' …' : '')); text('comboPoints', num(comboPoints(state)) + ' × ' + mult(state)); }
     const balancing = p.state === 'grind' || p.state === 'manual'; show('balance', balancing); if (balancing) $('balanceDot').style.left = 50 + Math.max(-1, Math.min(1, p.bal)) * 48 + '%';
+    const cue = railCue(); show('cue', !!cue); if (cue) text('cue', cue);
     show('lesson', training && screen === 'play');
     if (training) text('lesson', state.lesson < LESSONS.length ? (state.lesson + 1) + '/' + LESSONS.length + ' · ' + LESSONS[state.lesson].text : 'Alles gelernt. Fahr frei oder starte im Menü den Wertungslauf.');
   }
@@ -86,6 +100,13 @@ function start(view) {
   $('optSound').onchange = (e) => { audio.set(e.target.checked); };
   addEventListener('keydown', (e) => { if (e.repeat) return; if (e.code === 'Escape' || e.code === 'KeyP') { if (screen === 'play') go('menu'); else if (screen === 'menu') go('play'); } });
   document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play') go('menu'); last = performance.now(); });
+  // Menüs mit Pfeiltasten bedienen
+  addEventListener('keydown', (e) => {
+    if (screen === 'play' || (e.code !== 'ArrowDown' && e.code !== 'ArrowUp')) return;
+    const list = [...$(screen).querySelectorAll('button, summary, input')].filter((n) => n.offsetParent !== null); if (!list.length) return;
+    e.preventDefault(); const at = list.indexOf(document.activeElement), next = at < 0 ? 0 : (at + (e.code === 'ArrowDown' ? 1 : -1) + list.length) % list.length;
+    list[next].focus(); list[next].scrollIntoView({ block: 'nearest' });
+  });
   addEventListener('resize', () => { view.resize(); view.snap(); });
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (screen === 'play') go('menu'); });
 

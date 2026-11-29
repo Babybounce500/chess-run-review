@@ -12,9 +12,12 @@ Am 29.11.2026 auf Wunsch des Nutzers zum Testen veröffentlicht. Etappen 2 bis 4
 - Wertungslauf 90 s mit 7 Zielen, Training mit 9 Übungen, Bestwert und Ziele gespeichert
 - Tastatur, Gamepad, Finger; Töne nur bei Ereignissen; offline nutzbar; Platz für eigene Bilder (`assets/kantenflug/`)
 
+## Nachtrag 29.11.
+Anleitung mit Grind-Erklärung, Trickliste und Kombos im Start- und Pausenmenü, Hinweis vor Stangen, Menü per Pfeiltasten, Grinden verzeihender.
+
 ## Prüfstand
-- `node tests/sim-test.mjs` 40/40
-- `NODE_PATH=…/monolith-gridiron/node_modules node tests/browser-test.mjs` 50/50, 60 Bilder/s bei 1280x720 auf Intel HD 5500
+- `node tests/sim-test.mjs` 46/46 (darunter alle Kombo-Rezepte der Anleitung)
+- `NODE_PATH=…/monolith-gridiron/node_modules node tests/browser-test.mjs` 52 von 53; Bildrate 40 bis 60 je nach Rechnerlast (Intel HD 5500, 1280x720)
 - Gemessene Zeitfenster: Flip bis 0,53 s nach dem Absprung; 360er-Loslassfenster 0,25 s; Balance mit 0,2 s Reaktion haltbar
 
 ## Ehrliche Schwächen

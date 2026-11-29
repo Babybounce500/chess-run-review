@@ -7,7 +7,7 @@ export const C = {
   G: 12, ROLL: 0.22, PUSH: 7.5, PUSH_MAX: 10, VMAX: 13.5, PUMP: 4.2,
   POP: 4.3, POP_CHARGE: 1.6, CHARGE_TIME: 0.35, COYOTE: 0.1, BUFFER: 0.14,
   SPIN: 430, SPIN_TOL: 50, FLIP_TIME: 0.42, GRAB_MIN: 0.15,
-  GRACE: 0.5, BAIL_TIME: 1.1, RAIL_SNAP_UP: 0.6, RAIL_SNAP_DOWN: 0.3, RUN_TIME: 90, VERT: 1.15
+  GRACE: 0.5, BAIL_TIME: 1.1, RAIL_SNAP_UP: 0.75, RAIL_SNAP_DOWN: 0.4, RUN_TIME: 90, VERT: 1.15
 };
 export const TRICKS = {
   Kickflip: 300, Heelflip: 320, 'Pop Shove-it': 280,
@@ -192,11 +192,11 @@ export function step(s, input) {
     if (p.x < 0.03) { p.x = 0.03; p.vx = Math.abs(p.vx) * 0.3; }
     if (p.x > P.length - 0.03) { p.x = P.length - 0.03; p.vx = -Math.abs(p.vx) * 0.3; }
     // Auf eine Stange aufsetzen
-    if (now.grind && p.vy <= 2.5) {
+    // Während ein Flip läuft, greift die Stange noch nicht (kein Sturz, nur etwas Geduld)
+    if (now.grind && p.vy <= 2.5 && !(p.flip && !p.flip.done)) {
       const i = P.rails.findIndex((r, k) => p.x >= r.x1 - 0.1 && p.x <= r.x2 + 0.1 && p.y <= r.y + C.RAIL_SNAP_UP && Math.max(prevY, p.y) >= r.y - C.RAIL_SNAP_DOWN && !(k === p.lastRail && p.air < 0.25));
       if (i >= 0 && Math.abs(p.vx) > 0.8) {
-        if (p.flip && !p.flip.done) { bail(s, 'Flip nicht fertig'); }
-        else if (!landSpin(s)) { /* Sturz durch Drehung */ }
+        if (!landSpin(s)) { /* Sturz durch Drehung */ }
         else {
           const r = P.rails[i]; p.state = 'grind'; p.rail = i; p.x = clamp(p.x, r.x1, r.x2); p.y = r.y; p.v = Math.sign(p.vx) * Math.max(3.2, Math.abs(p.vx));
           p.flip = null; p.grab = null; p.rot = 0; p.bal = 0; p.balV = tip(s); p.hold = 0; p.face = Math.sign(p.v);
