@@ -174,6 +174,14 @@ export function createView(container, opts = {}) {
   reticle.visible = false; scene.add(reticle);
   const DOTS = 14, dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.035, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75 }), DOTS); dots.visible = false; dots.frustumCulled = false; scene.add(dots);
   const dm = new THREE.Matrix4();
+  let aimGoal = null, aimNow = null;                              // Zielhilfe gleitet zum neuen Wert
+  function drawAim() {
+    const f = flight(aimNow, 1, true);
+    reticle.position.set(f.tx, f.ty, GZ + 0.08);
+    reticle.children[0].material.color.setHex(aimGoal.power > 0.82 ? 0xff5a5a : 0xffffff);
+    for (let i = 0; i < DOTS; i++) { const b = ballOnPath(f, (f.T * (i + 1) * 0.62) / DOTS); dm.makeTranslation(b.x, b.y, b.z); dots.setMatrixAt(i, dm); }
+    dots.instanceMatrix.needsUpdate = true;
+  }
 
   /* Konfetti und Funken */
   const N = 220, pGeo = new THREE.BufferGeometry(), pPos = new Float32Array(N * 3), pCol = new Float32Array(N * 3), pVel = new Float32Array(N * 3);
@@ -270,14 +278,10 @@ export function createView(container, opts = {}) {
     reset() { trailOn = false; trail.visible = false; ripple = null; netGeo.attributes.position.array.set(netBase); netGeo.attributes.position.needsUpdate = true; points.visible = false; pLife = 0; ball.position.set(0, FIELD.ballR, 0); prevBall.copy(ball.position); snapCamera(); },
     // Zielvorschau: null blendet aus
     aim(shot) {
-      reticle.visible = dots.visible = !!shot; if (!shot) return;
-      const f = flight(shot, 1, true);
-      reticle.position.set(f.tx, f.ty, GZ + 0.08);
-      const hot = shot.power > 0.82; reticle.children[0].material.color.setHex(hot ? 0xff5a5a : 0xffffff);
-      for (let i = 0; i < DOTS; i++) { const b = ballOnPath(f, (f.T * (i + 1) * 0.62) / DOTS); dm.makeTranslation(b.x, b.y, b.z); dots.setMatrixAt(i, dm); }
-      dots.instanceMatrix.needsUpdate = true;
+      reticle.visible = dots.visible = !!shot; aimGoal = shot; if (!shot) { aimNow = null; return; }
+      if (!aimNow) { aimNow = { ...shot }; drawAim(); }
     },
-    marker(p) { reticle.visible = !!p; dots.visible = false; if (p) { reticle.position.set(p.x, p.y, FIELD.keeperZ + 0.35); reticle.children[0].material.color.setHex(0xffd34d); } },
+    marker(p) { aimGoal = aimNow = null; reticle.visible = !!p; dots.visible = false; if (p) { reticle.position.set(p.x, p.y, FIELD.keeperZ + 0.35); reticle.children[0].material.color.setHex(0xffd34d); } },
     // Ereignis-Effekte
     impact(result) {
       const b = ballAt(result, result.tEvent);
@@ -300,6 +304,7 @@ export function createView(container, opts = {}) {
       if (result && t !== null && t > 0.02 && trailOn) { trail.visible = true; for (let i = 0; i < TRAIL; i++) { const q = ballAt(result, Math.max(0, t - i * 0.008)); a.set([q.x, q.y, q.z], i * 3); } trailGeo.attributes.position.needsUpdate = true; } else trail.visible = false;
       updateNet(state.time);
       if (pLife > 0) { pLife -= dt; for (let i = 0; i < N * 3; i += 3) { pVel[i + 1] -= 6 * dt; pPos[i] += pVel[i] * dt; pPos[i + 1] = Math.max(0.03, pPos[i + 1] + pVel[i + 1] * dt); pPos[i + 2] += pVel[i + 2] * dt; } pGeo.attributes.position.needsUpdate = true; points.material.opacity = clamp(pLife, 0, 1); if (pLife <= 0) points.visible = false; }
+      if (aimGoal && aimNow) { for (const k of ['aimX', 'aimY', 'power', 'curve']) aimNow[k] = damp(aimNow[k], aimGoal[k], 24, dt); drawAim(); }
       reticle.rotation.z += dt * 1.4; reticle.scale.setScalar(1 + Math.sin(state.time * 6) * 0.06);
       // Kamera folgt weich dem Ball
       const c = cameraTargets(result && t > 0 && t < result.tEvent + 0.6 ? b.x : 0);

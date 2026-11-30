@@ -64,11 +64,21 @@ function scoreboard() {
 const trailCtx = $('swipe').getContext('2d');
 function drawTrail(points) {
   const c = $('swipe'), r = Math.min(devicePixelRatio || 1, 2);
-  if (c.width !== Math.round(innerWidth * r)) { c.width = Math.round(innerWidth * r); c.height = Math.round(innerHeight * r); }
+  // Maße der Fläche selbst: am Handy ändert die Adresszeile nur die Höhe, die Spur muss trotzdem unter dem Finger liegen
+  const w = Math.round(c.clientWidth * r), h = Math.round(c.clientHeight * r);
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
   trailCtx.clearRect(0, 0, c.width, c.height);
   if (!points || points.length < 2) return;
   trailCtx.lineCap = 'round'; trailCtx.lineJoin = 'round';
-  for (let i = 1; i < points.length; i++) { const a = i / points.length; trailCtx.strokeStyle = `rgba(255,211,77,${0.15 + a * 0.75})`; trailCtx.lineWidth = (3 + a * 9) * r; trailCtx.beginPath(); trailCtx.moveTo(points[i - 1].x * r, points[i - 1].y * r); trailCtx.lineTo(points[i].x * r, points[i].y * r); trailCtx.stroke(); }
+  const box = c.getBoundingClientRect(), at = (p) => [(p.x - box.left) * r, (p.y - box.top) * r];
+  const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  // Weiche Spur: Bögen durch die Mitten benachbarter Punkte
+  let from = at(points[0]);
+  for (let i = 1; i < points.length; i++) {
+    const a = i / points.length, p = at(points[i]), to = i === points.length - 1 ? p : mid(p, at(points[i + 1]));
+    trailCtx.strokeStyle = `rgba(255,211,77,${0.15 + a * 0.75})`; trailCtx.lineWidth = (3 + a * 9) * r;
+    trailCtx.beginPath(); trailCtx.moveTo(...from); trailCtx.quadraticCurveTo(p[0], p[1], to[0], to[1]); trailCtx.stroke(); from = to;
+  }
 }
 
 /* ---------- Ablauf eines Schusses ---------- */
@@ -87,14 +97,14 @@ function nextKick() {
   input.setMode(iShoot() ? 'shoot' : 'dive');
   if (G.mode === 'online') {
     G.online.mine = null; G.online.deadline = Date.now() + (CHOICE * 1000) / SPEED;
-    hint(iShoot() ? 'Wisch zum Tor: Richtung zielt, Tempo ist Kraft, Bogen gibt Effet' : 'Tippe aufs Tor: dorthin springst du');
+    hint(iShoot() ? 'Wisch zum Tor: Richtung zielt, Tempo ist Kraft, Bogen gibt Effet' : matchMedia('(pointer: coarse)').matches ? 'Tippe aufs Tor oder wische in die Sprungrichtung' : 'Klicke aufs Tor: dorthin springst du');
     pumpOnline();
   } else if (iShoot()) {
     hint(matchMedia('(pointer: coarse)').matches ? 'Wisch zum Tor: Richtung zielt, Tempo ist Kraft, Bogen gibt Effet' : 'Mit der Maus zum Tor wischen · oder Pfeile zielen, Leertaste halten');
   } else {
     // Der Computer läuft nach kurzer Pause an; du springst, wann du willst
     G.cpu = { seed: randomSeed() }; G.cpu.shot = cpuShot(G.level, G.cpu.seed);
-    hint(matchMedia('(pointer: coarse)').matches ? 'Tippe aufs Tor, um zu springen. Nicht zu früh, nicht zu spät' : 'Aufs Tor klicken zum Springen · oder Q W E / A S D');
+    hint(matchMedia('(pointer: coarse)').matches ? 'Tippen oder wischen zum Springen. Nicht zu früh, nicht zu spät' : 'Aufs Tor klicken zum Springen · oder Q W E / A S D');
     G.wait = 1.3;
   }
 }
@@ -116,7 +126,7 @@ function onDive(d) {
     return commit({ x: c.x, y: c.y });
   }
   if (G.dive) return;
-  if (G.phase === 'choose') { G.dive = cleanDive({ x: d.x, y: d.y, start: KEEPER.earliest }); G.wait = Math.min(G.wait, 0.25); input.setMode('none'); hint(''); return; }
+  if (G.phase === 'choose') { G.dive = cleanDive({ x: d.x, y: d.y, start: KEEPER.earliest }); G.wait = Math.min(G.wait, 0.25); input.setMode('none'); hint(''); view.marker({ x: G.dive.x * 2.3, y: 0.5 + G.dive.y * 1.5 }); return; }
   if (G.phase !== 'play' || G.t >= G.result.tKeeper) return;
   G.dive = cleanDive({ x: d.x, y: d.y, start: Math.max(KEEPER.earliest, G.t) });
   G.result = resolveKick(G.cpu.shot, G.dive, G.cpu.seed); input.setMode('none'); hint(''); view.marker(null);

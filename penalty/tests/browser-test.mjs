@@ -126,6 +126,20 @@ try {
       if (x) { ok(name + (shooting ? ': Finger-Wisch schießt' : ': Antippen springt'), shooting ? x.last.shot.aimX > 0.1 : x.last.dive.x > 0.2, x.last); done[shooting ? 'shoot' : 'keep'] = true; }
     }
     ok(name + ': Schießen und Halten geprüft, keine Fehler', done.shoot && done.keep && !m.errors.length, [done, m.errors]);
+    // Beim Halten unten wischen: der Torwart springt in die Wischrichtung
+    let wiped = null;
+    for (let i = 0; i < 8 && !wiped; i++) {
+      x = await until(m, (v) => v.phase === 'choose' || v.winner !== null, 30000, 'wisch ' + name);
+      if (x && x.winner !== null) { await m.evaluate(() => document.getElementById('btnAgain').click()); continue; }
+      if (!x) break; await sleep(250); const before = total(x), v = m.viewport();
+      if (x.shooter === 0) await swipe(m, 0.05, 0.2, 130, 0, true);
+      else {
+        const t = await m.touchscreen.touchStart(v.width * 0.6, v.height * 0.85); await sleep(60);
+        for (let k = 1; k <= 5; k++) { await t.move(v.width * 0.6 - k * 16, v.height * 0.85 - k * 16); await sleep(12); } await t.end();
+      }
+      const after = await until(m, (v2) => total(v2) > before, 20000, 'wischwertung ' + name); if (after && x.shooter !== 0) wiped = after.last.dive;
+    }
+    ok(name + ': Wisch unten links oben lässt den Torwart in die obere Ecke dieser Seite springen', !!wiped && wiped.x > 0.8 && wiped.y > 0.65, wiped);
     await m.close();
   }
 

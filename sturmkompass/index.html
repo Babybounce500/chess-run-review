@@ -116,6 +116,32 @@
         }
     </style>
     <link rel="stylesheet" href="tailwind.css">
+    <style>
+        /* Handy: Wertetafel eingeklappt, Radar klein (antippen vergrößert) */
+        #btn-panel { display: none; }
+        @media (max-width: 640px), (max-height: 520px) {
+            #btn-panel { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 2.5rem; margin-top: 0.35rem; border-radius: 0.5rem; border: 1px solid rgba(212, 175, 55, 0.45); background: rgba(15, 23, 42, 0.75); color: #fcd34d; font-size: 0.75rem; font-weight: 700; cursor: pointer; }
+            body > .fixed.top-3.left-3 { width: 9.5rem !important; }
+            #captain-panel { padding: 0.45rem 0.55rem !important; }
+            #captain-wrap:not(.open) .long, #compass-title, #enemy-status-hint { display: none !important; }
+            #captain-wrap:not(.open) #captain-head, #captain-wrap:not(.open) .captain-more { display: none !important; }
+            #captain-wrap:not(.open) .space-y-2 > * { margin-top: 0 !important; }
+            body > #captain-wrap.fixed.open { width: min(17rem, calc(100vw - 8.5rem)) !important; }
+            #captain-wrap.open #reputation-badge { display: inline-block; }
+            body > .fixed.top-3.right-3 .maritime-panel { width: 6.25rem !important; padding: 0.35rem !important; cursor: pointer; }
+            #compass-box { width: 4.75rem !important; height: 4.75rem !important; }
+            #wind-info, #course-info { font-size: 0.62rem !important; line-height: 1.2; margin-bottom: 0.15rem !important; text-align: center; width: 100%; }
+            #btn-fencing { font-size: 0.68rem !important; padding: 0.3rem 0.5rem !important; }
+            body > .fixed.top-3.right-3 .maritime-panel.big { width: 12.5rem !important; }
+            .maritime-panel.big #compass-box { width: 11rem !important; height: 11rem !important; }
+        }
+        @media (max-width: 640px) and (min-height: 521px) { #captain-wrap.open #quest-panel { display: block !important; } }
+        @media (max-height: 520px) {
+            #compass-box { width: 4.25rem !important; height: 4.25rem !important; }
+            .maritime-panel.big #compass-box { width: 9rem !important; height: 9rem !important; }
+            #captain-wrap.open .captain-more { margin-top: 0.15rem !important; }
+        }
+    </style>
 </head>
 <body>
 
@@ -123,9 +149,9 @@
     <canvas id="game-canvas"></canvas>
 
     <!-- Oben links: Kapitän und Schiffsstatus -->
-    <div class="fixed top-3 left-3 z-20 flex flex-col gap-2 pointer-events-none max-w-[290px] sm:max-w-xs">
-        <div class="maritime-panel rounded-xl p-3 pointer-events-auto">
-            <div class="flex items-center justify-between border-b border-amber-500/30 pb-1.5 mb-2">
+    <div id="captain-wrap" class="fixed top-3 left-3 z-20 flex flex-col gap-2 pointer-events-none max-w-[290px] sm:max-w-xs">
+        <div id="captain-panel" class="maritime-panel rounded-xl p-3 pointer-events-auto">
+            <div id="captain-head" class="flex items-center justify-between border-b border-amber-500/30 pb-1.5 mb-2">
                 <div>
                     <h1 class="font-cinzel text-sm sm:text-base font-bold text-amber-300 tracking-wide">STURMKOMPASS</h1>
                     <p class="text-[11px] text-amber-100/80">Kapitän Joris Windt • <span class="text-amber-300">Brigg „Morgenstern“</span></p>
@@ -139,7 +165,7 @@
             <div class="space-y-2 text-xs">
                 <div>
                     <div class="flex justify-between mb-0.5">
-                        <span class="text-amber-100/90 font-medium">Rumpf-Integrität</span>
+                        <span class="text-amber-100/90 font-medium">Rumpf<span class="long">-Integrität</span></span>
                         <span id="hp-text" class="font-bold text-emerald-300">100 / 100</span>
                     </div>
                     <div class="w-full h-2 bg-slate-900 rounded-full overflow-hidden border border-slate-700">
@@ -147,7 +173,7 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-3 gap-1.5 pt-1">
+                <div class="captain-more grid grid-cols-3 gap-1.5 pt-1">
                     <div class="bg-slate-900/75 rounded-lg p-1.5 border border-amber-500/20 text-center">
                         <div class="text-[10px] text-amber-200/70">Segel</div>
                         <div id="sail-text" class="font-bold text-amber-300 text-sm">50%</div>
@@ -163,11 +189,12 @@
                 </div>
 
                 <!-- Fracht & Verbündete -->
-                <div class="flex items-center justify-between text-[11px] pt-1 text-amber-100/85 border-t border-amber-500/20">
+                <div class="captain-more flex items-center justify-between text-[11px] pt-1 text-amber-100/85 border-t border-amber-500/20">
                     <span>📦 Fracht: <strong id="cargo-text" class="text-white">4 / 20</strong></span>
                     <span>⚓ Verbündete: <strong id="allies-text" class="text-emerald-300">0</strong></span>
                 </div>
             </div>
+            <button id="btn-panel" type="button" aria-expanded="false" aria-controls="captain-panel">▾ Werte</button>
         </div>
 
         <!-- Aktiver Auftrag -->
@@ -1758,7 +1785,7 @@
             const deg = offWind(state.player.heading) * 180 / Math.PI;
             const course = deg < 35 ? 'vor dem Wind' : deg < 70 ? 'raumschots' : deg < 110 ? 'halber Wind ★' : deg < 138 ? 'am Wind' : 'IM WIND!';
             document.getElementById('wind-info').textContent = '💨 aus ' + dirs[Math.round(from / (Math.PI / 4)) % 8];
-            document.getElementById('course-info').textContent = course + (hasWeatherGage() && state.enemy.pos.distanceTo(state.player.pos) < 135 ? ' · Luvvorteil: schneller laden' : '');
+            document.getElementById('course-info').textContent = course + (hasWeatherGage() && state.enemy.pos.distanceTo(state.player.pos) < 135 ? (matchMedia('(max-width: 640px), (max-height: 520px)').matches ? ' · Luv ★' : ' · Luvvorteil: schneller laden') : '');
 
             // Sturm-Banner
             const banner = document.getElementById('status-banner');
@@ -1859,6 +1886,10 @@
         window.addEventListener('keydown', (e) => { if (e.code === 'KeyB' && !e.repeat) boardEnemy(); });
         window.__sturm = { duel, boardEnemy, state, trade, buyPrice, sellPrice, sailEfficiency, cannonballs, particles, renderer, save, load };
 
+        const wrap = document.getElementById('captain-wrap'), panelBtn = document.getElementById('btn-panel');
+        panelBtn.addEventListener('click', () => { const open = wrap.classList.toggle('open'); panelBtn.textContent = open ? '▴ Einklappen' : '▾ Werte'; panelBtn.setAttribute('aria-expanded', String(open)); panelBtn.blur(); layout(); });
+        const radar = document.getElementById('compass-box').closest('.maritime-panel'); let radarTimer = 0;
+        radar.addEventListener('click', () => { if (!matchMedia('(max-width: 640px), (max-height: 520px)').matches) return; clearTimeout(radarTimer); if (radar.classList.toggle('big')) radarTimer = setTimeout(() => { radar.classList.remove('big'); layout(); }, 6000); layout(); });
         function layout() {
             const h = document.getElementById('controls-bar').offsetHeight, dock = document.getElementById('dock-prompt'), toasts = document.getElementById('toast-container');
             dock.style.bottom = (h + 22) + 'px'; toasts.style.bottom = (h + 78) + 'px';

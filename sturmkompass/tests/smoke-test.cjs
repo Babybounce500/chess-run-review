@@ -43,6 +43,16 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
       ok(n + ': alles im Bild', all.every((a) => a.l >= -1 && a.t >= -1 && a.r <= g.w + 1 && a.b <= g.h + 1), all.filter((a) => a.l < -1 || a.t < -1 || a.r > g.w + 1 || a.b > g.h + 1));
       ok(n + ': sieben Knöpfe', g.buttons.length === 7, g.buttons.length);
       await shot(p, n);
+      const look = () => p.evaluate(() => { const seen = (e) => !!e && e.getClientRects().length > 0, r = (s) => document.querySelector(s).getBoundingClientRect(); return { btn: seen(document.getElementById('btn-panel')), gold: seen(document.getElementById('gold-text')), hull: seen(document.getElementById('hp-bar')), panel: [r('#captain-panel').width, r('#captain-panel').height], radar: r('#compass-box').width, fits: [r('#captain-wrap'), r('#compass-box')].every((b) => b.left >= -1 && b.right <= innerWidth + 1 && b.top >= -1 && b.bottom <= innerHeight + 1), apart: r('#captain-wrap').right <= r('#compass-box').left }; });
+      const compact = vp.width <= 640 || vp.height <= 520, c = await look();
+      if (compact) {
+        ok(n + ': Werte eingeklappt, Rumpf sichtbar, Tafel klein, Radar klein', c.btn && !c.gold && c.hull && c.panel[0] <= 156 && c.panel[1] <= 96 && c.radar <= 78, c);
+        await p.tap('#btn-panel'); await sleep(250); const o = await look(); await shot(p, n + '-offen');
+        ok(n + ': aufgeklappt sind alle Werte lesbar und im Bild', o.gold && o.fits && o.apart, o);
+        await p.tap('#btn-panel'); await sleep(250); ok(n + ': wieder eingeklappt', !(await look()).gold);
+        await p.tap('#compass-box'); await sleep(250); const big = await look(); await shot(p, n + '-radar'); ok(n + ': Radar antippen vergrößert, bleibt im Bild', big.radar >= 140 && big.fits, big);
+        await p.tap('#compass-box'); await sleep(250); ok(n + ': Radar wieder klein', (await look()).radar <= 78);
+      } else ok(n + ': große Ansicht unverändert (alle Werte, kein Klappknopf)', !c.btn && c.gold && c.radar >= 140, c);
       await p.evaluate(() => document.getElementById('btn-open-port').click()); await sleep(300);
       const modal = await p.evaluate(() => { const c = document.querySelector('#port-modal > div'), b = c.getBoundingClientRect(), x = document.getElementById('btn-close-port'); x.scrollIntoView({ block: 'nearest' }); const r = x.getBoundingClientRect(); return b.left >= -1 && b.right <= innerWidth + 1 && r.top >= 0 && r.bottom <= innerHeight + 1 && c.scrollWidth <= c.clientWidth + 1; });
       ok(n + ': Hafenfenster passt und ist schließbar', modal); await shot(p, n + '-hafen');

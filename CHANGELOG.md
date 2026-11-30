@@ -1,5 +1,11 @@
 # Änderungsprotokoll
 
+## 2026-11-30 (Cage Penalty Fingersteuerung)
+- Wischen genauer und flüssiger, Halten auch per Wisch.
+
+## 2026-11-30 (Sturmkompass Handy-Anzeige)
+- Wertetafel eingeklappt, Radar kleiner und antippbar.
+
 ## 2026-11-30 (Neon Bay Handy-Anzeige)
 - Auftragstext blendet sich am Handy nach 6 Sekunden aus; Karte antippen zeigt ihn wieder.
 
