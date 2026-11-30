@@ -1,5 +1,8 @@
 # Änderungsprotokoll
 
+## 2026-11-30 (Neon-Minigolf)
+- Neues Spiel neonputt: 9 Bahnen, 1 bis 4 Spieler an einem Gerät, Soundtrack.
+
 ## 2026-11-29 (Kantenflug Duelle)
 - Kantenflug: Duelle gegen Freunde per Link mit Geisterfahrer und Revanche.
 
