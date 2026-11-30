@@ -1,5 +1,8 @@
 # Änderungsprotokoll
 
+## 2026-11-30 (Eleven Dynasty)
+- Neues Spiel dynasty: Fußballmanager mit Transfermarkt, Liga, Pokal, Kontinentalliga (Vorabfassung).
+
 ## 2026-11-30 (Cage Penalty Fingersteuerung)
 - Wischen genauer und flüssiger, Halten auch per Wisch.
 
