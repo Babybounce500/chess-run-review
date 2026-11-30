@@ -10,6 +10,7 @@ export const R = {
   buybackMin: 1.2,                  // Rückkaufsumme mindestens so viel mal Marktwert
   releaseMin: 1.5,                  // Ausstiegsklausel mindestens so viel mal Marktwert
   insult: 0.6, low: 0.85,           // darunter: beleidigend / deutlich zu niedrig
+  smallFee: 0.05,                   // Handgeld und Berater bis zu diesem Umsatzanteil sind bei Verlängerung und Ablösefreien immer möglich
   overdraft: 0.10,                  // so weit darf die Kasse beim Kauf ins Minus (Anteil Umsatz)
   commit: 0.6,                      // offene Raten, Boni, Kaufpflichten höchstens (Anteil Umsatz)
   costCap: 0.75,                    // Kostendeckel Gehälter (Anteil Umsatz)

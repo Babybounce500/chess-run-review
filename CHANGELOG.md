@@ -1,5 +1,8 @@
 # Änderungsprotokoll
 
+## 2026-11-30 (Eleven Dynasty Review)
+- Korrekturen aus dem Review: Vertragswarnungen, Europapokal sichtbar, Verlängerung, Marktsuche, Aufstellung, sofortiger Karrierestart.
+
 ## 2026-11-30 (Eleven Dynasty)
 - Neues Spiel dynasty: Fußballmanager mit Transfermarkt, Liga, Pokal, Kontinentalliga (Vorabfassung).
 

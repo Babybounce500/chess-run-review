@@ -5,7 +5,8 @@ function db() {
 }
 const run = async (mode, fn) => { const d = await db(); return new Promise((res, rej) => { const t = d.transaction('save', mode), req = fn(t.objectStore('save')); t.oncomplete = () => { d.close(); res(req.result); }; t.onerror = () => { d.close(); rej(t.error); }; }); };
 export async function write(text) {
-  try { await run('readwrite', (s) => s.put(text, KEY)); return true; } catch (e) { try { localStorage.setItem(KEY, text); return true; } catch (x) { return false; } }
+  try { await run('readwrite', (s) => s.put(text, KEY)); try { localStorage.removeItem(KEY); } catch (x) { /* ok */ } return true; }
+  catch (e) { try { await run('readwrite', (s) => s.delete(KEY)); } catch (x) { /* ok */ } try { localStorage.setItem(KEY, text); return true; } catch (x) { return false; } }
 }
 export async function read() {
   try { const v = await run('readonly', (s) => s.get(KEY)); if (v) return v; } catch (e) { /* ersatzweise unten */ }

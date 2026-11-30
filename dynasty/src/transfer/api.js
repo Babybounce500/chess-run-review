@@ -89,6 +89,7 @@ export const offerForSale = (w, playerId, options) => listPlayer(w, buildSquads(
 export function terminate(w, playerId) {
   const id = mine(w), p = playerOf(w, playerId), squads = buildSquads(w);
   if (!p || id === null || p.club !== id) return no('nicht_eigener');
+  if (!market(w).window) return no('kein_fenster');
   if (p.loan || p.pre) return no('verliehen');
   if (!canSpare(w, squads, p)) return no('mindestkader');
   const cost = Math.round(p.wage * Math.max(0, p.until - w.year) * 0.5);

@@ -88,7 +88,7 @@ function announce(w, squads, p, from, to, kind) {
   const last = win.day >= win.days, row = market(w).log[market(w).log.length - 1];
   if (!last && !(row && row.fee > w.clubs[to].revenue * 0.2)) return;
   const time = last ? String(10 + Math.floor(rand(w) * 14)).padStart(2, '0') + ':' + String(Math.floor(rand(w) * 60)).padStart(2, '0') + ' ' : '';
-  note(w, time + (kind === 'leihe' ? p.n + ' wird an ' + w.clubs[to].name + ' verliehen.' : p.n + ' wechselt zu ' + w.clubs[to].name + (row && row.fee ? ' für ' + row.fee + ' Tsd.' : ' ablösefrei') + '.'));
+  note(w, time + (kind === 'leihe' ? p.n + ' wird an ' + w.clubs[to].name + ' verliehen.' : p.n + ' wechselt zu ' + w.clubs[to].name + (row && row.fee ? ' für ' + (row.fee >= 1000 ? String(Math.round(row.fee / 100) / 10).replace('.', ',') + ' Millionen' : row.fee + ' Tausend') : ' ablösefrei') + '.'));
 }
 
 // Bedarf -> Kandidaten -> Budget. Gibt den abgebenden Verein zurück, damit er Ersatz suchen kann.

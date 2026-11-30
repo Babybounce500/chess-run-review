@@ -60,8 +60,9 @@ export function load(text) {
   let w; try { w = JSON.parse(text); } catch (e) { return null; }
   const num = Number.isFinite;
   if (!w || w.v !== 1 || !num(w.year) || !num(w.index) || !num(w.rng) || !num(w.nextId) || !w.leagues || !Array.isArray(w.clubs) || !w.players) return null;
-  if (!w.clubs.every((c, i) => c && c.id === i && w.leagues[c.league] && num(c.cash) && num(c.revenue) && IDENTITY[c.identity])) return null;
-  for (const id in w.players) { const p = w.players[id]; if (!p || String(p.id) !== id || !POS.includes(p.pos) || !num(p.ab) || !num(p.age) || !Array.isArray(p.a) || p.a.length !== 14 || !(p.club === null || w.clubs[p.club])) return null; }
+  const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k), color = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+  if (!w.clubs.every((c, i) => c && c.id === i && own(w.leagues, c.league) && num(c.cash) && num(c.revenue) && own(IDENTITY, c.identity) && typeof c.name === 'string' && Array.isArray(c.color) && c.color.length === 2 && c.color.every(color))) return null;
+  for (const id in w.players) { const p = w.players[id]; if (!p || String(p.id) !== id || !POS.includes(p.pos) || !num(p.ab) || !num(p.age) || !Array.isArray(p.a) || p.a.length !== 14 || !(p.club === null || w.clubs[p.club]) || typeof p.n !== 'string' || !p.a.every(num) || !['games', 'goals', 'assists', 'mins', 'wage', 'until'].every((k) => p[k] === undefined || num(p[k]))) return null; }
   if (!validCharacter(w) || !validMarket(w)) return null;
   Object.defineProperty(w, 'names', { value: new Set(Object.values(w.players).map((p) => p.n)), writable: true, enumerable: false });
   return w;

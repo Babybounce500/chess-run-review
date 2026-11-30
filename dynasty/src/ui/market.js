@@ -7,7 +7,8 @@ import { esc, money } from './format.js';
 const POS = ['alle', 'TW', 'IV', 'AV', 'ZM', 'FL', 'ST'];
 const ROLE = { stamm: 'Stammspieler', rotation: 'Rotation', talent: 'Talent', ergaenzung: 'Ergänzung' };
 const TYPE = { kauf: 'Kauf', leihe: 'Leihe', frei: 'Ablösefrei', klausel: 'Ausstiegsklausel', vorvertrag: 'Vorvertrag', verlaengerung: 'Verlängerung' };
-export const search = { pos: 'alle', max: 0, free: false };
+export const search = { pos: 'alle', price: 'budget', free: false };
+export const resetSearch = () => Object.assign(search, { pos: 'alle', price: 'budget', free: false });
 const range = (r) => (r[0] === r[1] ? String(r[0]) : r[0] + '–' + r[1]);
 const worth = (r) => (r[0] === r[1] ? money(r[0]) : money(r[0]) + ' – ' + money(r[1]));
 export const terms = (t) => {
@@ -29,23 +30,23 @@ export function marketView(g) {
   const cash = `<div class="card pad"><dl><dt>Kasse</dt><dd>${money(o.cash)}</dd><dt>Ablösebudget</dt><dd>${money(o.transferBudget)}</dd><dt>Gehälter / Deckel</dt><dd>${money(o.wages)} / ${money(o.wageCap)}</dd><dt>Offene Verpflichtungen</dt><dd>${money(o.commitments)}</dd></dl>${o.ban ? '<p class="bad">Transfersperre für Ablösen.</p>' : ''}
   <p class="small">Dringendster Bedarf: ${esc(o.plan.slice(0, 3).map((n) => n.pos + ' (' + n.count + '/' + n.target + ')').join(', '))}</p></div>`;
   const offers = API.offers(w), talks = API.talks(w).filter((t) => w.players[t.p]);
-  const inbox = offers.length ? `<h3>Angebote für eure Spieler</h3>${offers.map((x) => `<div class="card pad"><b>${esc(w.clubs[x.from].name)}</b> will ${esc(w.players[x.p].n)}<p class="small">${esc(terms(x.terms))}</p><div class="two"><button class="main" data-act="accept" data-id="${x.id}">Annehmen</button><button data-act="reject" data-id="${x.id}">Ablehnen</button></div>
-    <div class="form"><label>Gegenforderung ${x.type === 'leihe' ? '(Leihgebühr)' : '(sofort)'} in Tsd.<input id="ask${x.id}" type="number" min="0" inputmode="numeric" value="${Math.round((x.terms.loan ? x.terms.loan.fee : x.terms.now) * 1.25)}"></label><button data-act="demand" data-id="${x.id}">Fordern</button></div></div>`).join('')}` : '';
-  const open = talks.length ? `<h3>Gespräche</h3>${talks.map((t) => row(w, t.p, t.stage === 'fertig' ? '✓' : t.stage === 'abbruch' ? '✕' : '›', TYPE[t.type] + ' · ' + { verein: 'mit dem Verein', spieler: 'mit dem Spieler', abschluss: 'vor der Unterschrift', fertig: 'abgeschlossen', abbruch: 'gescheitert' }[t.stage], 'talk').replace('data-id="' + t.p + '"', 'data-id="' + t.id + '"')).join('')}` : '';
+  const inbox = offers.length ? `<h3>Angebote für eure Spieler</h3>${offers.map((x) => `<div class="card pad"><b>${esc(w.clubs[x.from].name)}</b> will ${esc(w.players[x.p].n)}<p class="small">${esc(terms(x.terms))} · gilt bis Tag ${x.until}</p><div class="two"><button class="main" data-act="accept" data-id="${x.id}">Annehmen</button><button data-act="reject" data-id="${x.id}">Ablehnen</button></div>
+    <div class="form"><label>Gegenforderung ${x.type === 'leihe' ? '(Leihgebühr)' : '(sofort)'} in Tsd.<input id="ask${x.id}" type="text" inputmode="numeric" value="${Math.round((x.terms.loan ? x.terms.loan.fee : x.terms.now) * 1.25)}"></label><button data-act="demand" data-id="${x.id}">Fordern</button></div></div>`).join('')}` : '';
+  const open = talks.length ? `<h3>Gespräche (${talks.filter((t) => !['fertig', 'abbruch'].includes(t.stage)).length} von ${R.talks} offen)</h3>${talks.map((t) => row(w, t.p, t.stage === 'fertig' ? '✓' : t.stage === 'abbruch' ? '✕' : '›', TYPE[t.type] + (win && !['fertig', 'abbruch'].includes(t.stage) && t.type !== 'verlaengerung' ? ' · Frist bis Tag ' + t.deadline : '') + ' · ' + { verein: 'mit dem Verein', spieler: 'mit dem Spieler', abschluss: 'vor der Unterschrift', fertig: 'abgeschlossen', abbruch: 'gescheitert' }[t.stage], 'talk').replace('data-id="' + t.p + '"', 'data-id="' + t.id + '"')).join('')}` : '';
   const list = [];
   for (const id in w.players) {
     const p = w.players[id]; if (p.club === g.club || (search.pos !== 'alle' && p.pos !== search.pos) || (search.free && p.club !== null)) continue;
-    const v = API.scoutView(w, p.id), value = (v.value[0] + v.value[1]) / 2;
-    if (search.max && value > search.max) continue;
+    const v = API.scoutView(w, p.id), mid = (v.value[0] + v.value[1]) / 2, limit = search.price === 'budget' ? o.transferBudget : Number(search.price) || Infinity;
+    if (p.club !== null && mid > limit) continue;
     list.push({ v, score: (v.ab[0] + v.ab[1]) / 2 + (v.pot[0] + v.pot[1]) / 12 });
   }
   list.sort((a, b) => b.score - a.score || a.v.id - b.v.id);
-  const limits = [[0, 'jeder Preis'], [o.transferBudget, 'im Budget'], [2000, 'bis 2 Mio.'], [10000, 'bis 10 Mio.']];
+  const limits = [['budget', 'im Budget'], ['2000', 'bis 2 Mio.'], ['10000', 'bis 10 Mio.'], ['0', 'jeder Preis']];
   const found = `<h3>Spieler suchen</h3><nav class="chips">${POS.map((p) => `<button class="${search.pos === p ? 'on' : ''}" data-act="fpos" data-id="${p}">${p}</button>`).join('')}</nav>
-  <nav class="chips">${limits.map(([v, n]) => `<button class="${search.max === v ? 'on' : ''}" data-act="fmax" data-id="${v}">${n}</button>`).join('')}<button class="${search.free ? 'on' : ''}" data-act="ffree">nur vereinslose</button></nav>
+  <nav class="chips">${limits.map(([v, n]) => `<button class="${search.price === v ? 'on' : ''}" data-act="fmax" data-id="${v}">${n}</button>`).join('')}<button class="${search.free ? 'on' : ''}" data-act="ffree">nur vereinslose</button></nav>
   ${list.slice(0, 30).map(({ v }) => row(w, v.id, range(v.ab), `${v.age} J. · ${v.club === null ? 'vereinslos' : w.clubs[v.club].name} · ${worth(v.value)} · bekannt ${Math.round(v.knowledge * 100)} %`)).join('') || '<p class="card pad">Niemand gefunden.</p>'}`;
   const news = o.news.length ? `<h3>Ticker</h3><div class="card pad">${[...o.news].reverse().map((n) => `<p class="small">${esc(n.text)}</p>`).join('')}</div>` : '';
-  return head + cash + inbox + open + found + news;
+  return '<div class="market">' + head + cash + inbox + open + found + news + '</div>';
 }
 
 // Was man mit einem Spieler am Markt tun kann
@@ -63,7 +64,8 @@ export function playerActions(g, p) {
   if (win) {
     if (p.club === null) list.push(b('begin', 'Verpflichten', 'data-type="frei"'));
     else {
-      list.push(b('begin', 'Über Kauf verhandeln', 'data-type="kauf"'), b('begin', 'Leihe anfragen', 'data-type="leihe"'));
+      if (q.price !== null) list.push(b('begin', 'Über Kauf verhandeln', 'data-type="kauf"'));
+      list.push(b('begin', 'Leihe anfragen', 'data-type="leihe"'));
       if (q.release || p.release) list.push(b('begin', 'Klausel ziehen (' + money(q.release || p.release) + ')', 'data-type="klausel"'));
       if (win.type === 'winter' && p.until - w.year <= 1) list.push(b('begin', 'Vorvertrag', 'data-type="vorvertrag"'));
     }
@@ -79,7 +81,7 @@ export function foreignSheet(g, p, actions) {
   <div class="attrs">${show.map((i) => `<div><span>${names[i]}</span><i><u style="margin-left:${v.attributes[i][0]}%;width:${Math.max(2, v.attributes[i][1] - v.attributes[i][0])}%"></u></i><b class="r">${range(v.attributes[i])}</b></div>`).join('')}</div>${actions}`;
 }
 
-const field = (id, label, value, extra = '') => `<label>${label}<input id="${id}" type="number" min="0" inputmode="numeric" value="${Math.round(value)}" ${extra}></label>`;
+const field = (id, label, value, extra = '') => `<label>${label}<input id="${id}" type="text" inputmode="numeric" value="${Math.round(value)}" ${extra}></label>`;
 export function talkSheet(g, talkId, last, role) {
   const w = g.world, t = API.talks(w).find((x) => x.id === talkId), say = last ? `<p class="type ${last.ok ? '' : 'warn'}">${esc(last.text)}</p>` : '';
   if (!t || !w.players[t.p]) return `<div class="sheetbox"><header><span><b>Gespräch beendet</b></span><button data-act="close" aria-label="Schließen">✕</button></header>${say}</div>`;
@@ -92,7 +94,8 @@ export function talkSheet(g, talkId, last, role) {
       body = `<div class="form">${field('fee', 'Leihgebühr in Tsd.', l.fee)}${field('share', 'Gehaltsanteil in %', l.share * 100, 'max="100"')}${field('option', 'Kaufoption in Tsd. (0 = keine)', l.option || 0)}<label class="check"><input id="duty" type="checkbox"> Kaufpflicht</label></div><button class="main" data-act="bidloan">Anbieten</button>`;
     } else {
       const x = c || { now: base, rates: [], bonus: [], sellOn: 0 };
-      body = `${base ? `<p class="small">Preisvorstellung ${money(base)}</p>` : ''}<div class="form">${field('now', 'Sofort in Tsd.', x.now)}${field('rn', 'Anzahl Jahresraten (0–4)', x.rates.length, 'max="4"')}${field('rs', 'Je Rate in Tsd.', x.rates[0] || 0)}${field('ba', 'Bonus ab Einsätzen', x.bonus[0] ? x.bonus[0].apps : 20)}${field('bs', 'Bonus in Tsd. (0 = keiner)', x.bonus[0] ? x.bonus[0].sum : 0)}${field('so', 'Weiterverkauf in %', (x.sellOn || 0) * 100, 'max="40"')}</div><button class="main" data-act="bidclub">Anbieten</button>`;
+      const budget = API.overview(w).transferBudget;
+      body = `${base ? `<p class="small">Preisvorstellung ${money(base)} · euer Ablösebudget ${money(budget)}</p>` : ''}${base > budget ? '<p class="type warn">Das liegt über eurem Budget. Ohne Raten wird die Unterschrift an der Kasse scheitern.</p>' : ''}<div class="form">${field('now', 'Sofort in Tsd.', x.now)}${field('rn', 'Anzahl Jahresraten (0–4)', x.rates.length, 'max="4"')}${field('rs', 'Je Rate in Tsd.', x.rates[0] || 0)}${field('ba', 'Bonus ab Einsätzen', x.bonus[0] ? x.bonus[0].apps : 20)}${field('bs', 'Bonus in Tsd. (0 = keiner)', x.bonus[0] ? x.bonus[0].sum : 0)}${field('so', 'Weiterverkauf in %', (x.sellOn || 0) * 100, 'max="40"')}</div><button class="main" data-act="bidclub">Anbieten</button>`;
     }
     if (t.counter) body += `<p class="small">Gegenvorschlag: ${esc(terms(t.counter))}</p><button data-act="takecounter">Gegenvorschlag annehmen</button>`;
   } else if (t.stage === 'spieler') {
@@ -105,9 +108,11 @@ export function talkSheet(g, talkId, last, role) {
   } else if (t.stage === 'abschluss') {
     const c = t.contract;
     body = `<dl><dt>Ablöse</dt><dd>${esc(t.terms ? terms(t.terms) : 'keine')}</dd><dt>Gehalt</dt><dd>${money(c.wage)}</dd><dt>Handgeld / Berater</dt><dd>${money(c.signing)} / ${money(c.agent)}</dd><dt>Laufzeit</dt><dd>${c.years} Jahre</dd><dt>Rolle</dt><dd>${ROLE[c.role]}</dd></dl><button class="main" data-act="sign">Unterschreiben</button>${last && last.code === 'befund' ? '<button data-act="signanyway">Trotz Befund unterschreiben</button>' : ''}`;
-  } else body = `<p>${t.stage === 'fertig' ? 'Der Wechsel ist perfekt.' : 'Die Gespräche sind gescheitert.'}</p>`;
+  } else body = `<p>${t.stage === 'fertig' ? (t.type === 'verlaengerung' ? 'Der Vertrag ist verlängert.' : 'Der Wechsel ist perfekt.') : 'Die Gespräche sind gescheitert.'}</p>`;
   const dots = t.stage === 'verein' || t.stage === 'spieler' ? `<p class="small">Geduld: ${'●'.repeat(Math.max(0, t.patience[t.stage]))}${'○'.repeat(Math.max(0, 3 - t.patience[t.stage]))}</p>` : '';
   const steps = ['verein', 'spieler', 'abschluss'].map((s, i) => `<span class="${t.stage === s ? 'on' : ''}">${i + 1}. ${['Verein', 'Spieler', 'Abschluss'][i]}</span>`).join('');
   return `<div class="sheetbox"><header><span><b>${esc(p.n)}</b><small>${TYPE[t.type]} · Gespräch mit ${who}</small></span><button data-act="close" aria-label="Schließen">✕</button></header><p class="steps">${steps}</p>${say}${dots}${body}${t.stage !== 'fertig' && t.stage !== 'abbruch' ? '<button data-act="cancel-talk">Gespräch abbrechen</button>' : ''}</div>`;
 }
-export const number = (id) => { const e = document.getElementById(id); const v = e ? Number(e.value) : 0; return Number.isFinite(v) && v > 0 ? Math.round(v) : 0; };
+// Zahl aus einem Feld; Punkte sind Tausendertrenner. null = leer oder keine Zahl
+export const value = (id) => { const e = document.getElementById(id), t = e ? e.value.replace(/[\s.]/g, '').replace(',', '.') : ''; const v = Number(t); return t !== '' && Number.isFinite(v) && v >= 0 ? Math.round(v) : null; };
+export const number = (id) => value(id) || 0;

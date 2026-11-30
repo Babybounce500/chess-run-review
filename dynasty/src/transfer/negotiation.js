@@ -190,7 +190,8 @@ export function closeTalk(w, squads, t, options) {
   const now = pre ? 0 : loan ? loan.fee : terms.now + c.signing + c.agent;
   const later = pre ? c.signing + c.agent : loan ? (loan.duty ? loan.option + c.signing + c.agent : 0) : terms.rates.reduce((a, b) => a + b, 0) + terms.bonus.reduce((a, b) => a + b.sum * 0.5, 0);
   const wage = renewal ? Math.max(0, c.wage - p.wage) : loan ? p.wage * loan.share : c.wage;
-  const money = affordable(w, squads, t.buyer, { now, later, wage, fee: t.type === 'frei' || pre || renewal ? 0 : fee + (loan ? loan.option : 0), slot: renewal ? 0 : 1 });
+  const small = (renewal || t.type === 'frei') && now <= buyer.revenue * R.smallFee;
+  const money = affordable(w, squads, t.buyer, { now: small ? 0 : now, later, wage, fee: t.type === 'frei' || pre || renewal ? 0 : fee + (loan ? loan.option : 0), slot: renewal ? 0 : 1 });
   if (money) return no(money);
   // Der Verkäufer prüft noch einmal: Unter der Schmerzgrenze wird nie unterschrieben
   if (t.type === 'kauf') {
@@ -222,7 +223,7 @@ export function closeTalk(w, squads, t, options) {
   if (t.med === 2 && !anyway) return say('befund', 'befund', { injured: p.inj > 0 });
   if (renewal) {
     const before = worth(w, p);
-    sink(w, t.buyer, c.signing + c.agent); p.wage = c.wage; p.until = w.year + c.years;
+    sink(w, t.buyer, c.signing + c.agent); p.wage = c.wage; p.until = p.until - w.year <= 1 ? Math.max(p.until + 1, w.year + c.years) : w.year + c.years;
     if (c.release) p.release = c.release; else delete p.release;
     if (c.role !== 'ergaenzung') p.role = [c.role, w.year, m.window && win === 'winter' ? 1 : 0]; else delete p.role;
     delete p.upset;
