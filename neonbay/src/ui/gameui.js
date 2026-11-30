@@ -26,6 +26,10 @@ export function createGameUI({ onAnswer, onSkip, onAbortIntro }) {
   const $ = (id) => document.getElementById(id);
   const queue = [];
   let shown = null, opened = 0, appeared = 0, banT = 0, bubT = 0, card = null, carded = 0;
+  // Am Finger steht der Auftragstext nur kurz im Bild; Karte, Zeit und Balken bleiben.
+  const OBJ_SECONDS = 6, coarse = matchMedia('(pointer:coarse)');
+  let objKey = null, objT = 0;
+  document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#mapBox')) objT = OBJ_SECONDS; });
 
   // Am Finger folgt auf den Druck noch ein Klick an derselben Stelle. Er darf das gerade erschienene
   // Gespräch (oder die Karte) nicht sofort weiterblättern.
@@ -77,7 +81,11 @@ export function createGameUI({ onAnswer, onSkip, onAbortIntro }) {
     objective(g, me, yaw) {
       const box = $('objective');
       if (!g) { box.hidden = true; return; }
-      box.hidden = false; box.dataset.free = g.quest ? '' : '1';
+      const key = g.title + '|' + g.text;
+      if (key !== objKey) { objKey = key; objT = OBJ_SECONDS; }
+      const quiet = objT <= 0 && (coarse.matches || document.body.classList.contains('has-touch'));
+      const live = !!g.detail || !!g.bar || (g.time !== null && g.time !== undefined);
+      box.dataset.quiet = quiet ? '1' : ''; box.hidden = quiet && !live; box.dataset.free = g.quest ? '' : '1';
       text($('objTitle'), g.title); text($('objText'), g.text);
       const t = g.targets.find((q) => !q.noArrow);
       if (t) {
@@ -100,10 +108,11 @@ export function createGameUI({ onAnswer, onSkip, onAbortIntro }) {
     busy: () => !!card || queue.length > 0,
     tick(dt, playing) {
       if (!playing) return;
+      if (objT > 0) objT -= dt;
       if (banT > 0) { banT -= dt; if (banT <= 0) $('banner').hidden = true; }
       if (bubT > 0) { bubT -= dt; if (bubT <= 0) $('bubble').hidden = true; }
       nextCard();
     },
-    clear() { queue.length = 0; card = null; shown = null; banT = bubT = 0; for (const id of ['dialog', 'overlay', 'banner', 'bubble', 'count', 'intro', 'objective']) $(id).hidden = true; document.body.classList.remove('talking'); }
+    clear() { queue.length = 0; card = null; shown = null; banT = bubT = 0; objKey = null; for (const id of ['dialog', 'overlay', 'banner', 'bubble', 'count', 'intro', 'objective']) $(id).hidden = true; document.body.classList.remove('talking'); }
   };
 }

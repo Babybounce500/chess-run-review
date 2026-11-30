@@ -22,6 +22,11 @@ Vorlage: `../PLAN-NEON-BAY-STORY.md` (verbindlich).
 | story-browser-test | 117 von 117 |
 | perf-test (Intel HD 5500) | 32 von 32 |
 
+## Handy: Auftragstext (30.11.)
+- Am Touchgerät verschwindet der Auftragstext nach 6 s; Karte, Weg und Zielmarke bleiben. Zeit, Balken und Renn-Platz bleiben klein sichtbar.
+- Er erscheint wieder bei neuem Ziel oder Fortschritt und beim Antippen der Karte. Am Rechner unverändert.
+- story-browser-test 133/133, browser-test 88/88
+
 ## Abweichungen vom Drehbuch
 - Kein Motorrad; Kapitel 4 schaltet den Kleinwagen „Pfiffikus“ frei (im Drehbuch als Ersatz vorgesehen).
 - 1.1: Greta wartet beim ersten Treffen an der Promenade neben dem Start, danach steht sie am Hafenbüro.

@@ -1,5 +1,8 @@
 # Änderungsprotokoll
 
+## 2026-11-30 (Neon Bay Handy-Anzeige)
+- Auftragstext blendet sich am Handy nach 6 Sekunden aus; Karte antippen zeigt ihn wieder.
+
 ## 2026-11-30 (Neon-Minigolf)
 - Neues Spiel neonputt: 9 Bahnen, 1 bis 4 Spieler an einem Gerät, Soundtrack.
 

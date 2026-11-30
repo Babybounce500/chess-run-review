@@ -38,6 +38,8 @@ try {
   ok('während des Gesprächs steht die Welt', (await sim(p)).tick === tick);
   await press(p, 'Enter'); ok('Enter blättert weiter', (await text(p, '#who')) === 'Juno Falk');
   await p.click('#dlgSkip'); await sleep(300);
+  await sleep(9000);
+  ok('am Rechner bleibt der Auftrag stehen', await shown(p, '#objText'));
   ok('Überspringen beendet das Gespräch, nächstes Ziel', !(await sim(p)).talk && (await sim(p)).quest.step === 1 && (await text(p, '#objText')).includes('Wacht-Auto'));
   let s = await sim(p); await set(p, { player: { x: s.car.x - 0.3, z: s.car.z + 2.2 } }); await sleep(400); await press(p, 'KeyE');
   ok('Einsteigen erfüllt das Ziel', !!(await when(p, (s) => s.quest.step === 2, 'Ziel 3')));
@@ -135,6 +137,14 @@ try {
     await shot(m, 'H-' + name + '-ziel');
     const hud = await m.evaluate(() => { const box = (s) => { const e = document.querySelector(s); return e && e.getClientRects().length ? e.getBoundingClientRect() : null; }; const o = box('#objective'), bad = []; if (!o) return ['kein Ziel']; for (const s of ['#mapBox', '#btnPause', '#btnSound', '[data-act=jump]', '[data-act=sprint]', '#stickBase', '#gauge']) { const r = box(s); if (r && o.left < r.right - 1 && o.right > r.left + 1 && o.top < r.bottom - 1 && o.bottom > r.top + 1) bad.push(s); } if (o.left < -0.5 || o.right > innerWidth + 0.5) bad.push('breit'); return bad; });
     ok(name + ': Zielanzeige verdeckt keine Knöpfe', !hud.length, hud);
+    // Auftragstext verschwindet am Finger nach ein paar Sekunden, die Karte bleibt
+    ok(name + ': Auftragstext zuerst sichtbar', await shown(m, '#objText'));
+    await until(async () => !(await shown(m, '#objText')), 25000, 'Auftrag ausgeblendet');
+    ok(name + ': nach ein paar Sekunden ausgeblendet, Karte bleibt', !(await shown(m, '#objective')) && (await shown(m, '#mapBox')), await text(m, '#objective'));
+    await shot(m, 'H-' + name + '-ohne-ziel');
+    await m.tap('#mapBox'); await sleep(300);
+    ok(name + ': Karte antippen zeigt den Auftrag wieder', await shown(m, '#objText'));
+    await m.tap('#mapBox'); await sleep(200);
     await talkNear(m, 'greta', false); await sleep(200);
     ok(name + ': Knopf REDEN', await shown(m, '[data-act=talk]'));
     await m.tap('[data-act=talk]'); await sleep(350);
