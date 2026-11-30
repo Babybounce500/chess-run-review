@@ -124,6 +124,35 @@ try {
     clean(q, 'Parks'); await q.ctx.close();
     const m = await open({ width: 390, height: 844, hasTouch: true, isMobile: true }, '?test&park=gipfel'); ok('Handy: Parkwahl sichtbar und Snowboard-Anleitung', (await m.$eval('#helpStart', (e) => e.textContent)).includes('Backflip') && (await m.$$('[data-park]')).length === 3); await shot(m, '32-handy-gipfel'); await m.$eval('#btnTraining', (e) => e.scrollIntoView({ block: 'nearest' })); await m.tap('#btnTraining'); await sleep(800); await shot(m, '33-handy-gipfel-spiel'); clean(m, 'Handy Gipfel'); await m.ctx.close();
   }
+  console.log('Karriere, Geist, Zeitlupe');
+  {
+    const q = await open({ width: 1280, height: 720 });
+    const screen = () => q.evaluate(() => window.__game.screen()), car = () => q.evaluate(() => window.__game.career());
+    const drive = (frames) => q.evaluate((frames) => { const g = window.__game; g.freeze(true); g.input({ x: 1 }); g.step(90); for (let k = 0; k < frames; k += 100) { g.input({ jump: true }); g.step(20); g.input({}); g.step(2); g.input({ flip: true }); g.step(1); g.input({}); g.step(70); g.input({ x: k % 800 < 400 ? 1 : -1 }); g.step(7); } g.input({}); g.step(900); g.input(null); g.freeze(false); }, frames);
+    await q.click('#btnCareerOpen'); await sleep(300); await shot(q, '40-karriere');
+    ok('Karriere: nur der erste Auftritt ist offen', (await q.$$eval('[data-event]', (l) => l.map((b) => b.disabled))).join() === 'false,true,true,true,true,true,true,true,true');
+    await q.click('[data-event="d1"]'); await sleep(500); ok('Auftritt startet mit Zielanzeige', (await screen()) === 'play' && /Stern/.test(await q.$eval('#goalChip', (e) => e.textContent)), await q.$eval('#goalChip', (e) => e.textContent)); await shot(q, '41-auftritt');
+    await drive(5400); ok('Auftritt endet mit Sternen und Funken', await until(async () => (await screen()) === 'result', 8000) && (await car()).credits > 0 && /Funken/.test(await q.$eval('#resCareer', (e) => e.textContent)), [await car(), await q.$eval('#resCareer', (e) => e.textContent)]); await shot(q, '42-auftritt-ergebnis');
+    ok('Karriere zeichnet keinen Geist auf', (await q.evaluate(() => localStorage.getItem('kf_geist_dachviertel'))) === null);
+    await q.click('#btnCareer'); await sleep(200); await q.evaluate(() => window.__game.grant(2000)); await q.click('[data-tab="shop"]'); await q.click('[data-upgrade="pop"]'); await q.click('[data-look="glut"]'); await q.click('[data-look="neon"]'); await sleep(200); await shot(q, '43-werkstatt');
+    const c = await car(); ok('Werkstatt: kaufen und anlegen, gespeichert', c.upgrades.pop === 1 && c.outfit === 'glut' && c.deck === 'neon' && (await q.evaluate(() => JSON.parse(localStorage.getItem('kf_karriere')).outfit)) === 'glut', c);
+    await q.click('[data-tab="events"]'); await q.evaluate(() => { const p = JSON.parse(localStorage.getItem('kf_karriere')); for (const id of ['d1','d2','d3','h1','h2','h3','g1','g2']) p.stars[id] = 1; localStorage.setItem('kf_karriere', JSON.stringify(p)); }); await q.reload({ waitUntil: 'load' }); await q.waitForFunction(() => document.body.classList.contains('ready'));
+    await q.click('#btnCareerOpen'); await sleep(200); await q.$eval('[data-event="g3"]', (e) => e.scrollIntoView({ block: 'center' })); await q.click('[data-event="g3"]');
+    ok('Finale lädt den Snowpark mit Richteranzeige', await until(async () => (await st(q)).park === 'gipfel' && (await screen()) === 'play' && /Nyra/.test(await q.$eval('#goalChip', (e) => e.textContent)), 15000) && (await st(q)).mods.pop === 1, await st(q).then((x) => [x.park, x.mods])); await sleep(500); await shot(q, '44-finale');
+    await drive(5400); await until(async () => (await screen()) === 'result', 8000); ok('Finale zeigt die vier Richternoten', /Vielfalt/.test(await q.$eval('#resCareer', (e) => e.textContent)) && /Nyra/.test(await q.$eval('#resCareer', (e) => e.textContent))); await shot(q, '45-finale-ergebnis');
+    await q.click('#btnResultHome'); await sleep(200); await q.click('[data-park="dachviertel"]'); await until(async () => !(await q.evaluate(() => window.__game.loading())) && (await st(q)).park === 'dachviertel', 15000);
+    await q.click('#btnRun'); await sleep(200); ok('Erster Wertungslauf ohne Geist, ohne Werkstattwerte', (await q.evaluate(() => window.__game.ghost())) === null && (await st(q)).mods.pop === 0);
+    await drive(5400); await until(async () => (await screen()) === 'result', 8000); const first = (await st(q)).score;
+    ok('Bester Lauf wird als Geist gespeichert', first > 0 && (await q.evaluate(() => JSON.parse(localStorage.getItem('kf_geist_dachviertel')).score)) === first, first);
+    await q.click('#btnAgain'); await sleep(1500); const g = await q.evaluate(() => window.__game.ghost()); ok('Zweiter Lauf: Geist fährt mit', !!g && g.score >= 0 && g.tick > 30 && /Geist/.test(await q.$eval('#goalChip', (e) => e.textContent)), g); await shot(q, '46-geist');
+    await drive(5400); await until(async () => (await screen()) === 'result', 8000); ok('Der Geist erreicht genau die gespeicherte Punktzahl', (await q.evaluate(() => window.__game.ghost().score)) === first, [await q.evaluate(() => window.__game.ghost()), first]);
+    await q.click('#btnAgain'); await sleep(300); await place(q, { x: 15, y: 0, v: -11, state: 'ground' }); await until(async () => (await st(q)).p.state === 'air', 4000);
+    await q.keyboard.press('KeyJ'); ok('Großer Trick in der Höhe löst Zeitlupe aus', await until(async () => (await q.evaluate(() => window.__game.slow())) > 0, 3000)); await shot(q, '47-zeitlupe');
+    await q.keyboard.press('Escape'); await q.click('#optSlow'); await q.click('#optGhost'); await q.click('#btnRestart'); await sleep(400); ok('Zeitlupe und Geist abschaltbar', (await q.evaluate(() => window.__game.ghost())) === null && (await q.evaluate(() => localStorage.getItem('kf_opt_zeitlupe'))) === 'false');
+    clean(q, 'Karriere'); await q.ctx.close();
+    const m = await open({ width: 390, height: 844, hasTouch: true, isMobile: true }); await m.$eval('#btnCareerOpen', (e) => e.scrollIntoView({ block: 'nearest' })); await m.tap('#btnCareerOpen'); await sleep(300); await shot(m, '48-karriere-handy');
+    ok('Handy: Karriere passt in die Breite, Zurück erreichbar', await m.evaluate(() => document.querySelector('#career .card').getBoundingClientRect().right <= innerWidth + 0.5 && document.documentElement.scrollWidth <= innerWidth) && await m.$eval('#btnCareerBack', (e) => { e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return r.bottom <= innerHeight + 0.5 && r.top >= 0; })); clean(m, 'Karriere Handy'); await m.ctx.close();
+  }
   console.log('Offline');
   const o = await open({ width: 1280, height: 720 }, '');
   await o.evaluate(() => navigator.serviceWorker.ready); await until(() => o.evaluate(() => !!navigator.serviceWorker.controller), 30000);

@@ -64,6 +64,22 @@ dt { font-weight: 700; } dd { color: var(--soft); }
 .help td.key { font-weight: 800; } .help td.pts { text-align: right; color: var(--soft); }
 .help small { display: block; color: var(--soft); }
 @media (max-height: 460px) { #cue { top: 28%; font-size: 13px; } }
+#goalChip { position: fixed; z-index: 4; top: calc(58px + var(--top)); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 20px); background: var(--panel); border: 1px solid var(--gold); border-radius: 999px; padding: 4px 14px; font-size: 13px; font-weight: 700; text-align: center; pointer-events: none; font-variant-numeric: tabular-nums; }
+.wallet { color: var(--gold); font-weight: 800; }
+#careerBox { display: flex; flex-direction: column; gap: 8px; }
+#careerBox .row button[aria-pressed="true"], .looks button[aria-pressed="true"] { background: var(--mint); color: #12203a; }
+.careerBody { display: flex; flex-direction: column; gap: 6px; text-align: left; }
+.careerBody h3 { color: var(--mint); font-size: 14px; margin-top: 6px; }
+button.event { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; text-align: left; font-weight: 400; }
+button.event b { font-weight: 800; } button.event small { grid-column: 1 / -1; color: var(--soft); font-size: 12px; }
+button:disabled { opacity: 0.5; cursor: default; }
+.stars { color: var(--gold); letter-spacing: 2px; white-space: nowrap; }
+.looks { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
+.looks button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; font-size: 13px; }
+.looks i { width: 30px; height: 30px; border-radius: 50%; border: 2px solid rgba(255,255,255,.6); }
+.looks small { font-weight: 400; font-size: 11px; }
+#resCareer { font-size: 14px; } #resCareer .big { font-size: 22px; font-weight: 900; }
+@media (max-height: 460px) { #goalChip { top: calc(52px + var(--top)); font-size: 12px; } }
 label { display: flex; gap: 10px; align-items: center; min-height: 34px; }
 input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--mint); }
 

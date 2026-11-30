@@ -54,10 +54,10 @@ export const LESSONS = [
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 function rnd(s) { s.seed = (s.seed * 48271) % 2147483647; return s.seed / 2147483647; }
 
-export function createGame({ park = 'dachviertel', mode = 'run', seed = 7 } = {}) {
+export function createGame({ park = 'dachviertel', mode = 'run', seed = 7, mods = {} } = {}) {
   const P = PARKS[park];
   return {
-    park, mode, seed, tick: 0, time: mode === 'run' ? C.RUN_TIME : 0, over: false, score: 0,
+    park, mode, seed, mods: { push: mods.push || 0, pop: mods.pop || 0, balance: mods.balance || 0, spin: mods.spin || 0 }, tick: 0, time: mode === 'run' ? C.RUN_TIME : 0, over: false, score: 0,
     p: { x: P.start, y: height(P, P.start), v: 0, vx: 0, vy: 0, state: 'ground', face: 1, charge: 0, air: 0, rot: 0, spinArmed: false, flip: null, grab: null, rail: -1, bal: 0, balV: 0, hold: 0, bail: 0, takeoffX: 0, lastRail: -1, vertAir: false, spine: null },
     combo: { items: [], grace: 0 }, used: {}, letters: P.letters.map(() => false), lesson: 0, goals: {},
     stats: { bestCombo: 0, bestMult: 0, spin360: false, longRail: 0, gap: false, transfer: 0, flips: 0, grabs: 0, spins: 0, vert: 0, grindTime: 0, manualTime: 0, bails: 0 },
@@ -96,7 +96,7 @@ function takeoff(s, vx, vy, vert) {
   s.combo.grace = 0;
 }
 function pop(s, theta) {
-  const p = s.p, power = C.POP + C.POP_CHARGE * clamp(p.charge / C.CHARGE_TIME, 0, 1);
+  const p = s.p, power = C.POP + 0.22 * s.mods.pop + C.POP_CHARGE * clamp(p.charge / C.CHARGE_TIME, 0, 1);
   if (Math.abs(theta) > C.VERT * 0.8) takeoff(s, -Math.sign(theta) * 0.9, Math.max(0, p.v * Math.sin(theta)) * 0.95 + power * 0.7, true);
   else takeoff(s, p.v * Math.cos(theta), p.v * Math.sin(theta) + power, false);
   emit(s, 'pop');
@@ -104,8 +104,8 @@ function pop(s, theta) {
 const tip = (s) => (rnd(s) < 0.5 ? -1 : 1) * (0.25 + rnd(s) * 0.15);   // erster Kipp-Stoß
 function balance(s, inX, dt) {
   const p = s.p; p.hold += dt;
-  if (s.tick % 18 === 0) p.balV += (rnd(s) - 0.5) * (0.9 + Math.min(1.2, p.hold * 0.35));
-  p.balV += (p.bal * (1.8 + p.hold * 0.4) + inX * 3.4) * dt;
+  if (s.tick % 18 === 0) p.balV += (rnd(s) - 0.5) * (0.9 + Math.min(1.2, p.hold * 0.35)) * (1 - 0.14 * s.mods.balance);
+  p.balV += (p.bal * (1.8 + p.hold * 0.4) * (1 - 0.1 * s.mods.balance) + inX * 3.4) * dt;
   p.balV *= 1 - 1.4 * dt;
   p.bal += p.balV * dt;
   return Math.abs(p.bal) < 1;
@@ -131,7 +131,7 @@ export function step(s, input) {
     const theta = Math.atan(slope(P, p.x)), manual = p.state === 'manual';
     p.v -= C.G * Math.sin(theta) * dt;
     p.v -= Math.sign(p.v) * Math.min(Math.abs(p.v), (manual ? sport.roll * 1.6 : sport.roll) * dt);
-    if (!manual && Math.abs(ix) > 0.15 && Math.abs(theta) < 0.5 && !(p.v * ix > 0 && Math.abs(p.v) >= C.PUSH_MAX)) p.v += ix * C.PUSH * (p.v * ix < 0 ? 1.6 : 1) * dt;
+    if (!manual && Math.abs(ix) > 0.15 && Math.abs(theta) < 0.5 && !(p.v * ix > 0 && Math.abs(p.v) >= C.PUSH_MAX + 0.4 * s.mods.push)) p.v += ix * (C.PUSH + 0.6 * s.mods.push) * (p.v * ix < 0 ? 1.6 : 1) * dt;
     // Pumpen: auf Schrägen „runter“ halten, während es bergab geht
     if (!manual && iy < -0.5 && Math.abs(theta) > 0.2 && p.v * Math.sin(theta) < 0) p.v += Math.sign(p.v) * C.PUMP * dt;
     p.v = clamp(p.v, -C.VMAX, C.VMAX);
@@ -195,7 +195,7 @@ export function step(s, input) {
     // Drehen erst, wenn die Richtung in der Luft neu gedrückt wurde (sonst dreht man beim Anschieben aus Versehen)
     if (xPressed) p.spinArmed = true;
     if (Math.abs(ix) <= 0.4) p.spinArmed = false;
-    if (p.spinArmed) p.rot += ix * sport.spin * dt;
+    if (p.spinArmed) p.rot += ix * sport.spin * (1 + 0.07 * s.mods.spin) * dt;
     else if (p.rot !== 0) { const off = p.rot - Math.round(p.rot / 180) * 180; if (Math.abs(off) < C.SPIN_TOL) p.rot -= Math.sign(off) * Math.min(Math.abs(off), 200 * dt); }
     if (flipDown && !p.flip && !p.grab) p.flip = { name: pick(sport.flips, iy), t: 0, done: false };
     if (p.flip && !p.flip.done) { p.flip.t += dt; if (p.flip.t >= sport.flipTime) { p.flip.done = true; addTrick(s, p.flip.name); s.stats.flips++; } }

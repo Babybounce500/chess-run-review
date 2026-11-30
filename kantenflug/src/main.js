@@ -4,6 +4,10 @@ import { createView } from './view/view.js';
 import { createControls } from './ui/controls.js';
 import { createAudio } from './ui/audio.js';
 import { buildHelp } from './ui/help.js';
+import { EVENTS, JUDGES, RIVALS, LOOKS, checkProfile, settle, progressText, targetText } from './sim/career.js';
+import { tidy, record, player, checkGhost, VERSION as GHOST } from './sim/replay.js';
+import { buildCareer, stars } from './ui/career-ui.js';
+import { slope, height } from './sim/park.js';
 import { PARKS, PARK_ORDER, railY } from './sim/park.js';
 
 const $ = (id) => document.getElementById(id);
@@ -34,6 +38,18 @@ function start(view) {
   const controls = createControls({ stick: $('stickZone'), knob: $('knob'), buttons: [...document.querySelectorAll('[data-key]')] });
   let state = createGame({ park: parkId, mode: 'training' }), loading = false, screen = 'start', acc = 0, last = performance.now(), frozen = false, virtual = null, toastTime = 0, padMenu = false;
   let prev = { x: state.p.x, y: state.p.y };
+  // Karriere, Geisterfahrer, Zeitlupe
+  const profile = checkProfile(store.get('karriere', null));
+  let event = null, careerTab = 'events', recording = null, ghost = null, slow = 0;
+  const options = { ghost: store.get('opt_geist', true) !== false, slow: store.get('opt_zeitlupe', true) !== false };
+  const myStyle = () => ({ outfit: LOOKS.outfit.find((i) => i.id === profile.outfit).color, deck: LOOKS.deck.find((i) => i.id === profile.deck).color });
+  const saveProfile = () => store.set('karriere', profile);
+  function career() { buildCareer($('careerBox'), profile, { tab: careerTab, onTab: (id) => { careerTab = id; career(); }, onStart: startEvent, onChange: () => { saveProfile(); view.style(myStyle()); career(); } }); }
+  async function startEvent(id) {
+    const e = EVENTS.find((q) => q.id === id); if (!e || loading) return;
+    if (parkId !== e.park) await choose(e.park);
+    begin('run', e);
+  }
   const touchDevice = matchMedia('(pointer: coarse)').matches;
   if (touchDevice) document.body.classList.add('touch');
   addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') document.body.classList.add('touch'); }, true);
@@ -54,7 +70,7 @@ function start(view) {
   function refresh() {
     help();
     controls.setEnabled(screen === 'play');
-    show('start', screen === 'start'); show('menu', screen === 'menu'); show('result', screen === 'result'); show('hud', screen === 'play' || screen === 'menu'); show('touch', screen === 'play');
+    show('start', screen === 'start'); show('menu', screen === 'menu'); show('result', screen === 'result'); show('career', screen === 'career'); if (screen === 'career') career(); $('optGhost').checked = options.ghost; $('optSlow').checked = options.slow; show('hud', screen === 'play' || screen === 'menu'); show('touch', screen === 'play');
     const mine = saved[parkId];
     text('bestStart', mine.best ? 'Bestwert hier: ' + num(mine.best) : ''); goalList($('goalsStart'), mine.goals); goalList($('goalsMenu'), { ...mine.goals, ...state.goals });
     for (const b of document.querySelectorAll('[data-park]')) b.setAttribute('aria-pressed', String(b.dataset.park === parkId));
@@ -67,7 +83,18 @@ function start(view) {
     loading = true; parkId = id; store.set('park', id); refresh();
     await view.load(id); state = createGame({ park: id, mode: 'training' }); prev = { x: state.p.x, y: state.p.y }; view.snap(); loading = false; refresh();
   }
-  function begin(mode) { if (loading) return; audio.unlock(); state = createGame({ park: parkId, mode, seed: 1 + Math.floor(Math.random() * 100000) }); prev = { x: state.p.x, y: state.p.y }; view.snap(); toast(mode === 'run' ? 'Los! 90 Sekunden' : 'Training: folge den Hinweisen'); go('play'); }
+  function begin(mode, forEvent = null) {
+    if (loading) return; audio.unlock(); event = forEvent; slow = 0;
+    const seed = 1 + Math.floor(Math.random() * 100000);
+    state = createGame({ park: parkId, mode, seed, mods: event ? profile.upgrades : {} }); prev = { x: state.p.x, y: state.p.y };
+    // Aufgezeichnet und gejagt wird nur der freie Wertungslauf (gleiche Werte für alle Läufe)
+    const free = mode === 'run' && !event; recording = free ? { seed, inputs: [] } : null;
+    const best = free && options.ghost ? checkGhost(store.get('geist_' + parkId, null)) : null;
+    ghost = null;
+    if (best) { const s = createGame({ park: parkId, mode: 'run', seed: best.seed }); ghost = { s, prev: { x: s.p.x, y: s.p.y }, next: player(best.inputs), score: best.score }; }
+    view.style(myStyle()); view.snap();
+    toast(event ? event.title + ': ' + targetText(event) : mode === 'run' ? (ghost ? 'Los! Jag deinen besten Lauf' : 'Los! 90 Sekunden') : 'Training: folge den Hinweisen', event ? 3.5 : 1.8); go('play');
+  }
   function toast(msg, seconds = 1.8) { $('toast').textContent = msg; show('toast', true); toastTime = seconds; }
 
   function handle(e) {
@@ -81,13 +108,27 @@ function start(view) {
       const mine = saved[state.park], record = state.score > mine.best; if (record) { mine.best = state.score; store.set('best_' + state.park, mine.best); }
       for (const id of Object.keys(state.goals)) mine.goals[id] = true; store.set('ziele_' + state.park, mine.goals);
       text('resScore', num(state.score) + (record ? ' – neuer Bestwert!' : '')); text('resCombo', 'Beste Kombo: ' + num(state.stats.bestCombo) + ' · Faktor ×' + Math.max(1, state.stats.bestMult) + ' · Stürze: ' + state.stats.bails);
-      goalList($('goalsResult'), state.goals); go('result');
+      goalList($('goalsResult'), state.goals);
+      if (recording && recording.inputs.length) { const old = checkGhost(store.get('geist_' + state.park, null)); if (state.score > 0 && (!old || state.score >= old.score)) store.set('geist_' + state.park, { v: GHOST, seed: recording.seed, score: state.score, inputs: recording.inputs }); recording = null; }
+      showCareerResult(); go('result');
     }
   }
+  function showCareerResult() {
+    show('resCareer', !!event); $('btnAgain').textContent = event ? 'Auftritt wiederholen' : 'Noch einmal'; show('btnCareer', !!event);
+    if (!event) return;
+    const r = settle(profile, event, state); saveProfile();
+    const lines = [stars(r.stars) + (r.stars ? '  Geschafft!' : '  Noch nicht geschafft'), '+' + r.earned + ' Funken (jetzt ' + profile.credits + ')'];
+    if (r.marks) lines.push(...JUDGES.map((j, i) => j + ': ' + String(r.marks[i]).replace('.', ',') + '  (' + RIVALS[event.rival] + ' ' + event.marks[i] + ')'), 'Gesamt ' + String(r.value).replace('.', ',') + ' gegen ' + String(r.rival).replace('.', ','));
+    $('resCareer').replaceChildren(...lines.map((t, i) => { const d = document.createElement('div'); d.textContent = t; if (i === 0) d.className = 'stars big'; return d; }));
+  }
   function tick() {
-    const input = virtual || controls.read();
+    const input = tidy(virtual || controls.read());
     prev = { x: state.p.x, y: state.p.y };
+    if (recording && !state.over) record(recording.inputs, input);
     step(state, input);
+    if (ghost && !ghost.s.over) { const next = ghost.next(); ghost.prev = { x: ghost.s.p.x, y: ghost.s.p.y }; if (next) step(ghost.s, next); }
+    // Zeitlupe bei großen Tricks in großer Höhe (ändert nur das Tempo der Darstellung)
+    if (options.slow && state.events.some((e) => e.type === 'trick' && /Spin (360|540|720)|flip|Cork/i.test(e.name)) && state.p.state === 'air' && state.p.y - height(PARKS[state.park], state.p.x) > 2.4) slow = 0.7;
     for (const e of state.events) handle(e);
   }
   function hud() {
@@ -97,23 +138,29 @@ function start(view) {
     if (items.length) { text('comboNames', items.slice(-4).map((i) => i.name).join(' + ') + (items.length > 4 ? ' …' : '')); text('comboPoints', num(comboPoints(state)) + ' × ' + mult(state)); }
     const balancing = p.state === 'grind' || p.state === 'manual'; show('balance', balancing); if (balancing) $('balanceDot').style.left = 50 + Math.max(-1, Math.min(1, p.bal)) * 48 + '%';
     const cue = railCue(); show('cue', !!cue); if (cue) text('cue', cue);
+    show('goalChip', !!event || !!ghost);
+    if (event) text('goalChip', progressText(event, state)); else if (ghost) { const d = state.score - ghost.s.score; text('goalChip', 'Geist: ' + num(ghost.s.score) + (d >= 0 ? '  (du +' + num(d) + ')' : '  (du ' + num(d) + ')')); }
     show('lesson', training && screen === 'play');
     if (training) text('lesson', state.lesson < LESSONS.length ? (state.lesson + 1) + '/' + LESSONS.length + ' · ' + LESSONS[state.lesson].text : 'Alles gelernt. Fahr frei oder starte im Menü den Wertungslauf.');
   }
   function frame() {
     const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now;
-    if (screen === 'play' && !frozen) { acc += dt; let n = 0; while (acc >= DT - 1e-4 && n < 6 && screen === 'play') { tick(); acc = Math.max(0, acc - DT); n++; } if (n === 6) acc = 0; }
-    const menu = controls.menuPressed(); if (menu && !padMenu) { if (screen === 'play') go('menu'); else if (screen === 'menu') go('play'); else if (screen === 'start') begin('run'); else begin('run'); } padMenu = menu;
+    if (screen === 'play' && !frozen) { if (slow > 0) slow -= dt; acc += dt * (slow > 0 ? 0.45 : 1); let n = 0; while (acc >= DT - 1e-4 && n < 6 && screen === 'play') { tick(); acc = Math.max(0, acc - DT); n++; } if (n === 6) acc = 0; }
+    const menu = controls.menuPressed(); if (menu && !padMenu) { if (screen === 'play') go('menu'); else if (screen === 'menu') go('play'); else if (screen === 'career') go('start'); else begin('run', screen === 'result' ? event : null); } padMenu = menu;
     if (toastTime > 0 && screen === 'play' && (toastTime -= dt) <= 0) show('toast', false);
     audio.grind(screen === 'play' && state.p.state === 'grind');
-    view.draw(state, prev, screen === 'play' && !frozen ? Math.min(1, acc / DT) : 1, screen === 'menu' ? 0 : dt);
+    view.draw(state, prev, screen === 'play' && !frozen ? Math.min(1, acc / DT) : 1, screen === 'menu' ? 0 : dt * (slow > 0 ? 0.45 : 1), ghost && screen !== 'start' && screen !== 'career' ? ghost : null, slow > 0);
     hud(); requestAnimationFrame(frame);
   }
   for (const b of document.querySelectorAll('[data-park]')) b.onclick = () => choose(b.dataset.park);
   $('btnRun').onclick = () => begin('run'); $('btnTraining').onclick = () => begin('training');
   $('btnMenu').onclick = () => go('menu'); $('btnResume').onclick = () => go('play');
-  $('btnRestart').onclick = () => begin(state.mode); $('btnHome').onclick = () => { show('toast', false); go('start'); };
-  $('btnAgain').onclick = () => begin('run'); $('btnResultHome').onclick = () => { show('toast', false); go('start'); };
+  $('btnRestart').onclick = () => begin(state.mode, event);
+  $('btnCareerOpen').onclick = () => { audio.unlock(); careerTab = 'events'; go('career'); };
+  $('btnCareerBack').onclick = () => go('start'); $('btnCareer').onclick = () => { show('toast', false); careerTab = 'events'; go('career'); };
+  $('optGhost').onchange = (e) => { options.ghost = e.target.checked; store.set('opt_geist', options.ghost); if (!options.ghost) ghost = null; };
+  $('optSlow').onchange = (e) => { options.slow = e.target.checked; store.set('opt_zeitlupe', options.slow); if (!options.slow) slow = 0; }; $('btnHome').onclick = () => { show('toast', false); event = null; ghost = null; recording = null; go('start'); };
+  $('btnAgain').onclick = () => begin('run', event); $('btnResultHome').onclick = () => { show('toast', false); event = null; ghost = null; go('start'); };
   $('optSound').onchange = (e) => { audio.set(e.target.checked); };
   addEventListener('keydown', (e) => { if (e.repeat) return; if (e.code === 'Escape' || e.code === 'KeyP') { if (screen === 'play') go('menu'); else if (screen === 'menu') go('play'); } });
   document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play') go('menu'); last = performance.now(); });
@@ -136,7 +183,8 @@ function start(view) {
     freeze(v) { frozen = !!v; acc = 0; last = performance.now(); },
     step(n = 1) { for (let k = 0; k < n && screen === 'play'; k++) tick(); },
     place(extra) { Object.assign(state.p, extra); prev = { x: state.p.x, y: state.p.y }; view.snap(); },
-    set(extra) { Object.assign(state, extra); }
+    set(extra) { Object.assign(state, extra); },
+    career: () => JSON.parse(JSON.stringify(profile)), grant(n) { profile.credits += n; saveProfile(); if (screen === 'career') career(); }, ghost: () => (ghost ? { x: ghost.s.p.x, score: ghost.s.score, tick: ghost.s.tick } : null), slow: () => slow
   };
   if (!params.has('nosw') && !params.has('test') && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }

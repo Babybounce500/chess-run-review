@@ -1,5 +1,8 @@
 # Änderungsprotokoll
 
+## 2026-11-29 (Kantenflug Karriere)
+- Kantenflug: Karriere mit Werkstatt und Rivalen, Geisterfahrer, Zeitlupe.
+
 ## 2026-11-29 (Kantenflug Parks)
 - Kantenflug: zwei neue Parks, Hafendocks (Skate) und Gipfelrinne (Snowboard).
 

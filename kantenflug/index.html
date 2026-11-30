@@ -24,6 +24,7 @@
     <button id="btnMenu" type="button">Menü</button>
   </header>
   <p id="lesson" hidden></p>
+  <p id="goalChip" hidden></p>
   <p id="toast" hidden></p>
   <p id="cue" hidden></p>
   <div id="combo" hidden><span id="comboNames"></span><b id="comboPoints"></b></div>
@@ -47,10 +48,19 @@
     <p>Tricks, Grinds, Kombos: Punkte zählen erst bei sauberer Landung.</p>
     <div class="parks" role="group" aria-label="Park wählen"><button type="button" data-park="dachviertel">Dachviertel<small>Einstieg</small></button><button type="button" data-park="hafen">Hafendocks<small>Fortgeschritten</small></button><button type="button" data-park="gipfel">Gipfelrinne<small>Snowboard · Profi</small></button></div>
     <p id="parkInfo" class="quiet"></p>
-    <div class="row"><button id="btnRun" type="button" class="primary">Wertungslauf</button><button id="btnTraining" type="button">Training</button></div>
+    <button id="btnCareerOpen" type="button" class="primary">Karriere</button>
+    <div class="row"><button id="btnRun" type="button">Wertungslauf</button><button id="btnTraining" type="button">Training</button></div>
     <p id="bestStart" class="quiet"></p>
     <details id="helpStartBox"><summary>Steuerung, Tricks und Kombos</summary><div id="helpStart"></div></details>
     <details><summary>Ziele</summary><ul id="goalsStart" class="goals"></ul></details>
+  </div>
+</section>
+
+<section id="career" class="screen" hidden>
+  <div class="card">
+    <h2>Karriere</h2>
+    <div id="careerBox"></div>
+    <button id="btnCareerBack" type="button">Zurück</button>
   </div>
 </section>
 
@@ -61,6 +71,8 @@
     <details id="helpMenuBox" open><summary>Steuerung, Tricks und Kombos</summary><div id="helpMenu"></div></details>
     <details><summary>Ziele</summary><ul id="goalsMenu" class="goals"></ul></details>
     <label><input id="optSound" type="checkbox"> Töne</label>
+    <label><input id="optGhost" type="checkbox"> Geisterfahrer (bester Wertungslauf)</label>
+    <label><input id="optSlow" type="checkbox"> Zeitlupe bei großen Tricks</label>
     <div class="row"><button id="btnRestart" type="button">Neu starten</button><button id="btnHome" type="button">Startseite</button></div>
   </div>
 </section>
@@ -70,8 +82,9 @@
     <h2>Lauf beendet</h2>
     <p class="big" id="resScore">0</p>
     <p id="resCombo" class="quiet"></p>
+    <div id="resCareer" hidden></div>
     <ul id="goalsResult" class="goals"></ul>
-    <div class="row"><button id="btnAgain" type="button" class="primary">Noch einmal</button><button id="btnResultHome" type="button">Startseite</button></div>
+    <div class="row"><button id="btnAgain" type="button" class="primary">Noch einmal</button><button id="btnCareer" type="button" hidden>Zur Karriere</button><button id="btnResultHome" type="button">Startseite</button></div>
   </div>
 </section>
 

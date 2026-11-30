@@ -18,7 +18,7 @@ function joint(a, b, l1, l2, bend, out) {
   return out.copy(a).addScaledVector(dir, t).addScaledVector(side, h);
 }
 
-export function createRider(sport = 'skate') {
+export function createRider(sport = 'skate', style = {}) {
   const snow = sport === 'snow';
   const root = new THREE.Group(), spin = new THREE.Group(), tilt = new THREE.Group(), board = new THREE.Group(), body = new THREE.Group();
   tilt.scale.setScalar(1.22); root.add(tilt); tilt.add(spin); spin.add(board, body);
@@ -55,7 +55,12 @@ export function createRider(sport = 'skate') {
   legs.forEach((l) => { const s = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.1, 0.15), shoe); const b = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.035, 0.16), sole); b.position.y = -0.055; l.foot.add(s, b); body.add(l.foot); });
   const arms = [-1, 1].map(() => ({ up: limb(body, 0.075, hoodie), low: limb(body, 0.06, hoodie), hand: new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), skin) }));
   arms.forEach((a) => body.add(a.hand));
+  // Farben aus der Werkstatt
+  if (style.outfit !== undefined && style.outfit !== null) { hoodie.color.set(style.outfit); hoodie.emissive.set(style.outfit).multiplyScalar(0.3); hoodieDark.color.set(style.outfit).multiplyScalar(0.7); hoodieDark.emissive.set(style.outfit).multiplyScalar(0.12); }
+  if (style.deck !== undefined && style.deck !== null) board.traverse((o) => { if (o.isMesh && o.material !== wheel && o.material !== metal && o.material !== sole) { o.material = o.material.clone(); o.material.color.set(style.deck); o.material.emissive.set(style.deck).multiplyScalar(0.25); } });
   root.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
+  // Geisterfahrer: durchscheinend und hellblau
+  if (style.ghost) root.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.34; o.material.depthWrite = false; o.material.color.set(0x9fe8ff); if (o.material.emissive) o.material.emissive.set(0x2a6a8a); } });
 
   const V = () => new THREE.Vector3();
   const pose = { crouch: 0, lean: 0, arm: 0, grab: 0 };

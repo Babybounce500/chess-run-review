@@ -11,6 +11,14 @@ Am 29.11.2026 auf Wunsch des Nutzers zum Testen veröffentlicht. Etappen 2 bis 4
 - Schwächen: Punkteziele der neuen Parks sind ungespielt und geschätzt (18.000/45.000, 25.000/65.000); die neuen Orte haben
   einfache gemalte Hintergründe; Backflip muss spätestens 0,22 s nach dem Absprung kommen (bei kleinen Sprüngen knapp)
 
+## Karriere (30.11.)
+- 9 Auftritte in Reihenfolge (je Park Punktelauf, Auftragsfahrt, Finale gegen erfundene Rivalen mit vier Richternoten), 27 Sterne
+- Werkstatt: vier Werte in drei Stufen (wirken nur in der Karriere), Kleidung und Brett in Farben
+- Geisterfahrer: bester Wertungslauf je Park wird aus den Eingaben nachgefahren; Zeitlupe bei großen Tricks; Publikum jubelt
+- Tests: sim-test 84/84, career-test 32/32, Browser 78/78
+- Ungeprüft: Stern-Schwellen und Richternoten sind geschätzt (ein einfacher Testfahrer erreicht im Dachviertel rund 6.000 Punkte);
+  Kein Geist-Duell gegen Freunde; die Zeitlupe verlangsamt auch die Laufuhr sichtbar (die gefahrene Zeit bleibt gleich)
+
 ## Starten
 `node server.js`, dann http://localhost:5000
 

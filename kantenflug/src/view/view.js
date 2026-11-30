@@ -46,9 +46,10 @@ const PAINT = {
 export async function createView(canvas, parkId = 'dachviertel') {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  let current = await buildScene(renderer, canvas, parkId);
+  let current = await buildScene(renderer, canvas, parkId), style = {};
   return {
-    async load(id) { const next = await buildScene(renderer, canvas, id); current.dispose(); current = next; },
+    async load(id) { const next = await buildScene(renderer, canvas, id); current.dispose(); current = next; current.style(style); },
+    style(next) { style = next; current.style(next); },
     draw: (...a) => current.draw(...a), event: (...a) => current.event(...a), resize: () => current.resize(), snap: () => current.snap(), info: () => current.info(), project: (x, y) => current.project(x, y)
   };
 }
@@ -72,6 +73,7 @@ async function buildScene(renderer, canvas, parkId) {
     return canvasTexture(w, h, (PLACES[park.theme] && PLACES[park.theme][name]) || PAINT[name]);
   }
   // Ebenen: weit hinten, wiederholt sich über die ganze Parkbreite
+  let crowd = null, cheer = 0;
   async function layer(name, z, y, hWorld, w, h, repeatEvery) {
     const tex = await layerTexture(name, w, h), width = 220; tex.wrapS = THREE.RepeatWrapping;
     const aspect = tex.image.width / tex.image.height; // Der Himmel wird einmal über die ganze Breite gespannt (sonst gäbe es mehrere Sonnen und Nähte)
@@ -80,6 +82,7 @@ async function buildScene(renderer, canvas, parkId) {
     // Zuschauer abdunkeln, damit sich der Fahrer abhebt
     if (name === 'publikum') m.material.color.set(look.crowd);
     m.position.set(park.length / 2, y + hWorld / 2, z); m.renderOrder = -100 + z; scene.add(m);
+    if (name === 'publikum') crowd = { mesh: m, y: m.position.y };
   }
   await layer('himmel', -90, -34, 90, 2048, 840);
   await layer('fern', -55, -9, 24, 2048, 512);
@@ -140,7 +143,12 @@ async function buildScene(renderer, canvas, parkId) {
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, fog: false })); sp.position.set(l.x, l.y, 0.2); sp.scale.set(0.95, 0.95, 1); scene.add(sp); return sp;
   });
 
-  const rider = createRider(park.sport || 'skate'); scene.add(rider.root);
+  const sportName = park.sport || 'skate';
+  let rider = createRider(sportName), styleKey = '';
+  scene.add(rider.root);
+  const drop = (node) => { scene.remove(node); node.traverse((o) => { if (o.geometry) o.geometry.dispose(); for (const m of [].concat(o.material || [])) m.dispose(); }); };
+  function style(next) { const key = JSON.stringify(next || {}); if (key === styleKey) return; styleKey = key; drop(rider.root); rider = createRider(sportName, next || {}); scene.add(rider.root); }
+  const shadowRider = createRider(sportName, { ghost: true }); shadowRider.root.visible = false; scene.add(shadowRider.root);
   const shadowTex = canvasTexture(64, 64, (g) => { const q = g.createRadialGradient(32, 32, 2, 32, 32, 30); q.addColorStop(0, 'rgba(0,0,0,.6)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); });
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.1), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })); scene.add(shadow);
   // Funken
@@ -157,11 +165,15 @@ async function buildScene(renderer, canvas, parkId) {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5, Math.sqrt(1300000 / (w * h))));
     renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
   }
-  function draw(s, prev, alpha, dt) {
+  function draw(s, prev, alpha, dt, ghost, slow) {
     t += dt;
     const p = s.p, jump = Math.abs(p.x - prev.x) > 2;
     const x = jump ? p.x : prev.x + (p.x - prev.x) * alpha, y = jump ? p.y : prev.y + (p.y - prev.y) * alpha;
     rider.update(s, x, y, Math.atan(slope(park, x)), dt, t);
+    shadowRider.root.visible = !!ghost;
+    if (ghost) { const g = ghost.s.p, jumpG = Math.abs(g.x - ghost.prev.x) > 2, gx = jumpG ? g.x : ghost.prev.x + (g.x - ghost.prev.x) * alpha, gy = jumpG ? g.y : ghost.prev.y + (g.y - ghost.prev.y) * alpha; shadowRider.update(ghost.s, gx, gy, Math.atan(slope(park, gx)), dt, t); shadowRider.root.position.z = -0.6; }
+    // Das Publikum springt nach großen Kombos
+    if (crowd) { cheer = Math.max(0, cheer - dt); crowd.mesh.position.y = crowd.y + (cheer > 0 ? Math.abs(Math.sin(t * 11)) * 0.28 * Math.min(1, cheer) : Math.abs(Math.sin(t * 2.2)) * 0.03); }
     const ground = height(park, x); shadow.position.set(x, ground + 0.03, 0); shadow.rotation.set(-Math.PI / 2, 0, 0); shadow.rotation.order = 'ZXY'; shadow.rotation.z = Math.atan(slope(park, x)); shadow.material.opacity = Math.max(0.15, 1 - (y - ground) * 0.25);
     letters.forEach((l, i) => { l.visible = !s.letters[i]; l.position.y = park.letters[i].y + Math.sin(t * 3 + i) * 0.1; });
     if (p.state === 'grind') burst(x - p.face * 0.3, y + 0.05, 2, 2.4);
@@ -170,7 +182,7 @@ async function buildScene(renderer, canvas, parkId) {
     sparkGeo.attributes.position.needsUpdate = true;
     // Kamera: schaut voraus, zoomt bei Höhe heraus, im Hochformat weiter weg
     const aspect = camera.aspect, high = Math.max(0, y - 2.5);
-    const wantD = (aspect >= 1.3 ? 13.5 : aspect >= 0.9 ? 17 : 23) + high * 0.9 + Math.abs(p.v) * 0.12;
+    const wantD = (aspect >= 1.3 ? 13.5 : aspect >= 0.9 ? 17 : 23) + high * 0.9 + Math.abs(p.v) * 0.12 - (slow ? 3 : 0);
     const halfW = Math.tan(camera.fov * Math.PI / 360) * wantD * aspect;
     const wantX = Math.max(halfW - 3.5, Math.min(park.length - halfW + 3.5, x + Math.max(-2.5, Math.min(2.5, (p.state === 'air' ? p.vx : p.v) * 0.28))));
     const wantY = 1.7 + high * 0.55 + (aspect < 0.9 ? 1.2 : 0);
@@ -187,13 +199,13 @@ async function buildScene(renderer, canvas, parkId) {
     else if (e.type === 'bail') { burst(p.x, p.y + 0.5, 30, 4.5); shake = 1; }
     else if (e.type === 'letter') { const l = PARKS[s.park].letters[e.i]; burst(l.x, l.y, 30, 4); }
     else if (e.type === 'pop' || e.type === 'lip') burst(p.x, p.y + 0.1, 6, 2);
-    else if (e.type === 'commit') burst(p.x, p.y + 1.4, Math.min(60, 10 + e.mult * 6), 4);
+    else if (e.type === 'commit') { burst(p.x, p.y + 1.4, Math.min(60, 10 + e.mult * 6), 4); if (e.total >= 1500) cheer = Math.min(3, 0.8 + e.total / 5000); }
   }
   resize();
   // Alles freigeben, bevor der nächste Park gebaut wird
   const dispose = () => scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); for (const m of [].concat(o.material || [])) { if (m.map) m.map.dispose(); m.dispose(); } });
   return {
-    dispose, draw, event, resize, snap: () => { cam.snap = true; },
+    dispose, draw, event, resize, style, cheer: () => cheer, snap: () => { cam.snap = true; },
     info: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, width: renderer.domElement.width, height: renderer.domElement.height, own: own.length }),
     project: (x, y) => { const v = new THREE.Vector3(x, y, 0).project(camera); return { x: (v.x + 1) / 2 * canvas.clientWidth, y: (1 - v.y) / 2 * canvas.clientHeight }; }
   };
