@@ -48,9 +48,12 @@
     <p>Tricks, Grinds, Kombos: Punkte zählen erst bei sauberer Landung.</p>
     <div class="parks" role="group" aria-label="Park wählen"><button type="button" data-park="dachviertel">Dachviertel<small>Einstieg</small></button><button type="button" data-park="hafen">Hafendocks<small>Fortgeschritten</small></button><button type="button" data-park="gipfel">Gipfelrinne<small>Snowboard · Profi</small></button></div>
     <p id="parkInfo" class="quiet"></p>
+    <div id="duelInvite" hidden><p id="inviteText"></p><div class="row"><button id="btnAccept" type="button" class="primary">Duell annehmen</button><button id="btnDecline" type="button">Nein danke</button></div></div>
+    <p id="duelError" role="status" hidden></p>
     <button id="btnCareerOpen" type="button" class="primary">Karriere</button>
     <div class="row"><button id="btnRun" type="button">Wertungslauf</button><button id="btnTraining" type="button">Training</button></div>
     <p id="bestStart" class="quiet"></p>
+    <details id="duelDetails"><summary>Duell mit Freunden</summary><p class="quiet">Fahr einen Wertungslauf und tippe danach auf „Freund herausfordern“. Wer den Link öffnet, fährt gegen deinen Geist. Hast du selbst einen Link oder Code bekommen, kannst du ihn hier einfügen.</p><textarea id="duelPaste" rows="2" placeholder="Link oder Code einfügen" aria-label="Duell-Link oder Code" autocomplete="off" spellcheck="false"></textarea><button id="btnPaste" type="button">Herausforderung laden</button></details>
     <details id="helpStartBox"><summary>Steuerung, Tricks und Kombos</summary><div id="helpStart"></div></details>
     <details><summary>Ziele</summary><ul id="goalsStart" class="goals"></ul></details>
   </div>
@@ -83,6 +86,8 @@
     <p class="big" id="resScore">0</p>
     <p id="resCombo" class="quiet"></p>
     <div id="resCareer" hidden></div>
+    <p id="resDuel" hidden></p>
+    <div id="duelBox" hidden><input id="duelName" type="text" maxlength="16" placeholder="Dein Spielname (freiwillig)" aria-label="Dein Spielname" autocomplete="off"><div class="row"><button id="btnChallenge" type="button">Freund herausfordern</button><button id="btnShare" type="button" hidden>Teilen</button></div><p id="duelStatus" class="quiet" role="status" hidden></p><textarea id="duelLink" rows="2" readonly aria-label="Duell-Link" hidden></textarea></div>
     <ul id="goalsResult" class="goals"></ul>
     <div class="row"><button id="btnAgain" type="button" class="primary">Noch einmal</button><button id="btnCareer" type="button" hidden>Zur Karriere</button><button id="btnResultHome" type="button">Startseite</button></div>
   </div>

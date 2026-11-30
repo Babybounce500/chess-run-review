@@ -1,5 +1,8 @@
 # Änderungsprotokoll
 
+## 2026-11-29 (Kantenflug Duelle)
+- Kantenflug: Duelle gegen Freunde per Link mit Geisterfahrer und Revanche.
+
 ## 2026-11-29 (Kantenflug Karriere)
 - Kantenflug: Karriere mit Werkstatt und Rivalen, Geisterfahrer, Zeitlupe.
 

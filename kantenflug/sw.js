@@ -2,8 +2,8 @@
    damit Updates sofort ankommen; ohne Netz (oder nach 4 s) die gespeicherte Fassung.
    VERSION und SHELL werden von tools/update-sw.mjs geschrieben. */
 const PREFIX = 'kantenflug-';
-const VERSION = PREFIX + '9eb15fe31e';
-const SHELL = ["./","assets/kantenflug/LIESMICH.txt","assets/kantenflug/liste.json","icons/icon-192.png","icons/icon-512.png","index.html","manifest.webmanifest","src/main.js","src/sim/career.js","src/sim/park.js","src/sim/replay.js","src/sim/sim.js","src/ui/audio.js","src/ui/career-ui.js","src/ui/controls.js","src/ui/help.js","src/view/rider.js","src/view/view.js","style.css","vendor/three.module.js"];
+const VERSION = PREFIX + '6d2f860bfd';
+const SHELL = ["./","assets/kantenflug/LIESMICH.txt","assets/kantenflug/liste.json","icons/icon-192.png","icons/icon-512.png","index.html","manifest.webmanifest","src/main.js","src/sim/career.js","src/sim/duel.js","src/sim/park.js","src/sim/replay.js","src/sim/sim.js","src/ui/audio.js","src/ui/career-ui.js","src/ui/controls.js","src/ui/help.js","src/view/rider.js","src/view/view.js","style.css","vendor/three.module.js"];
 self.addEventListener('install', (e) => {
   // 'no-cache' fragt beim Server nach, lädt aber Unverändertes nicht doppelt
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'no-cache' })))).then(() => self.skipWaiting()));

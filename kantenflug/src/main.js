@@ -7,6 +7,7 @@ import { buildHelp } from './ui/help.js';
 import { EVENTS, JUDGES, RIVALS, LOOKS, checkProfile, settle, progressText, targetText } from './sim/career.js';
 import { tidy, record, player, checkGhost, VERSION as GHOST } from './sim/replay.js';
 import { buildCareer, stars } from './ui/career-ui.js';
+import { pack, unpack, findCode, cleanName } from './sim/duel.js';
 import { slope, height } from './sim/park.js';
 import { PARKS, PARK_ORDER, railY } from './sim/park.js';
 
@@ -41,10 +42,37 @@ function start(view) {
   // Karriere, Geisterfahrer, Zeitlupe
   const profile = checkProfile(store.get('karriere', null));
   let event = null, careerTab = 'events', recording = null, ghost = null, slow = 0;
+  let duel = null, invite = null, lastRun = null;
   const options = { ghost: store.get('opt_geist', true) !== false, slow: store.get('opt_zeitlupe', true) !== false };
   const myStyle = () => ({ outfit: LOOKS.outfit.find((i) => i.id === profile.outfit).color, deck: LOOKS.deck.find((i) => i.id === profile.deck).color });
   const saveProfile = () => store.set('karriere', profile);
   function career() { buildCareer($('careerBox'), profile, { tab: careerTab, onTab: (id) => { careerTab = id; career(); }, onStart: startEvent, onChange: () => { saveProfile(); view.style(myStyle()); career(); } }); }
+  // ---------- Duell mit Freunden ----------
+  function inviteView(message) {
+    show('duelInvite', !!invite); $('duelError').textContent = message || ''; show('duelError', !!message);
+    if (invite) $('inviteText').textContent = invite.name + ' fordert dich heraus: ' + num(invite.score) + ' Punkte im Park „' + PARKS[invite.park].name + '“.';
+  }
+  async function readCode(text) {
+    $('duelError').textContent = 'Prüfe den Lauf …'; show('duelError', true);
+    const result = await unpack(text);
+    if (result.error) { invite = null; inviteView(result.error); return false; }
+    invite = result; inviteView(''); if (screen !== 'start') { show('toast', false); go('start'); } $('duelInvite').scrollIntoView({ block: 'nearest' }); return true;
+  }
+  async function acceptDuel() {
+    if (!invite || loading) return;
+    const d = invite; invite = null; inviteView(''); history.replaceState(null, '', location.pathname + location.search);
+    if (parkId !== d.park) await choose(d.park);
+    begin('run', null, d);
+  }
+  async function challenge() {
+    if (!lastRun) return;
+    const name = cleanName($('duelName').value); $('duelName').value = name; store.set('name', name);
+    const code = await pack({ ...lastRun, name });
+    const link = location.origin + location.pathname + '#duell=' + code;
+    $('duelLink').value = link; show('duelLink', true); show('btnShare', typeof navigator.share === 'function');
+    let copied = false; try { await navigator.clipboard.writeText(link); copied = true; } catch (e) { $('duelLink').focus(); $('duelLink').select(); }
+    $('duelStatus').textContent = copied ? 'Link kopiert. Schick ihn deinem Freund.' : 'Link markiert: bitte kopieren und verschicken.'; show('duelStatus', true);
+  }
   async function startEvent(id) {
     const e = EVENTS.find((q) => q.id === id); if (!e || loading) return;
     if (parkId !== e.park) await choose(e.park);
@@ -83,17 +111,18 @@ function start(view) {
     loading = true; parkId = id; store.set('park', id); refresh();
     await view.load(id); state = createGame({ park: id, mode: 'training' }); prev = { x: state.p.x, y: state.p.y }; view.snap(); loading = false; refresh();
   }
-  function begin(mode, forEvent = null) {
-    if (loading) return; audio.unlock(); event = forEvent; slow = 0;
-    const seed = 1 + Math.floor(Math.random() * 100000);
+  function begin(mode, forEvent = null, forDuel = null) {
+    if (loading) return; audio.unlock(); event = forEvent; duel = forDuel; slow = 0;
+    // Im Duell fahren beide mit demselben Startwert
+    const seed = duel ? duel.seed : 1 + Math.floor(Math.random() * 100000);
     state = createGame({ park: parkId, mode, seed, mods: event ? profile.upgrades : {} }); prev = { x: state.p.x, y: state.p.y };
     // Aufgezeichnet und gejagt wird nur der freie Wertungslauf (gleiche Werte für alle Läufe)
     const free = mode === 'run' && !event; recording = free ? { seed, inputs: [] } : null;
-    const best = free && options.ghost ? checkGhost(store.get('geist_' + parkId, null)) : null;
+    const best = duel || (free && options.ghost ? checkGhost(store.get('geist_' + parkId, null)) : null);
     ghost = null;
-    if (best) { const s = createGame({ park: parkId, mode: 'run', seed: best.seed }); ghost = { s, prev: { x: s.p.x, y: s.p.y }, next: player(best.inputs), score: best.score }; }
+    if (best) { const s = createGame({ park: parkId, mode: 'run', seed: best.seed }); ghost = { s, prev: { x: s.p.x, y: s.p.y }, next: player(best.inputs), score: best.score, name: duel ? duel.name : 'Geist' }; }
     view.style(myStyle()); view.snap();
-    toast(event ? event.title + ': ' + targetText(event) : mode === 'run' ? (ghost ? 'Los! Jag deinen besten Lauf' : 'Los! 90 Sekunden') : 'Training: folge den Hinweisen', event ? 3.5 : 1.8); go('play');
+    toast(duel ? 'Duell gegen ' + duel.name + ': schlag ' + num(duel.score) + ' Punkte' : event ? event.title + ': ' + targetText(event) : mode === 'run' ? (ghost ? 'Los! Jag deinen besten Lauf' : 'Los! 90 Sekunden') : 'Training: folge den Hinweisen', event || duel ? 3.5 : 1.8); go('play');
   }
   function toast(msg, seconds = 1.8) { $('toast').textContent = msg; show('toast', true); toastTime = seconds; }
 
@@ -109,9 +138,19 @@ function start(view) {
       for (const id of Object.keys(state.goals)) mine.goals[id] = true; store.set('ziele_' + state.park, mine.goals);
       text('resScore', num(state.score) + (record ? ' – neuer Bestwert!' : '')); text('resCombo', 'Beste Kombo: ' + num(state.stats.bestCombo) + ' · Faktor ×' + Math.max(1, state.stats.bestMult) + ' · Stürze: ' + state.stats.bails);
       goalList($('goalsResult'), state.goals);
+      lastRun = recording && state.score > 0 ? { park: state.park, seed: recording.seed, score: state.score, inputs: recording.inputs.slice() } : null;
+      showDuelResult();
       if (recording && recording.inputs.length) { const old = checkGhost(store.get('geist_' + state.park, null)); if (state.score > 0 && (!old || state.score >= old.score)) store.set('geist_' + state.park, { v: GHOST, seed: recording.seed, score: state.score, inputs: recording.inputs }); recording = null; }
       showCareerResult(); go('result');
     }
+  }
+  function showDuelResult() {
+    show('duelBox', !!lastRun); show('duelLink', false); show('btnShare', false); show('duelStatus', false); $('duelName').value = cleanName(store.get('name', ''));
+    $('btnChallenge').textContent = duel ? 'Antwort schicken (Revanche)' : 'Freund herausfordern';
+    show('resDuel', !!duel);
+    if (!duel) return;
+    const d = state.score - duel.score;
+    $('resDuel').textContent = d > 0 ? 'Du gewinnst gegen ' + duel.name + ' mit ' + num(d) + ' Punkten Vorsprung!' : d < 0 ? duel.name + ' gewinnt: dir fehlen ' + num(-d) + ' Punkte.' : 'Unentschieden gegen ' + duel.name + '!';
   }
   function showCareerResult() {
     show('resCareer', !!event); $('btnAgain').textContent = event ? 'Auftritt wiederholen' : 'Noch einmal'; show('btnCareer', !!event);
@@ -139,7 +178,7 @@ function start(view) {
     const balancing = p.state === 'grind' || p.state === 'manual'; show('balance', balancing); if (balancing) $('balanceDot').style.left = 50 + Math.max(-1, Math.min(1, p.bal)) * 48 + '%';
     const cue = railCue(); show('cue', !!cue); if (cue) text('cue', cue);
     show('goalChip', !!event || !!ghost);
-    if (event) text('goalChip', progressText(event, state)); else if (ghost) { const d = state.score - ghost.s.score; text('goalChip', 'Geist: ' + num(ghost.s.score) + (d >= 0 ? '  (du +' + num(d) + ')' : '  (du ' + num(d) + ')')); }
+    if (event) text('goalChip', progressText(event, state)); else if (ghost) { const d = state.score - ghost.s.score; text('goalChip', ghost.name + ': ' + num(ghost.s.score) + (duel ? ' von ' + num(duel.score) : '') + (d >= 0 ? '  (du +' + num(d) + ')' : '  (du ' + num(d) + ')')); }
     show('lesson', training && screen === 'play');
     if (training) text('lesson', state.lesson < LESSONS.length ? (state.lesson + 1) + '/' + LESSONS.length + ' · ' + LESSONS[state.lesson].text : 'Alles gelernt. Fahr frei oder starte im Menü den Wertungslauf.');
   }
@@ -155,19 +194,25 @@ function start(view) {
   for (const b of document.querySelectorAll('[data-park]')) b.onclick = () => choose(b.dataset.park);
   $('btnRun').onclick = () => begin('run'); $('btnTraining').onclick = () => begin('training');
   $('btnMenu').onclick = () => go('menu'); $('btnResume').onclick = () => go('play');
-  $('btnRestart').onclick = () => begin(state.mode, event);
+  $('btnRestart').onclick = () => begin(state.mode, event, duel);
+  $('btnAccept').onclick = acceptDuel; $('btnDecline').onclick = () => { invite = null; inviteView(''); history.replaceState(null, '', location.pathname + location.search); };
+  $('btnPaste').onclick = async () => { if (await readCode($('duelPaste').value)) $('duelPaste').value = ''; };
+  $('btnChallenge').onclick = challenge;
+  $('btnShare').onclick = () => { navigator.share({ title: 'Kantenflug-Duell', url: $('duelLink').value }).catch(() => {}); };
+  addEventListener('hashchange', () => { if (findCode(location.hash)) readCode(location.hash); });
   $('btnCareerOpen').onclick = () => { audio.unlock(); careerTab = 'events'; go('career'); };
   $('btnCareerBack').onclick = () => go('start'); $('btnCareer').onclick = () => { show('toast', false); careerTab = 'events'; go('career'); };
-  $('optGhost').onchange = (e) => { options.ghost = e.target.checked; store.set('opt_geist', options.ghost); if (!options.ghost) ghost = null; };
-  $('optSlow').onchange = (e) => { options.slow = e.target.checked; store.set('opt_zeitlupe', options.slow); if (!options.slow) slow = 0; }; $('btnHome').onclick = () => { show('toast', false); event = null; ghost = null; recording = null; go('start'); };
-  $('btnAgain').onclick = () => begin('run', event); $('btnResultHome').onclick = () => { show('toast', false); event = null; ghost = null; go('start'); };
+  $('optGhost').onchange = (e) => { options.ghost = e.target.checked; store.set('opt_geist', options.ghost); if (!options.ghost && !duel) ghost = null; };
+  $('optSlow').onchange = (e) => { options.slow = e.target.checked; store.set('opt_zeitlupe', options.slow); if (!options.slow) slow = 0; }; $('btnHome').onclick = () => { show('toast', false); event = null; duel = null; ghost = null; recording = null; go('start'); };
+  $('btnAgain').onclick = () => begin('run', event, duel); $('btnResultHome').onclick = () => { show('toast', false); event = null; duel = null; ghost = null; go('start'); };
   $('optSound').onchange = (e) => { audio.set(e.target.checked); };
-  addEventListener('keydown', (e) => { if (e.repeat) return; if (e.code === 'Escape' || e.code === 'KeyP') { if (screen === 'play') go('menu'); else if (screen === 'menu') go('play'); } });
+  const typing = (e) => /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'checkbox';
+  addEventListener('keydown', (e) => { if (e.repeat || typing(e)) return; if (e.code === 'Escape' || e.code === 'KeyP') { if (screen === 'play') go('menu'); else if (screen === 'menu') go('play'); } });
   document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play') go('menu'); last = performance.now(); });
   // Menüs mit Pfeiltasten bedienen
   addEventListener('keydown', (e) => {
-    if (screen === 'play' || (e.code !== 'ArrowDown' && e.code !== 'ArrowUp')) return;
-    const list = [...$(screen).querySelectorAll('button, summary, input')].filter((n) => n.offsetParent !== null); if (!list.length) return;
+    if (screen === 'play' || typing(e) || (e.code !== 'ArrowDown' && e.code !== 'ArrowUp')) return;
+    const list = [...$(screen).querySelectorAll('button, summary, input')].filter((n) => n.offsetParent !== null && !n.disabled && (n.tagName === 'SUMMARY' || !n.closest('details:not([open])'))); if (!list.length) return;
     e.preventDefault(); const at = list.indexOf(document.activeElement), next = at < 0 ? 0 : (at + (e.code === 'ArrowDown' ? 1 : -1) + list.length) % list.length;
     list[next].focus(); list[next].scrollIntoView({ block: 'nearest' });
   });
@@ -175,6 +220,7 @@ function start(view) {
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (screen === 'play') go('menu'); });
 
   refresh(); $('boot').remove(); document.body.classList.add('ready'); requestAnimationFrame(frame);
+  if (findCode(location.hash)) readCode(location.hash);
   // Schnittstelle für die automatischen Tests
   if (params.has('test')) window.__game = {
     state: () => JSON.parse(JSON.stringify(state)), screen: () => screen, view: () => view.info(), project: (x, y) => view.project(x, y), start: begin,
@@ -184,6 +230,7 @@ function start(view) {
     step(n = 1) { for (let k = 0; k < n && screen === 'play'; k++) tick(); },
     place(extra) { Object.assign(state.p, extra); prev = { x: state.p.x, y: state.p.y }; view.snap(); },
     set(extra) { Object.assign(state, extra); },
+    duel: () => (duel ? { name: duel.name, score: duel.score, seed: duel.seed } : null),
     career: () => JSON.parse(JSON.stringify(profile)), grant(n) { profile.credits += n; saveProfile(); if (screen === 'career') career(); }, ghost: () => (ghost ? { x: ghost.s.p.x, score: ghost.s.score, tick: ghost.s.tick } : null), slow: () => slow
   };
   if (!params.has('nosw') && !params.has('test') && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

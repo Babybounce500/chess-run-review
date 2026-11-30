@@ -17,7 +17,15 @@ Am 29.11.2026 auf Wunsch des Nutzers zum Testen veröffentlicht. Etappen 2 bis 4
 - Geisterfahrer: bester Wertungslauf je Park wird aus den Eingaben nachgefahren; Zeitlupe bei großen Tricks; Publikum jubelt
 - Tests: sim-test 84/84, career-test 32/32, Browser 78/78
 - Ungeprüft: Stern-Schwellen und Richternoten sind geschätzt (ein einfacher Testfahrer erreicht im Dachviertel rund 6.000 Punkte);
-  Kein Geist-Duell gegen Freunde; die Zeitlupe verlangsamt auch die Laufuhr sichtbar (die gefahrene Zeit bleibt gleich)
+  Die Zeitlupe verlangsamt auch die Laufuhr sichtbar (die gefahrene Zeit bleibt gleich)
+
+## Duell mit Freunden (30.11.)
+- Nach einem Wertungslauf „Freund herausfordern“: Link mit dem ganzen Lauf (Park, Startwert, Eingaben, freiwilliger Spielname).
+  Kein Server, keine Anmeldung. Wer öffnet, fährt mit demselben Startwert gegen den Geist; Antwort-Link für die Revanche.
+- Der Empfänger rechnet den Lauf nach; geschönte, kaputte, übergroße oder versionsfremde Codes werden abgelehnt.
+  Selbst zusammengebaute Eingabefolgen lassen sich so nicht erkennen.
+- Bei Änderungen am Fahrverhalten PHYSICS in src/sim/duel.js erhöhen (alte Links werden dann sauber abgelehnt)
+- Tests: sim-test 84/84, career-test 42/42, Browser 88/88. Kein gleichzeitiges Fahren (das wäre ein eigener Ausbauschritt)
 
 ## Starten
 `node server.js`, dann http://localhost:5000

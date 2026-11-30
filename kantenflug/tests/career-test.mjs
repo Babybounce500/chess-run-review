@@ -90,4 +90,27 @@ console.log('Aufzeichnung und Geisterfahrer');
   }
   ok('Kaputte Aufzeichnungen werden verworfen', [null, 5, {}, { v: 1, seed: 1, score: 0, inputs: [999, 1] }, { v: 1, seed: 1, score: 0, inputs: [4, -1] }, { v: 2, seed: 1, score: 0, inputs: [] }, { v: 1, seed: 1, score: 0, inputs: [4, 999999] }, { v: 1, seed: 1, score: 0, inputs: [4] }].every((g) => checkGhost(g) === null));
 }
+console.log('Duell mit Freunden');
+{
+  const { pack, unpack, findCode, cleanName, PHYSICS } = await import('../src/sim/duel.js');
+  const run = (park, seed) => { const g = createGame({ park, seed }), list = []; for (let k = 0; k < 9000 && !g.over; k++) { const c = k % 200; const i = tidy({ x: Math.floor(k / 400) % 2 ? -1 : 1, jump: c > 60 && c < 80, flip: c === 84, grind: c > 100 && c < 104 }); record(list, i); step(g, i); } return { park, seed, score: g.score, inputs: list }; };
+  for (const park of PARK_ORDER) {
+    const lauf = run(park, 4242), code = await pack({ ...lauf, name: 'Testi' }), back = await unpack('Schau mal: https://beispiel.invalid/kantenflug/#duell=' + code + ' viel Glück');
+    ok(park + ': Code aus einer Nachricht gelesen, Lauf nachgerechnet (' + code.length + ' Zeichen)', !back.error && back.score === lauf.score && back.park === park && back.name === 'Testi' && code.length < 6000, [back.error, lauf.score]);
+  }
+  const lauf = run('dachviertel', 7), code = await pack({ ...lauf, name: 'A' });
+  ok('Geschönte Punktzahl wird abgelehnt', !!(await unpack(await pack({ ...lauf, score: lauf.score + 5000, name: 'A' }))).error);
+  ok('Abgeschnittener Code wird abgelehnt', !!(await unpack(code.slice(0, code.length - 30))).error);
+  const enc = (o) => 'KFp.' + Buffer.from(JSON.stringify(o)).toString('base64url'), base = { f: PHYSICS, p: 'dachviertel', n: 'x', s: 7, q: lauf.score, i: lauf.inputs };
+  ok('Gültiger ungepackter Code wird gelesen', (await unpack(enc(base))).score === lauf.score);
+  const bad = [null, '', 'hallo', 'KFz.', enc(null), enc({ ...base, p: '__proto__' }), enc({ ...base, f: 1 }), enc({ ...base, i: [999, 1] }), enc({ ...base, s: -1 }), enc({ ...base, i: [4, 10], q: 0 }), 'KFp.' + 'A'.repeat(30000)];
+  const answers = []; for (const b of bad) answers.push(await unpack(b));
+  ok('Unsinn, fremde Version, unfertiger und übergroßer Code werden mit Meldung abgelehnt', answers.every((a) => typeof a.error === 'string' && a.error.length > 5), answers.map((a) => a.error));
+  const zlib = await import('node:zlib'), bomb = 'KFz.' + zlib.deflateRawSync(Buffer.alloc(8000000, 32)).toString('base64url');
+  const r = await unpack(bomb); ok('Aufgeblähter Code wird abgebrochen (' + bomb.length + ' Zeichen entpacken zu 8 MB)', !!r.error && bomb.length < 24000, [r.error, bomb.length]);
+  const name = cleanName('  <b>Max\u0000\u202e   Muster mit sehr langem Namen ');
+  ok('Namen werden entschärft', name.length <= 16 && !/[<>\u0000\u202e]/.test(name) && name.startsWith('bMax Muster') && cleanName(null) === '', name);
+  ok('Code wird in Links gefunden', findCode('x#duell=' + code) === code && findCode('nichts') === null);
+}
+
 console.log(`\n${pass} bestanden, ${fail} fehlgeschlagen`); process.exit(fail ? 1 : 0);

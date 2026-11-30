@@ -54,7 +54,7 @@ try {
   await p.click('#btnHome'); await sleep(200);
   console.log('Anleitung und Menü per Tastatur');
   await p.reload({ waitUntil: 'load' }); await p.waitForFunction(() => document.body.classList.contains('ready'));
-  for (let k = 0; k < 10 && !(await p.evaluate(() => document.activeElement.tagName === "SUMMARY")); k++) await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter'); await sleep(300);
+  for (let k = 0; k < 14 && !(await p.evaluate(() => document.activeElement.tagName === "SUMMARY" && document.activeElement.textContent.startsWith("Steuerung"))); k++) await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter'); await sleep(300);
   ok('Pfeiltasten und Enter öffnen die Anleitung', await p.$eval('#helpStartBox', (e) => e.open), await p.evaluate(() => document.activeElement.textContent));
   const help = await p.$eval('#helpStart', (e) => e.textContent); ok('Anleitung nennt Grinden, alle Tricks und Kombos', ['So grindest du', 'Nosegrind', 'Manual', 'Boden-Dreier', 'Stangenkette'].every((w) => help.includes(w)), help.slice(0, 200)); await shot(p, '11-anleitung');
   await p.click('#btnTraining'); await sleep(300); await p.evaluate(() => window.__game.freeze(true)); await place(p, { x: 41, y: 0, v: 5, state: 'ground' }); ok('Hinweis vor der Stange', await until(() => p.$eval('#cue', (e) => !e.hidden && /Stange voraus/.test(e.textContent)), 2000)); await shot(p, '12-hinweis'); await p.evaluate(() => window.__game.freeze(false));
@@ -152,6 +152,28 @@ try {
     clean(q, 'Karriere'); await q.ctx.close();
     const m = await open({ width: 390, height: 844, hasTouch: true, isMobile: true }); await m.$eval('#btnCareerOpen', (e) => e.scrollIntoView({ block: 'nearest' })); await m.tap('#btnCareerOpen'); await sleep(300); await shot(m, '48-karriere-handy');
     ok('Handy: Karriere passt in die Breite, Zurück erreichbar', await m.evaluate(() => document.querySelector('#career .card').getBoundingClientRect().right <= innerWidth + 0.5 && document.documentElement.scrollWidth <= innerWidth) && await m.$eval('#btnCareerBack', (e) => { e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return r.bottom <= innerHeight + 0.5 && r.top >= 0; })); clean(m, 'Karriere Handy'); await m.ctx.close();
+  }
+  console.log('Duell mit Freunden');
+  {
+    const drive = (q) => q.evaluate(() => { const g = window.__game; g.freeze(true); for (let k = 0; k < 5400; k += 200) { g.input({ x: Math.floor(k / 400) % 2 ? -1 : 1 }); g.step(60); g.input({ x: 1, jump: true }); g.step(20); g.input({}); g.step(3); g.input({ flip: true }); g.step(1); g.input({}); g.step(116); } g.input({}); g.step(900); g.input(null); g.freeze(false); });
+    const result = (q) => until(async () => (await q.evaluate(() => window.__game.screen())) === 'result', 8000);
+    const a = await open({ width: 1280, height: 720 }); await a.click('#btnRun'); await sleep(200); await drive(a); await result(a);
+    const score = (await st(a)).score;
+    await a.click('#duelName'); await a.keyboard.type('Paul P'); ok('Namensfeld: Tippen von P pausiert nichts', (await a.evaluate(() => window.__game.screen())) === 'result' && (await a.$eval('#duelName', (e) => e.value)) === 'Paul P');
+    await a.click('#btnChallenge'); await until(() => a.$eval('#duelLink', (e) => !e.hidden && e.value.includes('#duell=KF')), 5000); const link = await a.$eval('#duelLink', (e) => e.value); await shot(a, '50-herausfordern');
+    ok('Herausforderung erzeugt einen Link', score > 0 && link.startsWith(base) && link.length < 8000, [score, link.length]);
+    const b = await open({ width: 390, height: 844, hasTouch: true, isMobile: true }, '?test' + link.slice(link.indexOf('#')));
+    ok('Link öffnet die Einladung mit Name und Punkten', await until(() => b.$eval('#duelInvite', (e) => !e.hidden && /Paul P fordert dich heraus/.test(e.textContent)), 8000), await b.$eval('#duelError', (e) => e.textContent)); await shot(b, '51-einladung-handy');
+    await b.$eval('#btnAccept', (e) => e.scrollIntoView({ block: 'nearest' })); await b.tap('#btnAccept'); await sleep(1500);
+    const d = await b.evaluate(() => ({ d: window.__game.duel(), g: window.__game.ghost() })); ok('Duell läuft: gleicher Startwert, Geist des Freundes fährt', d.d && d.d.score === score && (await st(b)).seed === d.d.seed && d.g && d.g.tick > 20 && /Paul P/.test(await b.$eval('#goalChip', (e) => e.textContent)), d); await shot(b, '52-duell-handy');
+    await b.evaluate(() => { window.__game.freeze(true); }); await b.$eval('#btnMenu', (e) => e.click()); await b.$eval('#btnRestart', (e) => e.click()); await sleep(100);
+    await drive(b); await result(b); const mine = (await st(b)).score;
+    ok('Gleiche Fahrweise ergibt Unentschieden, Geist trifft die Punktzahl', mine === score && /Unentschieden/.test(await b.$eval('#resDuel', (e) => e.textContent)) && (await b.evaluate(() => window.__game.ghost().score)) === score, [mine, score]); await shot(b, '53-duell-ergebnis');
+    await b.$eval('#btnChallenge', (e) => e.scrollIntoView({ block: 'nearest' })); await b.tap('#btnChallenge'); ok('Antwort-Link lässt sich erzeugen', await until(() => b.$eval('#duelLink', (e) => !e.hidden && e.value.includes('#duell=KF')), 5000));
+    const answer = await b.$eval('#duelLink', (e) => e.value);
+    await a.click('#btnResultHome'); await a.click('#duelDetails summary'); await a.evaluate((t) => { document.getElementById('duelPaste').value = t; }, 'hier: ' + answer); await a.click('#btnPaste'); ok('Einfügen eines Codes zeigt die Einladung', await until(() => a.$eval('#duelInvite', (e) => !e.hidden), 8000), await a.$eval('#duelError', (e) => e.textContent));
+    await a.evaluate(() => { document.getElementById('duelPaste').value = 'KFz.kaputt'; }); await a.click('#btnPaste'); ok('Kaputter Code: verständliche Meldung, kein Absturz', await until(() => a.$eval('#duelError', (e) => !e.hidden && /beschädigt|unvollständig/.test(e.textContent)), 5000));
+    clean(a, 'Duell A'); clean(b, 'Duell B'); await a.ctx.close(); await b.ctx.close();
   }
   console.log('Offline');
   const o = await open({ width: 1280, height: 720 }, '');

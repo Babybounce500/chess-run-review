@@ -80,6 +80,12 @@ button:disabled { opacity: 0.5; cursor: default; }
 .looks small { font-weight: 400; font-size: 11px; }
 #resCareer { font-size: 14px; } #resCareer .big { font-size: 22px; font-weight: 900; }
 @media (max-height: 460px) { #goalChip { top: calc(52px + var(--top)); font-size: 12px; } }
+#duelInvite { border: 2px solid var(--gold); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 8px; font-weight: 700; }
+#duelError { color: #ff9db0; font-size: 13px; }
+#duelBox { display: flex; flex-direction: column; gap: 6px; }
+#resDuel { font-size: 18px; font-weight: 900; color: var(--gold); }
+#duelDetails p { margin-bottom: 6px; } #duelDetails button { margin-top: 6px; width: 100%; }
+input[type="text"], textarea { font: inherit; font-size: 14px; width: 100%; min-height: 42px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: rgba(0, 0, 0, 0.35); color: var(--ink); -webkit-user-select: text; user-select: text; touch-action: manipulation; resize: none; overflow-wrap: anywhere; }
 label { display: flex; gap: 10px; align-items: center; min-height: 34px; }
 input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--mint); }
 
