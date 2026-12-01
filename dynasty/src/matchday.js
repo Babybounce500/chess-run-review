@@ -2,6 +2,7 @@
 import { rand, int, poisson, clamp } from './rng.js';
 import { pickEleven, engineTeam, SLOTS, HOME } from './matchteam.js';
 import { profile, goalMean } from './matchmodel.js';
+import { effect, cleanTactic } from './tactics.js';
 
 export const freshness = (p, day) => clamp((p.fit ?? 100) + (day - (p.last ?? -99)) * 6.5, 0, 100);
 export const available = (p, day) => !(p.inj > day) && !p.ban;
@@ -41,14 +42,17 @@ function goals(w, team, n, from, to, out) {
     out.push({ club: team.club, minute: int(w, from, to), player: scorer.id, assist: assist ? assist.id : null });
   }
 }
-function aftermath(w, team, day, minutes, events) {
+// manual = eigene Wechsel zur Halbzeit [[raus, rein]], effort = Kraftverbrauch durch die Taktik
+function aftermath(w, team, day, minutes, events, manual = [], effort = 1) {
   // Wechsel: die Müdesten gehen, bis zu fünf
-  const tired = team.eleven.map((p, i) => ({ p, i })).filter((x) => x.p && x.i > 0).sort((a, b) => a.p.fit - b.p.fit);
-  const subs = team.bench.filter((p) => p.pos !== 'TW').slice(0, int(w, 3, 5)), played = new Map(team.eleven.filter(Boolean).map((p) => [p, minutes]));
+  const swapped = new Set(manual.flat()), tired = team.eleven.map((p, i) => ({ p, i })).filter((x) => x.p && x.i > 0 && !swapped.has(x.p)).sort((a, b) => a.p.fit - b.p.fit);
+  const count = Math.max(0, int(w, 3, 5) - manual.length);
+  const subs = team.bench.filter((p) => p.pos !== 'TW' && !swapped.has(p)).slice(0, count), played = new Map(team.eleven.filter(Boolean).map((p) => [p, minutes]));
+  for (const [out, in_] of manual) { played.set(out, 45); played.set(in_, minutes - 45); }
   subs.forEach((p, k) => { if (!tired[k]) return; const at = int(w, 55, 80); played.set(tired[k].p, at); played.set(p, minutes - at); });
   for (const [p, min] of played) {
     p.mins = (p.mins || 0) + min; p.games = (p.games || 0) + 1;
-    p.fit = clamp(p.fit - (min / 90) * 26 * (1 - (p.a[6] - 60) / 140), 20, 100);
+    p.fit = clamp(p.fit - (min / 90) * 26 * effort * (1 - (p.a[6] - 60) / 140), 20, 100);
     if (rand(w) < 0.0085 * (min / 90) * (1 + Math.max(0, 85 - p.fit) / 35)) { const days = rand(w) < 0.75 ? int(w, 6, 24) : int(w, 25, 120); p.inj = day + days; events.injuries.push({ player: p.id, club: team.club, days }); }
   }
   for (let i = poisson(w, 1.7); i > 0; i--) {
@@ -71,20 +75,54 @@ export function shootout(w, a, b) {
   }
   return rand(w) < 0.5 ? [score[0] + 1, score[1]] : [score[0], score[1] + 1];
 }
-// opts: neutral, decide (Entscheidung nötig), lead = Stand aus dem Hinspiel [heim, gast]
-export function playMatch(w, squads, home, away, day, opts = {}) {
-  const A = side(w, squads, home, day), B = side(w, squads, away, day);
-  const ta = engineTeam(A.eleven, opts.neutral ? 0 : HOME), tb = engineTeam(B.eleven), pa = profile(ta), pb = profile(tb);
-  const la = goalMean(pa, pb), lb = goalMean(pb, pa), events = { goals: [], cards: [], injuries: [] };
-  let hg = poisson(w, la), ag = poisson(w, lb), et = false, pens = null;
-  goals(w, A, hg, 1, 90, events.goals); goals(w, B, ag, 1, 90, events.goals);
+// Wechsel zur Halbzeit: höchstens drei, nur fitte Spieler von der Bank; Unsinniges wird übergangen
+export function substitute(w, team, swaps) {
+  const done = [];
+  for (const pair of Array.isArray(swaps) ? swaps.slice(0, 6) : []) {
+    if (done.length >= 3 || !Array.isArray(pair)) continue;
+    const [outId, inId] = pair, slot = team.eleven.findIndex((p) => p && p.id === outId), k = team.bench.findIndex((p) => p.id === inId);
+    if (slot < 0 || k < 0 || done.some(([a, b]) => a.id === outId || b.id === outId)) continue;
+    const out = team.eleven[slot], in_ = team.bench[k];
+    team.eleven[slot] = in_; team.bench.splice(k, 1); done.push([out, in_]);
+  }
+  return done;
+}
+// opts: neutral, decide (Entscheidung nötig), lead = Stand aus dem Hinspiel [heim, gast], pause = zur Halbzeit anhalten
+// Als Generator, damit die Oberfläche beim eigenen Spiel in der Halbzeit eingreifen kann.
+export function* playMatch(w, squads, home, away, day, opts = {}) {
+  const A = side(w, squads, home, day), B = side(w, squads, away, day), events = { goals: [], cards: [], injuries: [] };
+  const rates = () => { const ta = engineTeam(A.eleven, opts.neutral ? 0 : HOME), tb = engineTeam(B.eleven), pa = profile(ta), pb = profile(tb); return [goalMean(pa, pb), goalMean(pb, pa)]; };
+  // Eigener Verein: 0 = Heim, 1 = Gast, -1 = nicht beteiligt
+  const own = !w.my ? -1 : w.my.club === home ? 0 : w.my.club === away ? 1 : -1, mine = own === 0 ? A : B;
+  let tactic = own < 0 ? null : cleanTactic(w.my.tactic), manual = [], effort = 1;
+  const adjusted = () => { const r = rates(); if (own < 0) return r; const e = effect(tactic, mine.eleven); effort = e.tired; r[own] *= e.own; r[1 - own] *= e.opp; return r; };
+  let [la, lb] = adjusted(), hg, ag, et = false, pens = null;
+  if (own < 0) {
+    hg = poisson(w, la); ag = poisson(w, lb);
+    goals(w, A, hg, 1, 90, events.goals); goals(w, B, ag, 1, 90, events.goals);
+  } else {
+    hg = poisson(w, la / 2); ag = poisson(w, lb / 2);
+    goals(w, A, hg, 1, 45, events.goals); goals(w, B, ag, 1, 45, events.goals);
+    if (opts.pause) {
+      events.goals.sort((x, y) => x.minute - y.minute);
+      const choice = yield { type: 'halbzeit', home, away, day, comp: opts.comp, label: opts.label, hg, ag, lead: opts.lead || null, goals: events.goals.map((g) => ({ ...g })), tactic: { ...tactic },
+        eleven: mine.eleven.map((p) => (p ? p.id : 0)), bench: mine.bench.map((p) => p.id) };
+      tactic = cleanTactic(choice, tactic); manual = substitute(w, mine, choice && choice.swaps);
+    }
+    [la, lb] = adjusted();
+    const x = poisson(w, la / 2), y = poisson(w, lb / 2); hg += x; ag += y;
+    goals(w, A, x, 46, 90, events.goals); goals(w, B, y, 46, 90, events.goals);
+  }
   const lead = opts.lead || [0, 0];
   if (opts.decide && hg + lead[0] === ag + lead[1]) {
     et = true; const x = poisson(w, la / 3), y = poisson(w, lb / 3); hg += x; ag += y; goals(w, A, x, 91, 120, events.goals); goals(w, B, y, 91, 120, events.goals);
     if (hg + lead[0] === ag + lead[1]) pens = shootout(w, A, B);
   }
-  aftermath(w, A, day, et ? 120 : 90, events); aftermath(w, B, day, et ? 120 : 90, events);
+  const minutes = et ? 120 : 90;
+  aftermath(w, A, day, minutes, events, own === 0 ? manual : [], own === 0 ? effort : 1); aftermath(w, B, day, minutes, events, own === 1 ? manual : [], own === 1 ? effort : 1);
   events.goals.sort((x, y) => x.minute - y.minute);
   const winner = !opts.decide ? null : hg + lead[0] > ag + lead[1] ? home : ag + lead[1] > hg + lead[0] ? away : pens[0] > pens[1] ? home : away;
-  return { day, home, away, hg, ag, et, pens, winner, events };
+  const result = { day, home, away, hg, ag, et, pens, winner, events };
+  if (own >= 0) { result.split = true; result.subs = manual.map(([a, b]) => [a.id, b.id]); }
+  return result;
 }

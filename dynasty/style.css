@@ -53,4 +53,12 @@ dl{display:grid;grid-template-columns:1fr auto;gap:4px 12px}dt{color:var(--dim)}
 .market{display:flex;flex-direction:column;gap:8px}.market>*{flex-shrink:0}.market .player small{white-space:normal}
 .slot b.bad,.player em.bad,.bar em.bad,span.bad{color:var(--bad)}
 tr.q td:first-child{box-shadow:inset 4px 0 var(--accent)}.type.europe{border:1px solid var(--accent)}.type.europe b{color:var(--accent)}
+.mail{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:var(--card);border-left:4px solid var(--line);padding:8px 12px}.mail i{font-style:normal;width:22px;text-align:center;flex:0 0 auto}.mail span{flex:1;min-width:0}.mail b{display:block;font-size:14px}.mail.warn{border-left-color:var(--bad)}.mail.good{border-left-color:var(--accent)}.more .in{gap:8px}
+.compare{display:flex;justify-content:space-between;gap:10px}.compare b{font-size:20px;color:var(--gold);margin-left:6px}
+.tactics summary{min-height:46px;display:flex;align-items:center;cursor:pointer;font-weight:700;border:1px solid var(--line);border-radius:12px;padding:0 12px}.tactics>div,.halftime{display:flex;flex-direction:column;gap:6px}.tactics>div{padding-top:8px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.seg button{padding:6px 2px;font-size:13px}.seg .on{background:#1d6f58;border-color:var(--accent);font-weight:800}
+.form select{width:100%;min-height:46px;padding:6px 8px;border-radius:10px;border:1px solid var(--line);background:#0a0f24;color:var(--text);font-size:15px}
+.trust{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;margin:4px 0}.trust i{height:10px;background:#0007;border-radius:6px;overflow:hidden}.trust u{display:block;height:100%;background:var(--accent)}.trust u.low{background:var(--bad)}
+.goal{display:flex;gap:10px;align-items:center;padding:5px 0}.goal i{font-style:normal;width:22px;text-align:center;font-weight:900}.goal i.yes{color:var(--accent)}.goal i.no{color:var(--bad)}.goal span{flex:1;min-width:0}
+.feed .sub{border-left-color:#c58bff}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}

@@ -12,6 +12,7 @@ const T = {
   hurt: ['{p} bleibt liegen, die Betreuer rennen. Das sieht nicht gut aus.', '{p} humpelt vom Platz. Der Mannschaftsarzt schüttelt den Kopf.'],
   idle: ['{c} lässt den Ball laufen. Der Gegner läuft hinterher.', 'Abseits. Der Linienrichter hatte seinen großen Moment.', 'Ein Fernschuss von {c} landet im Parkplatzbereich.', 'Die Fans von {c} singen sich warm.', '{c} mit viel Ballbesitz und wenig Ideen.', 'Eckball für {c}. Der Trainer fuchtelt, niemand schaut hin.', 'Pfostenschuss! {c} fehlen Millimeter.', 'Im Mittelfeld wird gearbeitet, nicht gezaubert.', 'Der Torwart von {c} pflückt eine Flanke herunter, als wäre es Obst.'],
   half: ['Halbzeit. {s} Zeit für Tee und klare Worte.', 'Pause beim Stand von {s}.'], extra: ['Verlängerung! Die Waden melden sich.'], pens: ['Elfmeterschießen! Jetzt zählt nur noch Nervenstärke.'],
+  sub: ['Wechsel: {p} kommt für {q}.', '{q} geht, {p} soll frischen Wind bringen.', 'Der Trainer reagiert: {p} ersetzt {q}.'],
   end: ['Abpfiff. {s}', 'Schluss! {s} Die Statistiker dürfen übernehmen.', 'Aus und vorbei: {s}']
 };
 export function ticker(world, m, derby = false) {
@@ -22,11 +23,13 @@ export function ticker(world, m, derby = false) {
   const out = [{ minute: 0, kind: 'start', text: line(derby ? 'derby' : 'start', { h: club(m.home), a: club(m.away) }), score: [0, 0] }];
   const events = [
     ...m.events.goals.map((e) => ({ minute: e.minute, type: 'goal', e })),
-    ...m.events.cards.map((e) => ({ minute: 1 + Math.floor(rnd() * 90), type: e.red ? 'red' : 'yellow', e })),
-    ...m.events.injuries.map((e) => ({ minute: 1 + Math.floor(rnd() * 90), type: 'hurt', e })),
+    // Beim eigenen Spiel fallen Karten und Verletzungen in die zweite Hälfte, damit die erste schon vorher feststeht
+    ...m.events.cards.map((e) => ({ minute: (m.split ? 46 : 1) + Math.floor(rnd() * (m.split ? 45 : 90)), type: e.red ? 'red' : 'yellow', e })),
+    ...m.events.injuries.map((e) => ({ minute: (m.split ? 46 : 1) + Math.floor(rnd() * (m.split ? 45 : 90)), type: 'hurt', e })),
+    ...(m.subs || []).map((pair) => ({ minute: 45.8, type: 'sub', e: { player: pair[1], other: pair[0] } })),
     ...Array.from({ length: 7 }, (_, i) => ({ minute: 5 + i * 12 + Math.floor(rnd() * 8), type: 'idle', e: { club: rnd() < 0.5 ? m.home : m.away } })),
     { minute: 45.5, type: 'half' }, ...(m.et ? [{ minute: 90.5, type: 'extra' }] : []), ...(m.pens ? [{ minute: 121, type: 'pens' }] : [])
-  ].sort((a, b) => a.minute - b.minute);
+  ].filter((x) => !m.partial || x.minute <= 45.5).sort((a, b) => a.minute - b.minute);
   const score = [0, 0], text = () => `${club(m.home)} ${score[0]}:${score[1]} ${club(m.away)}.`;
   for (const x of events) {
     const minute = Math.floor(x.minute);
@@ -42,8 +45,10 @@ export function ticker(world, m, derby = false) {
       out.push({ minute, kind: 'goal', side, text: t, score: [...score] });
     } else if (x.type === 'half') out.push({ minute: 45, kind: 'break', text: line('half', { s: text() }), score: [...score] });
     else if (x.type === 'extra' || x.type === 'pens') out.push({ minute: Math.min(minute, 120), kind: 'break', text: line(x.type), score: [...score] });
+    else if (x.type === 'sub') out.push({ minute: 46, kind: 'sub', text: line('sub', { p: name(x.e.player), q: name(x.e.other) }), score: [...score] });
     else out.push({ minute, kind: x.type, text: line(x.type, { p: x.e.player !== undefined ? name(x.e.player) : '', c: club(x.e.club) }), score: [...score] });
   }
+  if (m.partial) return out;
   const result = text() + (m.pens ? ` Im Elfmeterschießen ${m.pens[0]}:${m.pens[1]}.` : '');
   out.push({ minute: m.et ? 120 : 90, kind: 'end', text: line('end', { s: result }), score: [...score] });
   return out;

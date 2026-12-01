@@ -1,5 +1,8 @@
 # Änderungsprotokoll
 
+## 2026-12-01 (Eleven Dynasty Manager)
+- Taktik mit Halbzeit und Wechseln, Vorstandsziele mit Entlassung, Posteingang, schuldenfreier Karrierestart.
+
 ## 2026-11-30 (Eleven Dynasty Review)
 - Korrekturen aus dem Review: Vertragswarnungen, Europapokal sichtbar, Verlängerung, Marktsuche, Aufstellung, sofortiger Karrierestart.
 

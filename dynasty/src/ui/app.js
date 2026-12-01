@@ -4,6 +4,9 @@ import { ticker } from '../app/ticker.js';
 import * as store from './store.js';
 import { LEAGUES, IDENTITY, ATTR } from '../config.js';
 import { ENTRY } from '../comp/continental.js';
+import { STYLES, PRESSING } from '../tactics.js';
+import { inbox } from '../app/inbox.js';
+import { progress, reached } from '../app/board.js';
 import { SLOTS, misfit } from '../matchteam.js';
 import { marketValue } from '../value.js';
 import { archetypeOf } from '../character/archetypes.js';
@@ -20,7 +23,7 @@ const compName = (id) => COMP[id] || (LEAGUES.find((l) => l.id === id) || { name
 const date = (day) => (day < 0 ? 'Saisonstart' : 'Woche ' + Math.floor(day / 7) + (day % 7 ? ', Mi' : ', Sa'));
 
 let answer = null, role = 'rotation', hasSave = false, lastSheet = '', lastScroll = 0;
-let game = null, setup = null, view = 'home', tab = 'a1', sheet = null, live = null, timer = 0, note = '', fresh = false, lastTap = 0;
+let game = null, setup = null, view = 'home', tab = 'a1', sheet = null, live = null, timer = 0, note = '', fresh = false, lastTap = 0, openTactic = false;
 let drafts = {}, draftKey = '';                                           // angefangene Eingaben überleben das Neuzeichnen
 const W = () => game.world, club = (id) => W().clubs[id], cname = (id) => esc(club(id).name);
 const dot = (id) => { const c = (game ? W() : setup).clubs[id]; return `<i class="dot" style="--a:${esc(c.color[0])};--b:${esc(c.color[1])}"></i>`; };
@@ -42,7 +45,7 @@ function chooseView() {
   const lists = ['a1', 'a2'].map((l) => `<h2>${esc(setup.leagues[l].name)}</h2>` + setup.clubs.filter((c) => c.league === l).sort((a, b) => b.rep - a.rep).map((c) => {
     const p = clubProfile(setup, c.id), stars = Math.max(1, Math.min(5, Math.round((c.rep - 30) / 13)));
     return `<details class="card"><summary>${dot(c.id)}<span><b>${esc(c.name)}</b><small>${esc(p ? p.art : IDENTITY[c.identity].name)} · ${'★'.repeat(stars)}${'☆'.repeat(5 - stars)}</small></span><em>${money(c.revenue)}</em></summary>
-    <div class="in">${p ? `<p>„${esc(p.spitzname)}“ · seit ${p.gegruendet}</p><p>${esc(p.text)}</p>` : ''}<p class="small">Umsatz ${money(c.revenue)} · Kasse ${money(c.cash)}</p><button class="main" data-act="take" data-id="${c.id}">Diesen Verein übernehmen</button></div></details>`;
+    <div class="in">${p ? `<p>„${esc(p.spitzname)}“ · seit ${p.gegruendet}</p><p>${esc(p.text)}</p>` : ''}<p class="small">Umsatz ${money(c.revenue)} · Startkasse ${money(G.startCash(c))}</p><button class="main" data-act="take" data-id="${c.id}">Diesen Verein übernehmen</button></div></details>`;
   }).join('')).join('');
   return `<header class="bar"><b>Wähle deinen Verein</b><button data-act="back">Zurück</button></header><div class="page">${lists}</div>`;
 }
@@ -53,14 +56,35 @@ function tableHtml(id, short) {
   const legend = ENTRY[id] ? `<p class="small">Grüner Strich: Platz 1–${ENTRY[id]} qualifiziert für den Europapokal.</p>` : '';
   return legend + `<div class="scroll"><table><tr><th>#</th><th>Verein</th><th>Sp.</th>${short ? '' : '<th>S</th><th>U</th><th>N</th><th>Tore</th>'}<th>Diff.</th><th>Pkt.</th></tr>${list.map(({ r, i }) => `<tr class="${r.club === game.club ? 'me' : ''} ${i < (ENTRY[id] || 0) ? 'q' : ''}"><td>${i + 1}</td><td>${dot(r.club)}${cname(r.club)}</td><td>${r.played}</td>${short ? '' : `<td>${r.won}</td><td>${r.drawn}</td><td>${r.lost}</td><td>${r.gf}:${r.ga}</td>`}<td>${r.gf - r.ga}</td><td><b>${r.points}</b></td></tr>`).join('')}</table></div>`;
 }
-// Was dringend Aufmerksamkeit braucht
-function alerts() {
-  const me = club(game.club), list = G.squad(game), out = [], ending = G.expiring(game);
-  if (me.cash < 0) out.push(`<p class="type warn">Kasse im Minus (${money(me.cash)}). Ab etwa ${money(me.revenue * 0.35)} Schulden drohen Notverkäufe.</p>`);
-  if (me.ban > W().year) out.push('<p class="type warn">Transfersperre: Ablösen sind derzeit nicht erlaubt.</p>');
-  if (list.length < 19 || list.filter((p) => p.pos === 'TW').length < 2) out.push(`<p class="type warn">Der Kader ist dünn (${list.length} Spieler, ${list.filter((p) => p.pos === 'TW').length} Torhüter).</p>`);
-  if (ending.length) out.push(`<details class="card"${game.window && game.window.type === 'winter' ? ' open' : ''}><summary><span><b class="bad">Verträge laufen aus (${ending.length})</b><small>Ohne Verlängerung gehen sie am Saisonende</small></span></summary><div class="in">${ending.map((p) => `<button class="row slim" data-act="player" data-id="${p.id}"><span>${esc(p.n)} · ${p.pos} · ${Math.round(p.ab)}</span><b>verlängern ›</b></button>`).join('')}</div></details>`);
-  return out.join('');
+// Posteingang: die vier wichtigsten Nachrichten offen, der Rest eingeklappt
+const mail = (m) => `<button class="mail ${m.level}" data-act="${m.act}" ${Object.entries(m.data).map(([k, v]) => 'data-' + k + '="' + esc(v) + '"').join(' ')}><i>${m.icon}</i><span><b>${esc(m.title)}</b><small>${esc(m.text)}</small></span></button>`;
+function inboxHtml() {
+  const list = inbox(game); if (!list.length) return '';
+  return `<h3>Posteingang (${list.length})</h3>${list.slice(0, 4).map(mail).join('')}${list.length > 4 ? `<details class="card more"><summary><span><b>${list.length - 4} weitere</b></span></summary><div class="in">${list.slice(4).map(mail).join('')}</div></details>` : ''}`;
+}
+function contractsSheet() {
+  const list = G.expiring(game);
+  return `<div class="sheetbox"><header><span><b>Auslaufende Verträge</b><small>Ohne Verlängerung gehen sie am Saisonende</small></span><button data-act="close" aria-label="Schließen">✕</button></header>${list.map((p) => playerRow(p)).join('') || '<p>Alles geregelt.</p>'}</div>`;
+}
+const choice = (act, list, now) => `<div class="seg">${list.map((x, i) => `<button class="${i === now ? 'on' : ''}" aria-pressed="${i === now}" data-act="${act}" data-id="${i}">${x[0]}</button>`).join('')}</div><p class="small">${list[now][1]}</p>`;
+const tacticBlock = (t, style, press) => `<b>Ausrichtung</b>${choice(style, STYLES, t.style)}<b>Pressing</b>${choice(press, PRESSING, t.press)}`;
+// Vergleich und Taktik vor dem Spiel
+function prepareHtml() {
+  const v = G.preview(game), t = G.tactic(game); if (!v) return '';
+  const diff = v.own - v.other, word = diff > 3 ? 'Ihr seid klar stärker.' : diff > 1 ? 'Leichte Vorteile für euch.' : diff < -3 ? 'Der Gegner ist klar stärker.' : diff < -1 ? 'Leichte Vorteile für den Gegner.' : 'Ein Duell auf Augenhöhe.';
+  return `<div class="compare"><span>Eure Elf <b>${Math.round(v.own)}</b></span><span>Gegner <b>${Math.round(v.other)}</b></span></div><p class="small">${word} ${v.home ? 'Heimspiel.' : 'Auswärts.'} Kondition: ${v.legs > 0.4 ? 'frisch' : v.legs > -0.4 ? 'ordentlich' : 'müde'}.</p>
+  <details class="tactics" id="tacticBox" ${openTactic ? 'open' : ''}><summary data-act="tbox">Taktik: ${STYLES[t.style][0]} · Pressing ${PRESSING[t.press][0].toLowerCase()}</summary><div>${tacticBlock(t, 'style', 'press')}</div></details>`;
+}
+function boardHtml() {
+  const b = W().board; if (!b) return '';
+  const facts = game.season ? { place: G.standings(game, G.leagueOf(game))[0].played ? G.standings(game, G.leagueOf(game)).findIndex((r) => r.club === game.club) + 1 : 0, ...reached(game.club, game.season.out) } : { place: 0, cupRound: -1, inEurope: G.qualified(game), europeAlive: false };
+  return `<div class="card pad"><h3>Vorstand</h3>${trustBar(b)}<p class="small">Ergebnisse gegen die Erwartung und erreichte Ziele zählen. Unter 20 % am Saisonende folgt die Entlassung.</p>${b.goals.map((goal) => { const st = progress(W(), game.club, goal, facts); return `<div class="goal"><i class="${st.done === true ? 'yes' : st.done === false ? 'no' : ''}">${st.done === true ? '✓' : st.done === false ? '✗' : '○'}</i><span><b>${esc(goal.text)}</b><small>${goal.weight > 1 ? 'Hauptziel · ' : ''}${esc(st.now)}</small></span></div>`; }).join('')}${b.titles ? `<p>Titel in deiner Laufbahn: <b>${b.titles}</b></p>` : ''}</div>`;
+}
+const trustBar = (b) => `<div class="trust"><span>Vertrauen</span><i><u style="width:${b.trust}%" class="${b.trust < 32 ? 'low' : ''}"></u></i><b>${Math.round(b.trust)} %</b></div>`;
+function verdictHtml() {
+  const b = W().board, v = b && b.verdict; if (!v) return '';
+  const offers = v.fired ? `<p class="type warn"><b>Entlassen.</b> Diese Vereine melden sich:</p>${b.offers.map((id) => `<button class="main" data-act="join" data-id="${id}">${cname(id)} · ${esc(compName(club(id).league))}</button>`).join('')}` : '';
+  return `${v.lines.map((l) => `<div class="goal"><i class="${l.met ? 'yes' : 'no'}">${l.met ? '✓' : '✗'}</i><span><b>${esc(l.text)}</b></span></div>`).join('')}${trustBar(b)}${offers}`;
 }
 // Spielt der Verein (nächste Saison) im Europapokal?
 function europeNote(next) {
@@ -69,22 +93,21 @@ function europeNote(next) {
   return next ? `<p class="small">Kein Europapokal: ${places ? 'In eurer Liga braucht es Platz 1 bis ' + places + '.' : 'Aus der Zweiten Liga kann man sich nicht qualifizieren.'}</p>` : '';
 }
 function homeView() {
-  const next = G.nextFixture(game), mine = G.myMatches(game).slice(-3).reverse(), me = club(game.club), out = G.over(game) || !game.season ? [] : G.squad(game).filter((p) => !G.condition(game, p).ok);
+  const next = G.nextFixture(game), mine = G.myMatches(game).slice(-3).reverse(), me = club(game.club);
   if (G.over(game)) {
     const r = game.report, my = G.leagueOf(game), place = r.tables[my].findIndex((x) => x.club === me.id) + 1;
     const moved = r.up.includes(me.id) ? 'Aufstieg!' : r.down.includes(me.id) ? 'Abstieg.' : '';
     const final = r.tables[my].map((x, i) => `<tr class="${x.club === me.id ? 'me' : ''}"><td>${i + 1}</td><td>${dot(x.club)}${cname(x.club)}</td><td>${x.points}</td></tr>`).join('');
     const left = G.gone(game), leftHtml = left.length ? `<details class="card"><summary><span><b>Abgänge (${left.length})</b></span></summary><div class="in">${left.map((x) => `<p>${esc(x.name)}${x.retired ? ' · Karriereende' : ''}</p>`).join('')}</div></details>` : '';
-    return `<div class="card pad next"><h2>Saison ${r.year} beendet</h2><p>Ihr seid <b>Platz ${place}</b> in der ${esc(compName(my))}. ${moved}</p><dl><dt>Meister</dt><dd>${cname(r.champions[my])}</dd><dt>Pokal</dt><dd>${cname(r.comp.cup.winner)}</dd><dt>Europapokal</dt><dd>${cname(r.comp.continental.winner)}</dd><dt>Torschützenkönig</dt><dd>${r.scorers[0] ? esc(r.scorers[0].name) + ' (' + r.scorers[0].goals + ')' : '–'}</dd><dt>Kasse</dt><dd>${money(me.cash)}</dd></dl>${europeNote(true)}<button class="main" data-act="season">Nächste Saison ▶</button></div>${leftHtml}<div class="scroll"><table><tr><th>#</th><th>Verein</th><th>Pkt.</th></tr>${final}</table></div>`;
+    return `<div class="card pad next"><h2>Saison ${r.year} beendet</h2><p>Ihr seid <b>Platz ${place}</b> in der ${esc(compName(my))}. ${moved}</p><dl><dt>Meister</dt><dd>${cname(r.champions[my])}</dd><dt>Pokal</dt><dd>${cname(r.comp.cup.winner)}</dd><dt>Europapokal</dt><dd>${cname(r.comp.continental.winner)}</dd><dt>Torschützenkönig</dt><dd>${r.scorers[0] ? esc(r.scorers[0].name) + ' (' + r.scorers[0].goals + ')' : '–'}</dd><dt>Kasse</dt><dd>${money(me.cash)}</dd></dl>${verdictHtml()}${europeNote(true)}${G.fired(game) ? '' : '<button class="main" data-act="season">Nächste Saison ▶</button>'}</div>${leftHtml}<div class="scroll"><table><tr><th>#</th><th>Verein</th><th>Pkt.</th></tr>${final}</table></div>`;
   }
   if (game.phase === 'markt') {
     const win = game.window, offers = API.offers(W()).length;
-    return `<div class="card pad next"><b>${win.type === 'summer' ? 'Sommerfenster' : 'Winterfenster'} · Tag ${win.day} von ${win.days}</b>${offers ? `<p class="type">${offers} ${offers === 1 ? 'Angebot' : 'Angebote'} für eure Spieler.</p>` : ''}<button class="main" data-act="view" data-view="market">Zum Transfermarkt</button><div class="two"><button data-act="go">Nächster Markttag ▶</button><button data-act="skipwindow">Fenster zu Ende laufen lassen</button></div></div>${win.type === 'summer' ? europeNote(false) : ''}${alerts()}${win.type === 'winter' ? tableHtml(me.league, true) : ''}`;
+    return `<div class="card pad next"><b>${win.type === 'summer' ? 'Sommerfenster' : 'Winterfenster'} · Tag ${win.day} von ${win.days}</b>${offers ? `<p class="type">${offers} ${offers === 1 ? 'Angebot' : 'Angebote'} für eure Spieler.</p>` : ''}<button class="main" data-act="view" data-view="market">Zum Transfermarkt</button><div class="two"><button data-act="go">Nächster Markttag ▶</button><button data-act="skipwindow">Fenster zu Ende laufen lassen</button></div></div>${inboxHtml()}${win.type === 'winter' ? tableHtml(me.league, true) : ''}`;
   }
   const nextText = next ? `<small>${esc(compName(next.comp))} · ${esc(next.label)} · ${date(next.day)}</small><div class="vs"><span>${dot(next.home)}${cname(next.home)}</span><b>–</b><span>${dot(next.away)}${cname(next.away)}</span></div>` : '<small>Der nächste Gegner wird noch gelost.</small>';
-  return `<div class="card pad next">${nextText}<button class="main" data-act="play">Weiter ▶</button><div class="two"><button data-act="to" data-day="own">Bis zum nächsten eigenen Spiel</button><button data-act="view" data-view="squad">Aufstellung</button></div></div>
-  ${G.played(game) < 4 ? europeNote(false) : ''}${alerts()}
-  ${out.length ? `<div class="card pad"><h3>Nicht einsatzbereit</h3>${out.map((p) => { const c = G.condition(game, p); return `<button class="row slim" data-act="player" data-id="${p.id}"><span>${esc(p.n)}</span><b class="bad">${c.banned ? 'gesperrt' : 'verletzt, ' + Math.ceil(c.injured / 7) + ' Wo.'}</b></button>`; }).join('')}</div>` : ''}
+  return `<div class="card pad next">${nextText}${prepareHtml()}<button class="main" data-act="play">Weiter ▶</button><div class="two"><button data-act="to" data-day="own">Bis zum nächsten eigenen Spiel</button><button data-act="view" data-view="squad">Aufstellung</button></div></div>
+  ${inboxHtml()}
   ${mine.length ? `<h3>Zuletzt</h3>${mine.map(resultLine).join('')}` : ''}<h3>${esc(compName(me.league))}</h3>${tableHtml(me.league, true)}`;
 }
 function playerRow(p, extra = '', slot = null) {
@@ -118,6 +141,7 @@ function clubView() {
   const c = club(game.club), p = clubProfile(W(), c.id), b = c.books;
   const scorers = G.squad(game).filter((q) => q.goals).sort((x, y) => y.goals - x.goals).slice(0, 5);
   return `<div class="card pad"><h2>${dot(c.id)}${cname(c.id)}</h2>${p ? `<p><b>„${esc(p.spitzname)}“</b> · ${esc(p.art)} · seit ${p.gegruendet}</p><p>${esc(p.text)}</p>` : ''}<button data-act="rename" data-kind="club" data-id="${c.id}">Verein umbenennen</button></div>
+  ${boardHtml()}
   <div class="card pad"><h3>Finanzen</h3><dl><dt>Kasse</dt><dd>${money(c.cash)}</dd><dt>Umsatz</dt><dd>${money(c.revenue)}</dd>${b ? `<dt>Gehälter (letzte Saison)</dt><dd>${money(b.wages)}</dd><dt>Preisgeld</dt><dd>${money(c.prize || 0)}</dd>` : ''}<dt>Jugendarbeit</dt><dd>${'★'.repeat(c.youth)}${'☆'.repeat(5 - c.youth)}</dd></dl></div>
   ${scorers.length ? `<div class="card pad"><h3>Unsere Torjäger</h3><dl>${scorers.map((q) => `<dt>${esc(q.n)}</dt><dd>${q.goals}</dd>`).join('')}</dl></div>` : ''}
   <details class="card"><summary><span><b>Ruhmeshalle</b><small>Größen der Fußballgeschichte</small></span></summary><div class="in">${(W().hall || []).slice(0, 24).map((e) => `<p>${esc(legendText(W(), e))}</p>`).join('') || '<p>Noch leer.</p>'}</div></details>
@@ -141,8 +165,16 @@ function reportSheet(day, home) {
 const feed = (lines) => `<ol class="feed">${[...lines].reverse().map((l) => `<li class="${l.kind}"><i>${l.minute}′</i><span>${esc(l.text)}</span></li>`).join('')}</ol>`;
 function liveView() {
   const m = live.match, shown = live.lines.slice(0, live.n), last = shown[shown.length - 1] || live.lines[0], done = live.n >= live.lines.length;
-  return `<div class="live"><header><div>${dot(m.home)}<span>${cname(m.home)}</span></div><b>${last.score[0]}:${last.score[1]}</b><div>${dot(m.away)}<span>${cname(m.away)}</span></div></header><p class="clock">${done ? 'Abpfiff' : last.minute + '. Minute'} · ${esc(compName(m.comp))}</p>
-  <div class="feedbox">${feed(shown)}</div><footer>${done ? '<button class="main" data-act="leave">Weiter</button>' : `<button data-act="speed">Tempo ${live.fast ? '▶▶' : '▶'}</button><button class="main" data-act="skip">Zum Ergebnis</button>`}</footer></div>`;
+  return `<div class="live"><header><div>${dot(m.home)}<span>${cname(m.home)}</span></div><b>${last.score[0]}:${last.score[1]}</b><div>${dot(m.away)}<span>${cname(m.away)}</span></div></header><p class="clock">${done ? (live.half ? 'Halbzeit' : 'Abpfiff') : last.minute + '. Minute'} · ${esc(compName(m.comp))}</p>
+  <div class="feedbox">${done && live.half ? halftimeHtml() : ''}${feed(shown)}</div><footer>${done ? (live.half ? '<button class="main" data-act="second">2. Halbzeit anpfeifen ▶</button>' : '<button class="main" data-act="leave">Weiter</button>') : `<button data-act="speed">Tempo ${live.fast ? '▶▶' : '▶'}</button><button class="main" data-act="skip">${live.half ? 'Zur Halbzeit' : 'Zum Ergebnis'}</button>`}</footer></div>`;
+}
+function halftimeHtml() {
+  const h = live.half, plan = live.plan, P = (id) => W().players[id], gone = new Set(plan.swaps.map((x) => x[0])), used = new Set(plan.swaps.map((x) => x[1]));
+  const option = (id) => { const p = P(id); return `<option value="${id}">${p.pos} ${esc(p.n)} (${Math.round(p.ab)})</option>`; };
+  const outs = h.eleven.filter((id) => P(id) && !gone.has(id)), ins = h.bench.filter((id) => P(id) && !used.has(id));
+  const swaps = plan.swaps.map(([a, b], i) => `<button class="row slim" data-act="unsub" data-id="${i}"><span>${esc(P(b).n)} für ${esc(P(a).n)}</span><b>✕</b></button>`).join('');
+  return `<div class="card pad halftime"><h2>Halbzeit</h2>${tacticBlock(plan, 'hstyle', 'hpress')}<b>Wechsel (${plan.swaps.length} von 3)</b>${swaps}
+  ${plan.swaps.length < 3 && ins.length ? `<div class="form"><label>Raus<select id="subOut"><option value="">– wählen –</option>${outs.map(option).join('')}</select></label><label>Rein<select id="subIn"><option value="">– wählen –</option>${ins.map(option).join('')}</select></label></div><button data-act="sub">Wechsel vormerken</button>` : ''}</div>`;
 }
 
 // Rollpositionen und Eingaben über das Neuzeichnen retten
@@ -166,14 +198,28 @@ function draw(root) {
   const scroll = root.querySelector('.page') ? root.querySelector('.page').scrollTop : 0, same = root.dataset.view === view;
   root.innerHTML = `<header class="bar">${dot(c.id)}<span><b>${cname(c.id)}</b><small>Saison ${G.over(game) ? game.report.year : W().year} · ${G.over(game) ? 'Saisonende' : date(G.today(game))} · Platz ${rows[0].played ? place : '–'}</small></span><em class="${c.cash < 0 ? 'bad' : ''}">${money(c.cash)}</em></header><div class="page">${views[view]()}</div>
   <nav class="tabs">${[['home', '⌂', 'Zentrale'], ['squad', '▦', 'Kader'], ['market', '⇄', 'Markt'], ['comp', '≡', 'Spiele'], ['club', '★', 'Verein']].map(([id, icon, n]) => `<button class="${view === id ? 'on' : ''}" data-act="view" data-view="${id}"><i>${icon}</i>${n}</button>`).join('')}</nav>
-  ${sheet ? `<div class="sheet" data-act="close">${sheet.type === 'player' ? playerSheet(sheet.id) : sheet.type === 'talk' ? talkSheet(game, sheet.id, answer, role) : sheet.type === 'pick' ? pickSheet(sheet.id) : reportSheet(sheet.day, sheet.home)}</div>` : ''}`;
+  ${sheet ? `<div class="sheet" data-act="close">${sheet.type === 'player' ? playerSheet(sheet.id) : sheet.type === 'talk' ? talkSheet(game, sheet.id, answer, role) : sheet.type === 'pick' ? pickSheet(sheet.id) : sheet.type === 'contracts' ? contractsSheet() : reportSheet(sheet.day, sheet.home)}</div>` : ''}`;
   root.dataset.view = view; if (same) root.querySelector('.page').scrollTop = scroll;
   const box = root.querySelector('.sheetbox'), key = sheet ? sheet.type + sheet.id : ''; if (box && key === lastSheet) box.scrollTop = lastScroll; lastSheet = key;
 }
 
 // ---------- Spieltag ----------
+const lines = (m) => ticker(W(), m, club(m.home).rival === m.away);
 function startLive(m) {
-  live = { match: m, lines: ticker(W(), m, club(m.home).rival === m.away), n: 1, fast: false };
+  live = { match: m, lines: lines(m), n: 1, fast: false, half: null, plan: null };
+  render(); schedule();
+}
+// Erste Hälfte des eigenen Spiels; danach wird in der Halbzeit entschieden
+function startHalf() {
+  const h = game.half, part = { day: h.day, home: h.home, away: h.away, comp: h.comp, hg: h.hg, ag: h.ag, split: true, partial: true, events: { goals: h.goals, cards: [], injuries: [] } };
+  live = { match: part, lines: lines(part), n: 1, fast: false, half: h, plan: { ...h.tactic, swaps: [] } };
+  render(); schedule();
+}
+function secondHalf() {
+  const r = G.half(game, live.plan); if (!r || !r.mine) { live = null; render(); return; }
+  save();
+  const first = live.lines, rest = lines(r.mine).filter((l) => l.minute > 45);
+  live = { match: r.mine, lines: first.concat(rest), n: first.length + 1, fast: live.fast, half: null, plan: null };
   render(); schedule();
 }
 function schedule() {
@@ -184,11 +230,11 @@ function schedule() {
 function play() {
   const r = G.advance(game); if (!r) return;
   save();
-  if (r.mine) startLive(r.mine); else { if (r.phase === 'saison' && r.matches.length) toast(date(r.day) + ': ' + r.matches.length + ' Spiele ohne dein Team'); render(); }
+  if (r.phase === 'halbzeit') startHalf(); else if (r.mine) startLive(r.mine); else { if (r.phase === 'saison' && r.matches.length) toast(date(r.day) + ': ' + r.matches.length + ' Spiele ohne dein Team'); render(); }
 }
 // Bis zum eigenen Spiel; an Transferfenstern und am Saisonende wird angehalten
 function toOwn() {
-  busy('Die Tage vergehen …', () => { let r; do { r = G.advance(game); } while (r && !r.mine && r.phase === 'saison'); save(); if (r && r.mine) startLive(r.mine); });
+  busy('Die Tage vergehen …', () => { let r; do { r = G.advance(game); } while (r && !r.mine && r.phase === 'saison'); save(); if (r && r.phase === 'halbzeit') startHalf(); else if (r && r.mine) startLive(r.mine); });
 }
 // Eine Entscheidung am Markt ausführen und die Antwort zeigen
 function deal(name, ...args) { answer = G.market(game, name, ...args); fresh = true; save(); return answer; }
@@ -209,12 +255,20 @@ const ACT = {
   new: () => newWorld(),
   back: () => { setup = null; render(); },
   take: (d) => { if (overwrite()) busy('Saison wird vorbereitet …', () => { game = G.startCareer(setup, Number(d.id)); setup = null; hasSave = true; view = 'home'; tab = club(game.club).league; save(); toast('Willkommen! Du führst jetzt: ' + club(game.club).name); }); },
-  resume: async () => { const text = await store.read(); busy('Spielstand wird geladen …', () => { const g = text && G.unpack(text); if (!g) { toast('Der Spielstand ist beschädigt.'); return; } game = g; view = 'home'; tab = club(g.club).league; }); },
+  resume: async () => { const text = await store.read(); busy('Spielstand wird geladen …', () => { const g = text && G.unpack(text); if (!g) { toast('Der Spielstand ist beschädigt.'); return; } game = g; view = 'home'; tab = club(g.club).league; if (g.phase === 'halbzeit') startHalf(); }); },
   view: (d) => { view = d.view; sheet = null; render(); $('.page').scrollTop = 0; },
   tab: (d) => { tab = d.id; render(); },
   play: () => play(), to: () => toOwn(), go: () => { sheet = null; play(); },
-  skipwindow: () => { const open = API.offers(W()).length + API.talks(W()).filter((t) => !['fertig', 'abbruch'].includes(t.stage)).length; if (open && !window.confirm('Offene Angebote und Gespräche verfallen. Fenster trotzdem beenden?')) return; busy('Der Markt läuft …', () => { sheet = null; let r; do { r = G.advance(game); } while (r && r.phase === 'markt'); save(); if (r && r.mine) startLive(r.mine); }); },
+  skipwindow: () => { const open = API.offers(W()).length + API.talks(W()).filter((t) => !['fertig', 'abbruch'].includes(t.stage)).length; if (open && !window.confirm('Offene Angebote und Gespräche verfallen. Fenster trotzdem beenden?')) return; busy('Der Markt läuft …', () => { sheet = null; let r; do { r = G.advance(game); } while (r && r.phase === 'markt'); save(); }); },
   season: () => busy('Die neue Saison beginnt …', () => { G.nextSeason(game); view = 'home'; tab = club(game.club).league; save(); }),
+  join: (d) => { if (window.confirm('Neue Aufgabe annehmen: ' + club(Number(d.id)).name + '?')) busy('Die neue Saison beginnt …', () => { G.nextSeason(game, Number(d.id)); view = 'home'; tab = club(game.club).league; save(); toast('Willkommen! Du führst jetzt: ' + club(game.club).name); }); },
+  style: (d) => { G.setTactic(game, { style: Number(d.id) }); openTactic = true; save(); render(); }, press: (d) => { G.setTactic(game, { press: Number(d.id) }); openTactic = true; save(); render(); },
+  tbox: () => { openTactic = !openTactic; render(); },
+  hstyle: (d) => { live.plan.style = Number(d.id); render(); }, hpress: (d) => { live.plan.press = Number(d.id); render(); },
+  sub: () => { const a = Number($('#subOut')?.value), b = Number($('#subIn')?.value); if (!a || !b) { toast('Wähle, wer rausgeht und wer reinkommt.'); return; } if (live.plan.swaps.length < 3) live.plan.swaps.push([a, b]); drafts = {}; render(); },
+  unsub: (d) => { live.plan.swaps.splice(Number(d.id), 1); render(); },
+  second: () => secondHalf(),
+  contracts: () => { sheet = { type: 'contracts', id: 0 }; render(); },
   fpos: (d) => { search.pos = d.id; render(); }, fmax: (d) => { search.price = d.id; render(); }, ffree: () => { search.free = !search.free; render(); },
   accept: (d) => { const o = API.offers(W()).find((x) => x.id === Number(d.id)); if (o && window.confirm(W().players[o.p].n + (o.type === 'leihe' ? ' an ' : ' an ') + club(o.from).name + (o.type === 'leihe' ? ' verleihen?' : ' verkaufen?'))) reply('answerOffer', o.id, { action: 'annehmen' }); }, reject: (d) => reply('answerOffer', Number(d.id), { action: 'ablehnen' }),
   demand: (d) => { const o = API.offers(W()).find((x) => x.id === Number(d.id)); if (!o) return; const sum = value('ask' + d.id), now = o.terms.loan ? o.terms.loan.fee : o.terms.now; if (sum === null || sum <= now) { toast('Trag eine Summe über dem Angebot von ' + money(now) + ' ein.'); return; } const terms = o.terms.loan ? { loan: { ...o.terms.loan, fee: sum } } : { ...o.terms, now: sum }; reply('answerOffer', o.id, { action: 'fordern', terms }); },
@@ -248,7 +302,7 @@ const ACT = {
   export: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([G.pack(game)], { type: 'application/json' })); a.download = 'eleven-dynasty-' + W().year + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Datei gesichert: ' + a.download); },
   quit: async () => { await save(); game = null; sheet = null; hasSave = true; render(); }
 };
-const GUARD = new Set(['accept', 'reject', 'demand', 'go', 'play', 'to', 'skip', 'leave', 'skipwindow', 'season', 'sign', 'signanyway', 'release', 'sell', 'lend', 'take']);
+const GUARD = new Set(['accept', 'reject', 'demand', 'go', 'play', 'to', 'skip', 'leave', 'skipwindow', 'season', 'second', 'join', 'sign', 'signanyway', 'release', 'sell', 'lend', 'take']);
 document.addEventListener('input', (e) => { if (e.target.id && e.target.type !== 'file') drafts[e.target.id] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; });
 addEventListener('popstate', () => { if (sheet) { sheet = null; render(); } });
 document.addEventListener('click', (e) => {
@@ -263,8 +317,8 @@ document.addEventListener('change', async (e) => {
   const file = e.target.files[0]; if (file.size > 4e6) { toast('Die Datei ist zu groß.'); return; }
   const text = await file.text();
   if (!overwrite()) { e.target.value = ''; return; }
-  busy('Spielstand wird geladen …', () => { const g = G.unpack(text); if (!g) { toast('Das ist kein gültiger Spielstand.'); return; } game = g; view = 'home'; tab = club(g.club).league; save(); });
+  busy('Spielstand wird geladen …', () => { const g = G.unpack(text); if (!g) { toast('Das ist kein gültiger Spielstand.'); return; } game = g; view = 'home'; tab = club(g.club).league; save(); if (g.phase === 'halbzeit') startHalf(); });
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && sheet) ACT.close(); });
-if (new URLSearchParams(location.search).has('test')) window.__ed = { state: () => ({ game: !!game, setup: !!setup, view, live: live && { n: live.n, of: live.lines.length }, at: game && game.played, phase: game && game.phase, year: game && game.world.year, club: game && game.club }), saved: () => saving };
+if (new URLSearchParams(location.search).has('test')) window.__ed = { state: () => ({ game: !!game, setup: !!setup, view, live: live && { n: live.n, of: live.lines.length, half: !!live.half }, at: game && game.played, phase: game && game.phase, year: game && game.world.year, club: game && game.club }), saved: () => saving };
 store.read().then((t) => { hasSave = !!t; render(); document.body.classList.add('ready'); });

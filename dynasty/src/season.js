@@ -36,12 +36,12 @@ export function* seasonSteps(w, { days = false } = {}) {
   const squads = buildSquads(w), transfers = [];
   yield* windowSteps(w, squads, 'summer', transfers);
 
-  const season = createSeason(w, (home, away, day, opts) => playMatch(w, squads, home, away, day, opts));
+  const season = createSeason(w, (home, away, day, opts) => playMatch(w, squads, home, away, day, { ...opts, pause: days }));
   let winter = false;
   if (days) yield { type: 'plan', season };
   for (const day of season.days) {
     if (!winter && day > WINTER) { winter = true; yield* windowSteps(w, squads, 'winter', transfers); }
-    for (const job of season.jobs.get(day)) job();
+    for (const job of season.jobs.get(day)) yield* job();          // hält nur beim eigenen Spiel zur Halbzeit an (days)
     if (days) yield { type: 'tag', season, day };
   }
   const comp = season.out, tables = comp.tables;
