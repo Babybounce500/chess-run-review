@@ -95,6 +95,7 @@ function apply(g, entry) {
   const [kind, a, b, c] = entry;
   if (kind === 'go') { if (!over(g)) step(g, null); return true; }
   if (kind === 'half') { if (g.phase === 'halbzeit') step(g, a && typeof a === 'object' ? a : null); return true; }
+  if (kind === 'fair') { g.world.market.fair = 1; return true; }
   if (kind === 'tact') { g.world.my.tactic = cleanTactic(a, cleanTactic(g.world.my.tactic)); return true; }
   if (kind === 'line') { g.world.my.lineup = ids(a); return true; }
   if (kind === 'name') return (a === 'player' ? renamePlayer(g.world, b, c) : renameClub(g.world, b, { name: c }));
@@ -116,6 +117,19 @@ export function swap(g, slot, id) {
 }
 export const market = (g, name, ...args) => act(g, ['api', name, JSON.parse(JSON.stringify(args))]);
 export const rename = (g, kind, id, name) => act(g, ['name', kind, id, name]);
+
+// Vertrag mit einem Tipp verlängern: zur genannten Forderung. Antwort { ok, code, text }
+export function renew(g, id) {
+  const talk = market(g, 'startTalk', { player: id, type: 'verlaengerung' }); if (!talk.ok || !talk.talk) return talk;
+  const tid = talk.talk.id, [look] = API.outlook(g.world, [id]);
+  // Ein schon ausgehandeltes Gespräch wird nur noch unterschrieben
+  if (talk.talk.stage === 'abschluss') return market(g, 'signDeal', tid);
+  const stop = (r) => { if (r.talk && !['fertig', 'abbruch'].includes(r.talk.stage)) market(g, 'cancelTalk', tid); return r; };
+  const want = API.playerWants(g.world, tid, look.role); if (!want.ok) return want;
+  const offer = market(g, 'bidPlayer', tid, { wage: want.wage, signing: want.signing, agent: want.agent, years: Math.min(3, want.maxYears), role: look.role });
+  if (!offer.ok) return stop(offer);
+  const done = market(g, 'signDeal', tid); return done.ok ? done : stop(done);
+}
 
 export const tactic = (g) => cleanTactic(g.world.my.tactic);
 export const setTactic = (g, t) => act(g, ['tact', { ...tactic(g), ...t }]);
@@ -174,6 +188,8 @@ export function unpack(text) {
     for (const entry of d.log) { if (!Array.isArray(entry) || apply(g, entry) === undefined) return null; g.log.push(entry);
       // Alte Stände kannten keine Halbzeit: Ein Spieltag war ein Schritt
       if (d.v === 2 && entry[0] === 'go' && g.phase === 'halbzeit') { step(g, null); g.log.push(['half', null]); } }
+    // Laufende Karrieren bekommen die faireren Marktregeln ab jetzt, ohne die Vergangenheit umzuschreiben
+    if (g.world.market && !g.world.market.fair) act(g, ['fair']);
   } catch (e) { return null; }
   return g;
 }

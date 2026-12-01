@@ -63,8 +63,11 @@ function inboxHtml() {
   return `<h3>Posteingang (${list.length})</h3>${list.slice(0, 4).map(mail).join('')}${list.length > 4 ? `<details class="card more"><summary><span><b>${list.length - 4} weitere</b></span></summary><div class="in">${list.slice(4).map(mail).join('')}</div></details>` : ''}`;
 }
 function contractsSheet() {
-  const list = G.expiring(game);
-  return `<div class="sheetbox"><header><span><b>Auslaufende Verträge</b><small>Ohne Verlängerung gehen sie am Saisonende</small></span><button data-act="close" aria-label="Schließen">✕</button></header>${list.map((p) => playerRow(p)).join('') || '<p>Alles geregelt.</p>'}</div>`;
+  const list = G.expiring(game), looks = API.outlook(W(), list.map((p) => p.id)), willing = looks.filter((o) => o.ok);
+  const said = answer ? `<p class="type ${answer.ok ? '' : 'warn'}">${esc(answer.text)}</p>` : '';
+  const all = willing.length > 1 ? `<button class="main" data-act="renewall">Alle ${willing.length} verlängern, die bleiben wollen</button>` : '';
+  const rows = list.map((p, i) => { const o = looks[i]; return playerRow(p) + (o.ok ? `<button class="renew" data-act="renew" data-id="${p.id}">Verlängern: ${money(o.wage)} im Jahr (bisher ${money(p.wage)}), ${o.years} ${o.years === 1 ? 'Jahr' : 'Jahre'}, einmalig ${money(o.signing + o.agent)}</button>` : `<p class="small bad">${esc(o.text)}</p>`); }).join('');
+  return `<div class="sheetbox"><header><span><b>Auslaufende Verträge (${list.length})</b><small>Ohne Verlängerung gehen sie am Saisonende</small></span><button data-act="close" aria-label="Schließen">✕</button></header>${said}${all}${rows || '<p>Alles geregelt.</p>'}</div>`;
 }
 const choice = (act, list, now) => `<div class="seg">${list.map((x, i) => `<button class="${i === now ? 'on' : ''}" aria-pressed="${i === now}" data-act="${act}" data-id="${i}">${x[0]}</button>`).join('')}</div><p class="small">${list[now][1]}</p>`;
 const tacticBlock = (t, style, press) => `<b>Ausrichtung</b>${choice(style, STYLES, t.style)}<b>Pressing</b>${choice(press, PRESSING, t.press)}`;
@@ -268,7 +271,18 @@ const ACT = {
   sub: () => { const a = Number($('#subOut')?.value), b = Number($('#subIn')?.value); if (!a || !b) { toast('Wähle, wer rausgeht und wer reinkommt.'); return; } if (live.plan.swaps.length < 3) live.plan.swaps.push([a, b]); drafts = {}; render(); },
   unsub: (d) => { live.plan.swaps.splice(Number(d.id), 1); render(); },
   second: () => secondHalf(),
-  contracts: () => { sheet = { type: 'contracts', id: 0 }; render(); },
+  contracts: () => { sheet = { type: 'contracts', id: 0 }; answer = null; render(); },
+  renew: (d) => { const p = W().players[Number(d.id)], r = G.renew(game, p.id); answer = { ok: !!r.ok, text: p.n + ': ' + (r.ok ? 'Vertrag verlängert.' : r.text) }; save(); render(); },
+  renewall: () => {
+    const list = G.expiring(game), looks = API.outlook(W(), list.map((p) => p.id)), willing = list.filter((p, i) => looks[i].ok);
+    const more = looks.reduce((a, o, i) => a + (o.ok ? o.wage - list[i].wage : 0), 0), once = looks.reduce((a, o) => a + (o.ok ? o.signing + o.agent : 0), 0);
+    if (!window.confirm(willing.length + ' Verträge verlängern? Gehälter ' + (more >= 0 ? '+' : '−') + money(Math.abs(more)) + ' im Jahr, einmalig ' + money(once) + '.')) return;
+    const failed = []; let done = 0;
+    // Die Stärksten zuerst: Wird das Geld knapp, bleiben die wichtigen
+    for (const p of willing) { const r = G.renew(game, p.id); if (r.ok) done++; else failed.push(p.n + ' (' + r.text + ')'); }
+    answer = { ok: !failed.length, text: done + ' verlängert.' + (failed.length ? ' Nicht geklappt: ' + failed.join(' · ') : '') }; save(); render();
+  },
+  fwill: () => { search.willing = !search.willing; render(); }, floan: () => { search.loan = !search.loan; render(); },
   fpos: (d) => { search.pos = d.id; render(); }, fmax: (d) => { search.price = d.id; render(); }, ffree: () => { search.free = !search.free; render(); },
   accept: (d) => { const o = API.offers(W()).find((x) => x.id === Number(d.id)); if (o && window.confirm(W().players[o.p].n + (o.type === 'leihe' ? ' an ' : ' an ') + club(o.from).name + (o.type === 'leihe' ? ' verleihen?' : ' verkaufen?'))) reply('answerOffer', o.id, { action: 'annehmen' }); }, reject: (d) => reply('answerOffer', Number(d.id), { action: 'ablehnen' }),
   demand: (d) => { const o = API.offers(W()).find((x) => x.id === Number(d.id)); if (!o) return; const sum = value('ask' + d.id), now = o.terms.loan ? o.terms.loan.fee : o.terms.now; if (sum === null || sum <= now) { toast('Trag eine Summe über dem Angebot von ' + money(now) + ' ein.'); return; } const terms = o.terms.loan ? { loan: { ...o.terms.loan, fee: sum } } : { ...o.terms, now: sum }; reply('answerOffer', o.id, { action: 'fordern', terms }); },
@@ -302,7 +316,7 @@ const ACT = {
   export: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([G.pack(game)], { type: 'application/json' })); a.download = 'eleven-dynasty-' + W().year + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Datei gesichert: ' + a.download); },
   quit: async () => { await save(); game = null; sheet = null; hasSave = true; render(); }
 };
-const GUARD = new Set(['accept', 'reject', 'demand', 'go', 'play', 'to', 'skip', 'leave', 'skipwindow', 'season', 'second', 'join', 'sign', 'signanyway', 'release', 'sell', 'lend', 'take']);
+const GUARD = new Set(['renew', 'renewall', 'accept', 'reject', 'demand', 'go', 'play', 'to', 'skip', 'leave', 'skipwindow', 'season', 'second', 'join', 'sign', 'signanyway', 'release', 'sell', 'lend', 'take']);
 document.addEventListener('input', (e) => { if (e.target.id && e.target.type !== 'file') drafts[e.target.id] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; });
 addEventListener('popstate', () => { if (sheet) { sheet = null; render(); } });
 document.addEventListener('click', (e) => {

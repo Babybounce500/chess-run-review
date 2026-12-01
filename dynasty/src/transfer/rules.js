@@ -14,6 +14,9 @@ export const R = {
   overdraft: 0.10,                  // so weit darf die Kasse beim Kauf ins Minus (Anteil Umsatz)
   commit: 0.6,                      // offene Raten, Boni, Kaufpflichten höchstens (Anteil Umsatz)
   costCap: 0.75,                    // Kostendeckel Gehälter (Anteil Umsatz)
+  humanCap: 0.85,                   // der Deckel des Menschen: etwas weiter als der der Computerclubs
+  renewCap: 0.92,                   // für Verlängerungen eigener Spieler
+  cheap: 0.025,                     // ein Gehalt bis zu diesem Umsatzanteil geht immer, solange sein Kader dünn ist
   wageFloor: 0.9,                   // Handgeld ersetzt höchstens 10 % Gehalt
   agentFloor: 0.85,
   bidTop: 1.45, bidListed: 0.8,     // höchstes Gebot der KI als Vielfaches des Marktwerts; Abschlag für angebotene Spieler

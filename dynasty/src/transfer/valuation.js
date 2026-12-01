@@ -115,6 +115,7 @@ const ROLE_WAGE = { stamm: 0.96, rotation: 1.0, talent: 0.98, ergaenzung: 1.07 }
 
 // Forderung von Spieler und Berater, aufgeschlüsselt
 export function playerDemand(w, squads, p, buyer, { role = 'rotation', fee = 0, release = 0 } = {}) {
+  const hesitate = fair(w, buyer.id) ? reluctance(w, squads, p, buyer, role) : null;
   const renewal = p.club === buyer.id, V = worth(w, p);
   const base = wageDemand(w, p);
   const join = renewal ? null : wantsToJoin(w, squads, p, buyer, base);
@@ -124,7 +125,8 @@ export function playerDemand(w, squads, p, buyer, { role = 'rotation', fee = 0, 
     appeal: join ? clamp(1 - join.score * 0.004, 0.95, 1.12) : 1,
     role: ROLE_WAGE[role],
     upset: p.upset && renewal ? 1.2 : 1,
-    release: release && release <= V * 3 ? 0.96 : 1
+    release: release && release <= V * 3 ? 0.96 : 1,
+    stay: hesitate ? hesitate.premium : 1
   };
   const wage = Math.max(10, Math.round(Object.values(parts).reduce((a, b) => a * b, 1)));
   // Wer billig oder ablösefrei zu haben ist, will am gesparten Geld beteiligt werden
@@ -132,6 +134,44 @@ export function playerDemand(w, squads, p, buyer, { role = 'rotation', fee = 0, 
   const signing = Math.round(wage * 0.2) + relief, agent = Math.max(2, Math.round(wage * 0.1 + fee * AGENT));
   return { wage, signing, agent, relief, minWage: Math.ceil(wage * R.wageFloor), minAgent: Math.ceil(agent * R.agentFloor), maxYears: maxYears(p), parts };
 }
+// ---------- Fairer Markt für den Menschen ----------
+// Wer zögert, verlangt mehr Geld, statt das Gespräch zu beenden. Die zugesagte Rolle zählt mit.
+// Computerclubs rechnen weiter wie bisher.
+export const fair = (w, club) => isHuman(w, club) && !!(w.market && w.market.fair);
+const PULL = { stamm: 8, rotation: 5, talent: 4, ergaenzung: 0 };
+export function reluctance(w, squads, p, buyer, role) {
+  const renewal = p.club === buyer.id, join = wantsToJoin(w, squads, renewal ? { ...p, club: null } : p, buyer, wageDemand(w, p));
+  let score = join.score + (PULL[role] || 0);
+  // Einem Verein im Ausverkauf (mehr als zwei Verkäufe in dieser Saison) kommt niemand entgegen: sonst lohnt sich Handeln im großen Stil
+  if (!renewal && (buyer.outs || 0) > R.sellout.free) { const stay = join.score > 0 && !tooBig(p, buyer); return { ok: stay, premium: 1, deficit: Math.max(0, -join.score), code: stay ? null : tooBig(p, buyer) ? 'verein_zu_klein' : joinCode(join) }; }
+  // Eigene Spieler kennen das Umfeld; Vereinslose wollen wieder spielen
+  if (renewal) score += 6 + p.trait.loyalty * 5 - p.trait.ambition * Math.max(0, p.ab - buyer.level - 2) * 2;
+  else if (p.club === null) score += 8;
+  const gone = tooBig(p, buyer) && (!renewal || p.trait.ambition === 2);
+  const deficit = Math.max(0, -score), ok = !gone && deficit <= (renewal ? 35 : 20);
+  const premium = ok && deficit > 0 ? Math.round((1.03 + deficit * (renewal ? 0.008 : 0.012)) * 100) / 100 : 1;
+  const code = ok ? null : renewal ? 'will_gehen' : gone ? 'verein_zu_klein' : joinCode(join);
+  return { ok, premium, deficit, code };
+}
+// Würde der Besitzer ihn verleihen und käme er? null = ja, sonst Grundcode
+export function loanCheck(w, squads, p, buyer) {
+  if (p.club === null || p.club === buyer.id) return 'kein_spieler';
+  if (p.loan) return 'verliehen';
+  if (p.pre) return 'vorvertrag_da';
+  if (!canLend(w, squads, p, buyer.id)) return 'kein_ersatz';
+  if (yearsLeft(w, p) < (fair(w, buyer.id) ? 1 : 2)) return 'laufzeit';
+  if (rankIn(w, squads[p.club], p) < STARTERS[p.pos]) return 'stammspieler';
+  if (tooBig(p, buyer)) return 'verein_zu_klein';
+  const better = squads[buyer.id].filter((id) => { const q = w.players[id]; return q.pos === p.pos && q.ab > p.ab; }).length;
+  if (better > STARTERS[p.pos] + (fair(w, buyer.id) ? 1 : 0) && p.age > 22) return 'spielzeit';
+  return null;
+}
+// An den Menschen verleiht man auch aus dünnem Kader, solange die erste Elf der Position bleibt
+export function canLend(w, squads, p, buyer) {
+  if (!fair(w, buyer)) return canSpare(w, squads, p);
+  return p.club !== null && squads[p.club].length > 16 && countAt(w, squads[p.club], p.pos) > STARTERS[p.pos];
+}
+
 // Bleibt er beim eigenen Verein?
 export function stays(w, squads, p, club, wage) {
   return wantsToJoin(w, squads, { ...p, club: null }, club, wage).score + p.trait.loyalty * 5 - p.trait.ambition * Math.max(0, p.ab - club.level - 2) * 2 > 0;
@@ -147,6 +187,8 @@ export function judgeContract(w, squads, p, buyer, c, demand, { renewal = false 
   const a = annuity(c.years);
   if (c.wage * a + c.signing < demand.wage * a + demand.signing - 1) return 'gesamtpaket';
   if (c.agent < demand.minAgent) return 'berater';
+  // Der Mensch hat den Aufschlag oben schon bezahlt: Es zählt nur noch, ob Geld überhaupt hilft
+  if (fair(w, buyer.id)) return reluctance(w, squads, p, buyer, c.role).code;
   if (renewal) return stays(w, squads, p, buyer, c.wage) ? null : 'will_gehen';
   if (tooBig(p, buyer)) return 'verein_zu_klein';
   const join = wantsToJoin(w, squads, p, buyer, c.wage);
@@ -189,13 +231,16 @@ export function slots(w, squads, club) {
   return n;
 }
 // Darf der Verein sich das leisten? null = ja
-export function affordable(w, squads, club, { now = 0, later = 0, wage = 0, fee = 0, slot = 1 }) {
+export const wageCap = (w, club) => (fair(w, club) ? R.humanCap : R.costCap);
+export function affordable(w, squads, club, { now = 0, later = 0, wage = 0, fee = 0, slot = 1, cap = wageCap(w, club) }) {
   const c = w.clubs[club];
   if (fee > 0 && c.ban && c.ban > w.year) return 'transfersperre';
   if (slot && slots(w, squads, club) + slot > SQUAD.max) return 'kader_voll';
   if (now > 0 && c.cash - now < -c.revenue * R.overdraft) return 'kasse';
   if (later > 0 && commitments(w, club) + later > c.revenue * R.commit) return 'raten_limit';
-  if (wage > 0 && squads[club].length > SQUAD.min && fullWages(w, squads, club) + wage > c.revenue * R.costCap) return 'gehaltsdeckel';
+  // Dem Menschen mit dünnem Kader bleibt immer der Weg zu günstigen Spielern
+  const filling = fair(w, club) && squads[club].length < SQUAD.wish && wage <= c.revenue * R.cheap;
+  if (wage > 0 && squads[club].length > SQUAD.min && !filling && fullWages(w, squads, club) + wage > c.revenue * cap) return 'gehaltsdeckel';
   return null;
 }
 export const canSpare = (w, squads, p) => p.club !== null && squads[p.club].length > SQUAD.min && countAt(w, squads[p.club], p.pos) > MINIMUM[p.pos];

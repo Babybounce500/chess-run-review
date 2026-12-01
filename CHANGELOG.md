@@ -1,5 +1,8 @@
 # Änderungsprotokoll
 
+## 2026-12-01 (Eleven Dynasty: fairerer Transfermarkt, Soundtrack als Schleife)
+- Manager: Zögern kostet Aufschlag statt Absage, Leihen und Verlängern leichter, Filter und Verlängern mit einem Tipp. Alle Spiele: alle fünf Titel nacheinander als Endlosschleife.
+
 ## 2026-12-01 (Blitz-Lauf in Orbitron)
 - Neue Seite mit Auswertung des Blitz-Laufs vom 01.12. (ohne Gegnernamen), Eintrag „Letzter Lauf“ in der Seitenleiste.
 

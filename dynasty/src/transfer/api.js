@@ -1,10 +1,11 @@
 // Schnittstelle für die Oberfläche: Alles läuft über die Welt (w) und Nummern, der Zustand liegt in w.market.
 // Antworten haben immer { ok, status, code, text } und je nach Schritt talk, counter, breakdown, offer.
 import { askingPrice, marketValue } from '../value.js';
+import { SQUAD } from '../config.js';
 import { openWindow as openSeasonWindow } from '../market.js';
 import { buildSquads } from '../squad.js';
 import { R, TEXT, market, stamp, say, no, block, has, playerOf } from './rules.js';
-import { fullWages, commitments, slots, canSpare, affordable, loanDemand, bestRole } from './valuation.js';
+import { fullWages, commitments, slots, canSpare, affordable, loanDemand, bestRole, reluctance, loanCheck, playerDemand, wageCap } from './valuation.js';
 import { openTalk, offerClub, offerContract, demandFor, closeTalk, withdraw } from './negotiation.js';
 import { squadPlan, respond, listPlayer, publicOffer, transferBudget } from './ai.js';
 import { release, exerciseOption, note } from './obligations.js';
@@ -31,7 +32,7 @@ function answer(res, t) {
 
 export function setManager(w, clubId) {
   if (clubId !== null && !(Number.isInteger(clubId) && w.clubs[clubId])) return no('ungueltig');
-  const m = market(w); m.talks = []; m.inbox = []; w.manager = clubId;
+  const m = market(w); m.talks = []; m.inbox = []; m.fair = 1; w.manager = clubId;
   if (clubId !== null) hireScouts(w);
   return say('angenommen', 'ok');
 }
@@ -40,8 +41,8 @@ export function overview(w) {
   const id = mine(w); if (id === null) return null;
   const c = w.clubs[id], m = market(w), squads = buildSquads(w);
   return { club: id, cash: c.cash, revenue: c.revenue, ban: c.ban || 0, transferBudget: Math.round(transferBudget(w, c)),
-    wages: Math.round(fullWages(w, squads, id)), wageCap: Math.round(c.revenue * R.costCap), commitments: commitments(w, id), commitLimit: Math.round(c.revenue * R.commit),
-    slots: slots(w, squads, id), scoutCost: scoutCost(w, id), window: copy(m.window), plan: squadPlan(w, squads, id),
+    wages: Math.round(fullWages(w, squads, id)), wageCap: Math.round(c.revenue * wageCap(w, id)), commitments: commitments(w, id), commitLimit: Math.round(c.revenue * R.commit),
+    slots: slots(w, squads, id), size: squads[id].length, wish: SQUAD.wish, cheap: Math.floor(c.revenue * R.cheap), scoutCost: scoutCost(w, id), window: copy(m.window), plan: squadPlan(w, squads, id),
     owe: copy(m.dues.filter((d) => d.from === id)), due: copy(m.dues.filter((d) => d.to === id)), news: copy(m.ticker.slice(-12)) };
 }
 // Preisvorstellung mit Aufschlüsselung (Faktoren auf den Marktwert)
@@ -51,8 +52,10 @@ export function quote(w, playerId) {
   const squads = buildSquads(w), buyer = mine(w) === null ? null : w.clubs[mine(w)], win = market(w).window;
   const ask = askingPrice(w, squads, p, buyer, win ? win.type : 'summer');
   const loan = buyer && !p.loan ? loanDemand(w, squads, p, buyer, win ? win.type : 'summer') : null;
-  if (ask.price === null) return no('kein_ersatz', { price: null, release: p.release || 0 });
-  return say('angenommen', 'ok', { price: ask.price, parts: { ...ask.parts }, reason: ask.reason, release: p.release || 0, loan: loan && { minValue: loan.pain, use: loan.parts.use, wagePart: loan.parts.wage, minShare: loan.share, minOption: loan.option } });
+  // Auch Unverkäufliche kann man vielleicht leihen: Die Leihforderung steht immer dabei
+  const lend = loan && { minValue: loan.pain, use: loan.parts.use, wagePart: loan.parts.wage, minShare: loan.share, minOption: loan.option };
+  if (ask.price === null) return no('kein_ersatz', { price: null, release: p.release || 0, loan: lend });
+  return say('angenommen', 'ok', { price: ask.price, parts: { ...ask.parts }, reason: ask.reason, release: p.release || 0, loan: lend });
 }
 
 // ---------- Gespräche ----------
@@ -69,6 +72,20 @@ export function startTalk(w, request) {
   return answer(say('offen', 'ok'), t);
 }
 export const talks = (w) => market(w).talks.map(view);
+// Vorab sichtbar: Kommt (oder bleibt) er, was kostet das Zögern, geht eine Leihe? Nur Anzeige.
+export function outlook(w, ids) {
+  const me = mine(w); if (me === null) return [];
+  const squads = buildSquads(w), club = w.clubs[me];
+  return ids.map((id) => {
+    const p = playerOf(w, id); if (!p) return null;
+    const own = p.club === me, role = bestRole(w, squads, p, club);
+    const r = own && (p.upset || 0) >= 2 ? { ok: false, premium: 1, code: 'getaeuscht' } : reluctance(w, squads, p, club, role);
+    const d = playerDemand(w, squads, p, club, { role });
+    const loan = own || p.club === null ? null : loanCheck(w, squads, p, club);
+    return { id, role, ok: r.ok, premium: r.premium, text: r.code ? TEXT[r.code] : '', wage: d.wage, signing: d.signing, agent: d.agent, years: Math.min(3, d.maxYears),
+      loan: own || p.club === null ? null : { ok: !loan, text: loan ? TEXT[loan] || loan : '' } };
+  });
+}
 // Die Rolle, die man dem Spieler bei diesem Kader glaubt (nur Anzeige)
 export function suggestRole(w, talkId) { const t = find(w, talkId), p = t && w.players[t.p]; return p ? bestRole(w, buildSquads(w), p, w.clubs[t.buyer]) : 'rotation'; }
 export function bidClub(w, talkId, terms) { const t = find(w, talkId); if (!t) return no('kein_angebot'); return answer(offerClub(w, buildSquads(w), t, terms), t); }

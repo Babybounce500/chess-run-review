@@ -5,7 +5,7 @@ import { STARTERS } from '../config.js';
 import { rand, int, clamp } from '../rng.js';
 import { yearsLeft, askingPrice as painPrice } from '../value.js';
 import { R, say, no, market, stamp, isHuman, block, blocked, playerOf, cleanTerms, cleanContract, fixedFee } from './rules.js';
-import { worth, sellerValue, buyerCost, loanDemand, playerDemand, judgeContract, utility, bestRole, maxBid, affordable, canSpare, remember, tooBig } from './valuation.js';
+import { worth, sellerValue, buyerCost, loanDemand, playerDemand, judgeContract, utility, bestRole, maxBid, affordable, canLend, fair, wageCap, remember, tooBig } from './valuation.js';
 import { transfer, startLoan, sink, note, tie } from './obligations.js';
 
 const EMPTY = () => ({ now: 0, rates: [], bonus: [], sellOn: 0, buyback: 0, loan: null });
@@ -41,8 +41,8 @@ export function openTalk(w, squads, { player, buyer, type = 'kauf' }) {
     const ask = painPrice(w, squads, p, c, win); if (ask.price === null) return no('kein_ersatz');
     t.pain = ask.price;
   } else if (type === 'leihe') {
-    if (!canSpare(w, squads, p)) return no('kein_ersatz');
-    if (yearsLeft(w, p) < 2) return no('laufzeit');
+    if (!canLend(w, squads, p, buyer)) return no('kein_ersatz');
+    if (yearsLeft(w, p) < (fair(w, buyer) ? 1 : 2)) return no('laufzeit');
     t.pain = loanDemand(w, squads, p, c, win).pain;
   } else {
     if (type === 'klausel') {
@@ -137,7 +137,7 @@ export function offerContract(w, squads, t, offer) {
   if (t.type === 'leihe' && !t.terms.loan.option) {
     const better = squads[buyer.id].filter((id) => { const q = w.players[id]; return q.pos === p.pos && q.ab > p.ab; }).length;
     if (tooBig(p, buyer)) { stop(w, t, 'verein_zu_klein', 1); return say('abbruch', 'verein_zu_klein'); }
-    if (better > STARTERS[p.pos] && p.age > 22) return lose(w, t, 'spieler', 0.9, 'spielzeit', {});
+    if (better > STARTERS[p.pos] + (fair(w, buyer.id) ? 1 : 0) && p.age > 22) return lose(w, t, 'spieler', 0.9, 'spielzeit', {});
     if (c.role === 'stamm' && better >= STARTERS[p.pos]) return lose(w, t, 'spieler', 0.9, 'unglaubwuerdig', {});
     t.contract = { wage: p.wage, signing: 0, agent: 0, years: 1, role: c.role, release: 0 }; t.stage = 'abschluss'; return say('angenommen', 'ok');
   }
@@ -191,7 +191,7 @@ export function closeTalk(w, squads, t, options) {
   const later = pre ? c.signing + c.agent : loan ? (loan.duty ? loan.option + c.signing + c.agent : 0) : terms.rates.reduce((a, b) => a + b, 0) + terms.bonus.reduce((a, b) => a + b.sum * 0.5, 0);
   const wage = renewal ? Math.max(0, c.wage - p.wage) : loan ? p.wage * loan.share : c.wage;
   const small = (renewal || t.type === 'frei') && now <= buyer.revenue * R.smallFee;
-  const money = affordable(w, squads, t.buyer, { now: small ? 0 : now, later, wage, fee: t.type === 'frei' || pre || renewal ? 0 : fee + (loan ? loan.option : 0), slot: renewal ? 0 : 1 });
+  const money = affordable(w, squads, t.buyer, { now: small ? 0 : now, later, wage, fee: t.type === 'frei' || pre || renewal ? 0 : fee + (loan ? loan.option : 0), slot: renewal ? 0 : 1, cap: renewal && fair(w, t.buyer) ? R.renewCap : wageCap(w, t.buyer) });
   if (money) return no(money);
   // Der Verkäufer prüft noch einmal: Unter der Schmerzgrenze wird nie unterschrieben
   if (t.type === 'kauf') {
@@ -200,7 +200,7 @@ export function closeTalk(w, squads, t, options) {
     t.pain = Math.max(t.pain, ask.price);
     if (sellerValue(w, squads, p, buyer, terms, t.pain).total < t.pain) { t.stage = 'verein'; t.counter = counterSale(w, squads, p, buyer, terms, t.pain); return say('gegenangebot', 'preis_gestiegen', { counter: t.counter }); }
   }
-  if (t.type === 'leihe' && !canSpare(w, squads, p)) { stop(w, t, 'kein_ersatz'); return say('abbruch', 'kein_ersatz'); }
+  if (t.type === 'leihe' && !canLend(w, squads, p, t.buyer)) { stop(w, t, 'kein_ersatz'); return say('abbruch', 'kein_ersatz'); }
   const human = isHuman(w, t.buyer);
   // Konkurrenz meldet sich höchstens einmal
   if (human && !renewal && !loan && !t.rival && m.window) {
