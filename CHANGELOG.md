@@ -1,5 +1,8 @@
 # Änderungsprotokoll
 
+## 2026-12-01 (Blitz-Lauf in Orbitron)
+- Neue Seite mit Auswertung des Blitz-Laufs vom 01.12. (ohne Gegnernamen), Eintrag „Letzter Lauf“ in der Seitenleiste.
+
 ## 2026-12-01 (Eleven Dynasty Manager)
 - Taktik mit Halbzeit und Wechseln, Vorstandsziele mit Entlassung, Posteingang, schuldenfreier Karrierestart.
 
