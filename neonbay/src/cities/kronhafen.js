@@ -24,6 +24,11 @@ export default {
     mixed: ['#b9b2a8', '#8f9b9a', '#b58b75', '#6f7885']
   },
   lotMax: { towers: 34, brick: 22, docks: 40, mixed: 28 },
+  // Benannte Orte für die Geschichte (x, z); die Geschichte sucht daneben einen freien Gehwegpunkt
+  anchors: {
+    ferry: [-138, 17], taxihof: [-208, 17], keller: [-224, 62], park: [-40, -88], redaktion: [126, 17], docks: [210, 17],
+    turm: [-84, 146], plaza: [75, 179], kino: [75, -179], parkhaus: [102, 232], bridgeW: [10, 146], bridgeE: [42, 146], bridgeN: [10, -151], verlag: [126, -60]
+  },
   building(rng, type) {
     if (type === 'towers') return {
       floors: rng.int(14, 34), style: rng.pick([0, 0, 7, 2]),

@@ -8,14 +8,19 @@ export const VEHICLES = {
   wacht: { name: 'Wacht-Auto', chapter: 1, note: 'Ausgewogen' },
   van: { name: 'Transporter „Lastesel“', chapter: 2, note: 'Schwer, träge, stabil' },
   sport: { name: 'Sportwagen „Brandung GT“', chapter: 3, note: 'Schnell, driftfreudig' },
-  kompakt: { name: 'Kleinwagen „Pfiffikus“', chapter: 4, note: 'Wendig, empfindlich' }
+  kompakt: { name: 'Kleinwagen „Pfiffikus“', chapter: 4, note: 'Wendig, empfindlich' },
+  limo: { name: 'Taxi „Kontor 300“', chapter: 6, note: 'Komfortabel, schwer' },
+  buggy: { name: 'Buggy „Strandfloh“', chapter: 9, note: 'Leicht, rutscht im Sand' }
 };
 export const PAINTS = {
   standard: { name: 'Werkslack', hex: null, price: 0 },
   gold: { name: 'Dünengold', hex: '#e8b83c', price: 0 },
   lagune: { name: 'Lagune', hex: '#1fb8b0', price: 250 },
   nacht: { name: 'Mitternacht', hex: '#32285c', price: 250 },
-  koralle: { name: 'Koralle', hex: '#ff5a6e', price: 400 }
+  koralle: { name: 'Koralle', hex: '#ff5a6e', price: 400 },
+  kupfer: { name: 'Kupfer', hex: '#b8683c', price: 0 },
+  duene2: { name: 'Dünengold 2', hex: '#e8c86a', price: 0 },
+  wachtgold: { name: 'Wachtgold', hex: '#f2c230', price: 0 }
 };
 const free = (world, st, car, ignore = []) => carFree(world, car.x, car.z, car.h, specOf(car)) && [st.car, st.stash, ...st.parked, ...st.actors].every((o) => !o || o === car || ignore.includes(o) || carOverlap(car, o) <= 0);
 

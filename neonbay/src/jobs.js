@@ -17,6 +17,12 @@ function candidateStops(world) {
   return out;
 }
 
+// Wer vermittelt hier die Aufträge? (Anzeige und Fahrgast)
+export const BROKER = { kronhafen: 'Dora', solseco: 'Chuy' };
+// Der Fahrgast eines Taxiauftrags steht am Abholpunkt und winkt; er verschwindet, sobald er einsteigt
+const waiting = (state, stop) => { state.cast = state.cast || {}; state.cast.fahrgast = { who: state.jobsStarted % 2 ? 'fahrgast1' : 'fahrgast2', x: stop.x, z: stop.z, silent: true, wave: true }; };
+const clearRider = (state) => { if (state.cast) delete state.cast.fahrgast; };
+
 export function startJob(world, state, kind, events = []) {
   if (!TYPES.has(kind) || state.city === 'neonbay' || state.quest || state.job || state.car.borrowed || (kind === 'race' && state.city !== 'solseco')) return false;
   if (kind === 'race') {
@@ -57,6 +63,7 @@ export function startJob(world, state, kind, events = []) {
     started: (state.jobsStarted || 0) + 1, startDamage: state.car.damage || 0
   };
   state.jobsStarted = state.job.started;
+  if (kind === 'taxi') waiting(state, stops[0]);
   events.push({ type: 'jobStart', kind, stops: stops.length, time });
   return true;
 }
@@ -69,12 +76,12 @@ export function updateJob(world, state, dt, events = []) {
   const damage = Math.max(0, state.car.damage - (job.startDamage || 0));
   if (damage > 0) { job.penalty += Math.ceil(damage * 2); job.startDamage = state.car.damage; }
   if (job.left <= 0) {
-    state.job = null; state.jobsStreak = 0; events.push({ type: 'jobFail', kind: job.kind }); return events;
+    state.job = null; state.jobsStreak = 0; clearRider(state); events.push({ type: 'jobFail', kind: job.kind }); return events;
   }
   const target = job.stops[job.index];
   const radius = job.kind === 'race' ? 12 : 7;
   if (state.mode === 'car' && distance(state.car, target) <= radius) {
-    job.index++;
+    job.index++; if (job.index === 1) clearRider(state);
     if (job.index >= job.stops.length) {
       const clean = job.penalty === 0;
       state.jobsStreak = clean ? (state.jobsStreak || 0) + 1 : 0;
@@ -108,7 +115,7 @@ export function jobGuide(state) {
 
 export function cancelJob(state) {
   if (!state.job) return false;
-  state.job = null;
+  state.job = null; clearRider(state);
   return true;
 }
 

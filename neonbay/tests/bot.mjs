@@ -1,10 +1,10 @@
 // Automatischer Spieler für die Logiktests: bedient das Spiel nur über Eingaben (wie ein Mensch mit Tasten).
 // Wegsuche auf einem Raster, Fahren mit Vorausschau, Gespräche weiterklicken.
 import { step, allCars } from '../src/sim.js';
-import { isFree } from '../src/world.js';
+import { isFree, roadPoses } from '../src/world.js';
 import { makePath, pathAt, pathProject } from '../src/roadnet.js';
 import { onRoadway } from '../src/places.js';
-import { actions, answer, questById } from '../src/story/engine.js';
+import { actions, answer, questById, stepsOf } from '../src/story/engine.js';
 import { current, isChoice } from '../src/dialog.js';
 import { npcList } from '../src/interact.js';
 import { speedOf, forwardSpeed, wrapAngle } from '../src/vehicles.js';
@@ -106,7 +106,9 @@ function steerAlong(bot, path, s, top, stopDist) {
 function driveInput(bot, goal, { top = 24, stop = false, near = 0 } = {}) {
   const c = bot.st.car, d = Math.hypot(goal.x - c.x, goal.z - c.z);
   if (stop && d < Math.max(2.5, near)) return { gas: 0, brake: forwardSpeed(c) > 0.4 ? 1 : 0 };
-  const n = navTo(bot, goal, true); if (!n) return {};
+  let n = navTo(bot, goal, true);
+  if (!n) { const q = roadPoses(bot.world, goal.x, goal.z)[0]; if (q) n = navTo(bot, q, true); }      // Ziel abseits der Straße: bis zur nächsten Fahrbahn fahren
+  if (!n) return {};
   const input = steerAlong(bot, n.path, n.s, top, stop ? Math.max(0, n.path.len - n.s - 1.5) : undefined);
   // Ziel hinter uns und nah: rückwärts hin
   const diff = wrapAngle(Math.atan2(goal.x - c.x, goal.z - c.z) - c.h);
@@ -114,14 +116,14 @@ function driveInput(bot, goal, { top = 24, stop = false, near = 0 } = {}) {
   return input;
 }
 // Zu einem Ziel gelangen: zu Fuß oder mit dem Auto, wie es passt
-function travel(bot, goal, { foot = false, r = 5, stop = true, top, sprint = true } = {}) {
+function travel(bot, goal, { foot = false, r = 5, stop = true, top, sprint = true, needCar = false } = {}) {
   const st = bot.st;
   if (foot) {
     if (st.mode === 'car') return leaveCar(bot);
     return walkInput(bot, goal, sprint);
   }
   if (st.mode === 'foot') {
-    if (Math.hypot(goal.x - st.player.x, goal.z - st.player.z) < 30) return walkInput(bot, goal, sprint);
+    if (!needCar && Math.hypot(goal.x - st.player.x, goal.z - st.player.z) < 30) return walkInput(bot, goal, sprint);
     if (distanceToCar(st.car, st.player.x, st.player.z) <= 1.6) { const a = actions(bot.world, st).primary; if (a && (a.kind === 'enter')) return { use: true }; }
     return walkToCar(bot);
   }
@@ -169,15 +171,15 @@ function walkToCarAndEnter(bot) {
 
 function decide(bot) {
   const st = bot.st, world = bot.world, Q = st.quest;
-  const q = questById(Q.id), s = q.steps[Q.step], v = Q.vars, me = st.mode === 'car' ? st.car : st.player;
+  const s = stepsOf(st)[Q.step], v = Q.vars, me = st.mode === 'car' ? st.car : st.player;
   const nearest = (list) => list.sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0];
   const actor = (role) => st.actors.find((c) => c.actor.role.startsWith(role));
   const use = (kind) => { const a = actions(world, st).primary; return a && a.kind === kind; };
   switch (s.type) {
     case 'talk': return interact(bot, s.who);
     case 'enter': return walkToCarAndEnter(bot);
-    case 'goto': return travel(bot, v.at, { foot: s.mode === 'foot' || (!s.mode && Math.hypot(v.at.x - me.x, v.at.z - me.z) < 140), r: s.r || 6, stop: !!s.stop });
-    case 'points': { const open = v.list.map((p, i) => ({ ...p, i })).filter((p) => !v.done[p.i]); const goal = s.ordered ? open[0] : nearest(open); if (!goal) return {}; if (s.mode === 'foot') { if (Math.hypot(goal.x - me.x, goal.z - me.z) > 60 && st.mode === 'car') return driveInput(bot, goal, { stop: true, near: 20 }); if (st.mode === 'foot' && Math.hypot(goal.x - me.x, goal.z - me.z) > 90 && Math.hypot(goal.x - st.car.x, goal.z - st.car.z) < Math.hypot(goal.x - me.x, goal.z - me.z) * 1.5) return walkToCarAndEnter(bot); return travel(bot, goal, { foot: true }); } return travel(bot, goal, { r: s.r || 6, stop: !!s.stop }); }
+    case 'goto': return travel(bot, v.at, { foot: s.mode === 'foot' || (!s.mode && Math.hypot(v.at.x - me.x, v.at.z - me.z) < 140), r: s.r || 6, stop: !!s.stop, needCar: s.mode === 'car' });
+    case 'points': { const open = v.list.map((p, i) => ({ ...p, i })).filter((p) => !v.done[p.i]); const goal = s.ordered ? open[0] : nearest(open); if (!goal) return {}; if (s.mode === 'foot') { if (Math.hypot(goal.x - me.x, goal.z - me.z) > 60 && st.mode === 'car') return driveInput(bot, goal, { stop: true, near: 20 }); if (st.mode === 'foot' && Math.hypot(goal.x - me.x, goal.z - me.z) > 90 && Math.hypot(goal.x - st.car.x, goal.z - st.car.z) < Math.hypot(goal.x - me.x, goal.z - me.z) * 1.5) return walkToCarAndEnter(bot); return travel(bot, goal, { foot: true }); } return travel(bot, goal, { r: s.r || 6, stop: !!s.stop, needCar: s.mode === 'car' }); }
     case 'search': { const open = v.list.map((p, i) => ({ ...p, i })).filter((p) => !v.done[p.i]); const goal = s.ordered ? open[0] : nearest(open); if (!goal) return {}; if (st.mode === 'car') return Math.hypot(goal.x - me.x, goal.z - me.z) < 35 ? leaveCar(bot) : driveInput(bot, goal, { stop: true, near: 22 }); return walkInput(bot, goal, true); }
     case 'lead': { if (st.mode === 'car') return Math.hypot(v.f.x - me.x, v.f.z - me.z) < 25 ? leaveCar(bot) : driveInput(bot, v.f, { stop: true, near: 15 }); return walkInput(bot, v.f.active ? v.to : v.f, !v.f.active); }
     case 'ferry': { const aboard = v.people.filter((p) => p.state === 1).length, wait = v.people.filter((p) => p.state === 0); const goal = aboard >= s.seats || !wait.length ? v.to : nearest(wait.map((p) => ({ x: p.x, z: p.z }))); if (st.mode === 'foot') return walkToCarAndEnter(bot); return driveInput(bot, goal, { stop: true, near: 5, top: s.load ? 12 : 22 }); }

@@ -10,7 +10,13 @@ export const CHAPTERS = [
   { title: 'Spuren im Hafen', mood: 'Blaue Stunde', theme: 'blue', unlock: 'Transporter, Fahrzeuge übernehmen, Nebenaufgaben 3 und 4, Rennen 2' },
   { title: 'Die Fahrerbande', mood: 'Neonnacht', theme: 'night', unlock: 'Sportwagen „Brandung GT“, Verfolgungen, Nebenaufgaben 5 und 6, Rennen 3' },
   { title: 'Verrat', mood: 'Regen', theme: 'rain', unlock: 'Kleinwagen „Pfiffikus“, Nebenaufgaben 7 und 8, Rennen 4' },
-  { title: 'Sturmnacht', mood: 'Sturm', theme: 'storm', unlock: 'Finale und Rennen 5 „Küstenpokal“' }
+  { title: 'Sturmnacht', mood: 'Sturm', theme: 'storm', unlock: 'Finale und Rennen 5 „Küstenpokal“' },
+  { title: 'Ankunft im Regen', mood: 'Dämmerung und Regen', theme: 'overcast', city: 'kronhafen', unlock: 'Taxi „Kontor 300“, Nebenaufgaben kn1 und kn2, Rennen kr1' },
+  { title: 'Backstein und Beton', mood: 'Neonnacht', theme: 'citynight', city: 'kronhafen', unlock: 'Lack Kupfer, Nebenaufgaben kn3 und kn4, Rennen kr2' },
+  { title: 'Der Turm', mood: 'Sturm über dem Fluss', theme: 'rain', city: 'kronhafen', unlock: 'Nebenaufgaben kn5 und kn6, Rennen kr3' },
+  { title: 'Der Bus kam an', mood: 'Heißer Mittag', theme: 'noon', city: 'solseco', unlock: 'Buggy „Strandfloh“, Nebenaufgaben so1 und so2, Rennen sr1' },
+  { title: 'Staub und Funken', mood: 'Abendglut', theme: 'desertnight', city: 'solseco', unlock: 'Nebenaufgaben so3 und so4, Rennen sr2' },
+  { title: 'Das letzte Wasser', mood: 'Staubnacht', theme: 'desertnight', city: 'solseco', unlock: 'Nebenaufgaben so5 und so6, Rennen sr3, Finale' }
 ];
 
 const MAIN = [
@@ -99,6 +105,19 @@ const MAIN = [
     { type: 'follow', text: 'Folge Veil bis zum Platz, wo Nia live sendet', route: [[6, 6], [3, 6], [3, 4], [1, 4], [0, 4]], start: 6, carType: 'limo', paint: '#f4f1f8', speed: 9, min: 6, max: 90, lose: 12 },
     { type: 'talk', who: 'nia', at: ['w', -250, 60], text: 'Zu Nia auf den Platz', cast: [{ who: 'veil', at: ['w', -242, 62] }], lines: [['nia', 'Wir sind live. Herr Veil, wer hat das Fluttor verstellt?'], ['veil', 'Ich sehe hier keine Beweise.'], [J, 'Dann sieh genauer hin.'], ['nia', 'Zahlungen, Pläne, Tonaufnahme. Alles auf Sendung.']] },
     { type: 'ending' }
+  ] },
+  /* ---------- Brücke: Die Fahrkarte (nach dem Abspann, führt nach Kronhafen) ---------- */
+  { id: 'm60', no: '6.0', chapter: 5, theme: 'evening', title: 'Die Fahrkarte', giver: G, reward: { money: 100, trust: 0 }, carry: { byEnding: [null, 30, 40, 50], min: 30 }, depart: { to: 'kronhafen', quest: 'm61' },
+    offer: [[G, 'Der Datenträger hat zwei Seiten. Die zweite kennt Neon Bay nicht.'], [G, 'Nia wartet am Fährsteg. Nordkontor Treuhand, Kronhafen.'], yes('Ich fahre.')], steps: [
+    { type: 'talk', who: G, at: ['w', '@hafenbuero'], text: 'Sprich mit Greta am Hafenbüro', lines: [
+      [G, 'Der Datenträger hat zwei Seiten. Die zweite kennt Neon Bay nicht.'], [J, 'Wer liest sie?'], [G, 'Nia kennt jemanden in Kronhafen, der Bücher lesen kann.'],
+      [J, 'Wer passt auf die Wacht auf?'], [G, 'Ich. Und Opa Fiete. Und deine Taschenlampe.']] },
+    { type: 'goto', text: 'Fahr zum Fährsteg, dort wartet Nia', at: ['w', '@ferry'], r: 9, mode: 'car', stop: true, cast: [{ who: 'nia', at: ['w', '@ferry', -4, -4] }] },
+    { type: 'talk', who: 'nia', at: ['w', '@ferry', -4, -4], text: 'Sprich mit Nia', lines: [
+      ['nia', 'Nordkontor Treuhand. Sitz in Kronhafen. Dort hängt alles zusammen.'], [J, 'Dann fahren wir den Geldspuren nach.'], ['nia', 'Das ist der erste vernünftige Satz seit Tagen.']] },
+    { type: 'talk', who: 'fiete', at: ['w', '@fiete'], text: 'Verabschiede dich von Opa Fiete', cast: [{ who: 'nia', at: ['w', '@ferry', -4, -4] }], lines: [
+      ['fiete', 'Das Meer ist überall dasselbe. Nur die Leute nicht.'], [J, 'Passt du auf die Wacht auf?'], ['fiete', 'Auf die Wacht und auf die Möwe Gerda.'],
+      { choice: [{ text: 'Ich komme wieder.', reply: [['fiete', 'Weiß ich. Bring Geschichten mit.']] }, { text: 'Ich bringe es zu Ende.', reply: [['fiete', 'Dann los. Und fahr vorsichtig.']] }] }] }
   ] }
 ];
 

@@ -3,6 +3,8 @@ import RACES from '../content/races.js';
 import { createActor, stepActor, makePath } from './actors.js';
 import { routePath, expandNodes, nodeId, pathAt, pathProject } from '../roadnet.js';
 import { CHARACTERS } from '../content/characters.js';
+import { createCar } from '../vehicles.js';
+import { takeover } from './cars.js';
 
 export const raceById = (id) => RACES.find((r) => r.id === id);
 export const MEDALS = [null, 'Gold', 'Silber', 'Bronze'];
@@ -30,12 +32,14 @@ export function initRace(world, st, step, vars) {
   Object.assign(vars, { grip: def.grip || 0, count: 3.6, time: 0, gate: 0, bonus: 0, s: 8, place: def.rivals.length + 1, total: gates.length, finished: false, rivalTimes: [] });
   // Strecke absperren: kein Verkehr
   if (st.life) { st.life.closed = true; st.life.cars.length = 0; }
-  // Startaufstellung
+  // Startaufstellung. Mit Wagenwahl (step.rental): Der Veranstalter stellt den Rennwagen, der eigene bleibt stehen.
   const grid = pathAt(path, 8, {});
+  const pick = st.rental !== undefined ? st.rental : (step.rental ? step.rental[0] : null); st.rental = undefined;
+  if (pick) { const car = createCar(grid.x, grid.z, grid.h, 4, pick); takeover(st, car, { owner: def.giver || 'lotte', quest: true, race: true }); }
   st.car.x = grid.x; st.car.z = grid.z; st.car.h = grid.h; st.car.vx = st.car.vz = st.car.w = 0; st.car.damage = Math.min(st.car.damage, 30);
   st.mode = 'car'; st.player.x = grid.x; st.player.z = grid.z; st.player.h = grid.h;
   def.rivals.forEach((speed, i) => {
-    const car = createActor(st, { path, s: 15 + i * 6.2, speed: 0, carType: undefined, type: ['sport', 'kompakt', 'limo', 'buggy', 'sport'][i % 5], color: (i * 3 + 1) % 8, lateral: i % 2 ? 0.3 : -3.1, role: 'rival' });
+    const car = createActor(st, { path, s: 15 + i * 6.2, speed: 0, carType: undefined, type: (def.rivalTypes || ['sport', 'kompakt', 'limo', 'buggy', 'sport'])[i % (def.rivalTypes || [0, 1, 2, 3, 4]).length], color: (i * 3 + 1) % 8, lateral: i % 2 ? 0.3 : -3.1, role: 'rival' });
     car.actor.base = speed; car.actor.name = (def.names || ['Rasko', 'Mette', 'Okko', 'Fenja', 'Bosse'])[i] || 'Gegner ' + (i + 1);
   });
   if (def.names) st.actors.filter((c) => c.actor.role === 'rival')[0].paint = CHARACTERS.rasko.look.jacket;

@@ -1,7 +1,7 @@
 // Spielstände: drei Plätze, Prüfen, Übernehmen alter Fassungen, Export und Import als Text.
 // Ohne DOM; der Speicher wird übergeben (get/set/del). Alle Schlüssel beginnen mit „neonbay_“.
 import { serialize, restore } from './sim.js';
-import { CHAPTERS, chapterOf, nextMain, questById } from './story/engine.js';
+import { CHAPTERS, chapterOf, nextMain, questById, currentArc, ARCS } from './story/engine.js';
 
 export const SLOTS = 3;
 export const slotKey = (n, city = 'neonbay') => city === 'neonbay'
@@ -77,7 +77,7 @@ export function createSaves(world, raw) {
     info(n) {
       const r = api.load(n);
       if (!r.state) return { slot: n, empty: !!r.empty, broken: !!r.broken };
-      const s = r.state.story, ch = chapterOf(s), q = r.state.quest ? questById(r.state.quest.id) : nextMain(s);
+      const s = r.state.story, arc = currentArc(s) || ARCS[ARCS.length - 1], ch = chapterOf(s, arc.city), q = r.state.quest ? questById(r.state.quest.id) : nextMain(s, arc.city);
       return { slot: n, empty: false, broken: false, at: r.at, chapter: ch, chapterTitle: CHAPTERS[ch].title, mission: q ? (q.race ? 'Rennen ' : q.id[0] === 's' ? 'Nebenaufgabe ' : '') + q.no + ' ' + q.title : 'Geschichte abgeschlossen', trust: Math.round(s.trust), money: s.money, done: Object.keys(s.done).length };
     },
     exportText(n = slot) {

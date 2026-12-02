@@ -21,6 +21,16 @@ Für statisches Hosting ist dieser Ordner (`NeonBay-Replit/`) das Veröffentlich
 - In Kronhafen und Sol Seco: Taxi- und Lieferaufträge; Sol Seco hat zusätzlich ein Wüstenrennen mit vier Kontrollpunkten.
 - Drei Speicherplätze, automatisches Speichern, Export und Import als Text.
 
+## Drei Städte, eine Geschichte
+- **Neon Bay** (Kapitel 1–5): „Die Wacht an der Bucht“, 15 Hauptmissionen, dazu die Brücke **m60 „Die Fahrkarte“**.
+- **Kronhafen** (Kapitel 6–8): Backstein, Hochhäuser, Docks, zwei Brücken. 9 Hauptmissionen (m61 bis m83, m90), 6 Nebenaufgaben, 3 Rennen plus das Brückenrennen. Beginnt, wenn Neon Bay erzählt ist.
+- **Sol Seco** (Kapitel 9–11): Wüste, Mercado, Damm. 9 Hauptmissionen (m91 bis m113), 6 Nebenaufgaben, 3 Rennen plus das Mercado-Rennen. Beginnt, wenn Kronhafen erzählt ist.
+- Der Städtewechsel läuft über das Menü „Stadt und Fähre“ mit einer kurzen Reise-Sequenz (Fähre oder Bus). Die Brückenmissionen m60 und m90 lösen die Reise selbst aus.
+- Vertrauen, Wahlen, Enden, Geld, Wagen und Lacke gelten in allen Städten; Wahlen aus Neon Bay ändern Szenen in Kronhafen und Sol Seco (Rasko, Hendrik, Nia, Veil).
+- Bei Rennen stellt der Veranstalter einen Rennwagen (Brandung GT, Kontor 300, Strandfloh) oder man fährt den eigenen. Gold in Brückenpokal und Wüstenpokal schaltet Taxi und Buggy für die Freie Fahrt frei.
+- Taxi- und Lieferaufträge gibt es in beiden neuen Städten jederzeit (Dora und Chuy vermitteln, Fahrgäste stehen am Straßenrand).
+- Drehbuch: `DREHBUCH-STAEDTE.md`, Logik: `AUSBAUPLAN-STORY.md`.
+
 ## Steuerung
 | Aktion | Handy | Tastatur | Gamepad |
 |---|---|---|---|

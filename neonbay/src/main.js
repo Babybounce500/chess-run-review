@@ -12,7 +12,7 @@ import { wrapAngle } from './vehicles.js';
 import { DT, QUALITY } from './config.js';
 import { createLife, setCounts } from './life.js';
 import { npcList } from './interact.js';
-import { actions, answer, skip, guide, givers, beginStory, startQuest, abortQuest, retryQuest, chooseVehicle, choosePaint, questById, kindOf, CHAPTERS, testJump, testFail } from './story/engine.js';
+import { actions, answer, skip, guide, givers, beginStory, startQuest, abortQuest, retryQuest, chooseVehicle, choosePaint, questById, kindOf, CHAPTERS, testJump, testFail, stepsOf, QUESTS } from './story/engine.js';
 import { ENDINGS } from './content/missions.js';
 import { MEDALS } from './story/race.js';
 import { createSaves } from './save.js';
@@ -20,6 +20,7 @@ import { createGameUI } from './ui/gameui.js';
 import { tasksPanel, garagePanel, slotsPanel, citiesPanel, jobsPanel } from './ui/panels.js';
 import { CITIES, cityOf } from './cities/index.js';
 import { startJob, cancelJob, jobGuide } from './jobs.js';
+import { playTravel, playArrival, kindOfTrip } from './ui/travel.js';
 
 const qs = new URLSearchParams(location.search);
 const TEST = qs.has('test');
@@ -49,30 +50,35 @@ function place(next) {
   state = next; prev = null; acc = 0; intro = null; lastRace = null;
   cam = createCamera(state.mode === 'car' ? state.car.h : state.player.h);
   view.reset(); ui.clear(); createLife(world, state, counts());
-  if (state.quest) state.life.closed = questById(state.quest.id).steps[state.quest.step].type === 'race';
+  if (state.quest) state.life.closed = stepsOf(state)[state.quest.step].type === 'race';
   if (state.life.closed) state.life.cars.length = 0;
 }
 function enterGame(next) {
   place(next || saves.hydrate(createState(world)));
   playing = true; hintShown = false; last = performance.now();
-  const events = []; if (city.id === 'neonbay') beginStory(world, state, events); handle(events, true);
+  const events = []; beginStory(world, state, events); handle(events, true);
   save();
 }
 
-function chooseCity(id) {
+function chooseCity(id, opts = {}) {
   if (!CITIES[id] || id === city.id) return;
   if (playing && (state.quest || state.job || state.car.borrowed)) { shell.toast('Während eines Auftrags oder mit geliehenem Wagen ist die Fähre gesperrt.'); return; }
   if (playing && !save()) { shell.toast('Vor der Fahrt konnte nicht gespeichert werden.'); return; }
   const url = new URL(location.href);
   url.searchParams.set('city', id);
+  if (opts.go) url.searchParams.set('go', '1'); else url.searchParams.delete('go');
   try {
     localStorage.setItem('neonbay_active_city', id);
     localStorage.setItem(id === 'neonbay' ? 'neonbay_slot' : 'neonbay_slot_' + id, String(saves.slot()));
   } catch (e) { /* URL selection works without storage */ }
-  location.assign(url);
+  const go = () => location.assign(url);
+  if (TEST || qs.has('notravel')) { go(); return; }
+  shell.closePanel();
+  playTravel({ from: city.id, to: id, kind: kindOfTrip(city.id, id) }, go);
 }
 function openCities() {
   shell.openPanel('Stadt und Fähre', citiesPanel({
+    story: () => state.story,
     city: city.id,
     blocked: playing && (!!state.quest || !!state.job || !!state.car.borrowed),
     select: chooseCity
@@ -201,7 +207,7 @@ function blend(k) {
 function scene(vs, g) {
   const L = state.life, offers = state.quest ? {} : givers(state.story);
   const npcs = npcList(world, state).map((n) => (offers[n.who] && !n.quest ? { ...n, mark: offers[n.who] === 'main' ? 'gold' : offers[n.who] === 'side' ? 'cyan' : 'mute' } : n));
-  const step_ = state.quest && questById(state.quest.id).steps[state.quest.step];
+  const step_ = state.quest && stepsOf(state)[state.quest.step];
   return Object.assign(vs, {
     cars: L ? L.cars.concat(state.actors) : state.actors, peds: L ? L.peds : [], npcs, stash: state.stash,
     targets: g ? g.targets : [], fire: g && g.fire, theme: state.weather,
@@ -236,7 +242,7 @@ function onEvent(e, silent) {
     case 'say': ui.say(e.who, e.text); break;
     case 'questStart': {
       const q = questById(e.id);
-      if (!silent && e.id !== 'm11') intro = { t: 0, id: e.id, info: { kicker: kindOf(q) === 'main' ? 'Kapitel ' + q.chapter + ' · ' + q.no : kindOf(q) === 'side' ? 'Nebenaufgabe ' + q.no : 'Benefizrennen ' + q.no, title: q.title } };
+      if (!silent && e.id !== 'm11') intro = { t: 0, id: e.id, info: { kicker: kindOf(q) === 'main' ? 'Kapitel ' + q.chapter + ' · ' + q.no : kindOf(q) === 'side' ? 'Nebenaufgabe ' + q.no : (q.city || 'neonbay') === 'neonbay' ? 'Benefizrennen ' + q.no : 'Rennen ' + q.no, title: q.title } };
       break;
     }
     case 'jobStart': shell.toast(e.kind === 'taxi' ? 'Taxifahrt angenommen.' : e.kind === 'race' ? 'Wüstenrennen gestartet. Folge den Toren.' : 'Lieferauftrag angenommen.'); break;
@@ -265,8 +271,19 @@ function onEvent(e, silent) {
       if (lastRace && questById(e.id).race) { const r = lastRace; ui.card({ kind: 'race', kicker: 'Zieleinlauf', title: r.title, lines: ['Platz ' + r.place + (r.medal ? ' · Medaille ' + MEDALS[r.medal] : ''), 'Zeit ' + r.time.toFixed(1) + ' s' + (r.record ? ' · neue Bestzeit!' : ' · Bestzeit ' + state.story.best[r.id].time.toFixed(1) + ' s'), e.reward.money ? 'Preisgeld ' + e.reward.money : ''].filter(Boolean) }); }
       lastRace = null; break;
     }
+    case 'depart': setTimeout(() => { if (!state.quest && !state.job) chooseCity(e.to, { go: true }); }, 2200); break;
     case 'chapter': {
       const done = CHAPTERS[e.done];
+      if (!e.next && e.city !== 'solseco') break;          // Neon Bay und Kronhafen enden mit der Reise in die nächste Stadt
+      if (!e.next && e.city === 'solseco') {
+        const s = state.story, n = (c, k) => QUESTS.filter((q) => (q.city || 'neonbay') === c && kindOf(q) === k && s.done[q.id]).length;
+        const medals = [0, 0, 0, 0]; for (const r of Object.values(s.best)) medals[r.medal || 0]++;
+        ui.card({ kind: 'credits', kicker: 'Die Wacht auf Reisen', title: ['', 'Knapp gerettet', 'Sol Seco gerettet', 'Sol Seco feiert'][(s.endings && s.endings.solseco) || 2],
+          lines: ['Hauptmissionen: Neon Bay ' + n('neonbay', 'main') + ', Kronhafen ' + n('kronhafen', 'main') + ', Sol Seco ' + n('solseco', 'main'),
+            'Nebenaufgaben: ' + (n('neonbay', 'side') + n('kronhafen', 'side') + n('solseco', 'side')) + ' erledigt · Medaillen: ' + medals[1] + ' Gold, ' + medals[2] + ' Silber, ' + medals[3] + ' Bronze',
+            'Gefahren: ' + (state.odometer / 1000).toFixed(1) + ' km · Freie Fahrt Plus: Fähre und Bus fahren immer, Lack „Wachtgold“ für alle Wagen.'] });
+        break;
+      }
       if (e.next) ui.card({ kind: 'chapter', kicker: 'Kapitel ' + e.done + ' abgeschlossen: ' + done.title, title: 'Kapitel ' + e.next + ': ' + CHAPTERS[e.next].title, lines: [CHAPTERS[e.next].mood, 'Neu: ' + CHAPTERS[e.next].unlock, 'Vertrauen im Viertel: ' + Math.round(state.story.trust) + ' / 100'] });
       else ui.card({ kind: 'credits', kicker: 'Die Wacht an der Bucht', title: ENDINGS[state.story.ending || 2], lines: ['Vertrauen im Viertel: ' + Math.round(state.story.trust) + ' / 100', 'Gefahren: ' + (state.odometer / 1000).toFixed(1) + ' km', 'Mit dabei: Greta, Fiete, Nia, Malik, Yusuf, Lotte und das ganze Viertel.', 'Neon Bay ist ein erfundener Ort. Danke fürs Spielen. Nebenaufgaben und Rennen warten weiter.'], ok: 'Weiterfahren' });
       break;
@@ -336,7 +353,7 @@ function loop(now) {
   if (!blocked) blockedSince = now;
   controls.setEnabled(inPlay && !blocked);
   const input = controls.read(dt); if (inPlay && !blocked) lastInput = input;
-  guideT -= dt; if (guideT <= 0 || !g) { guideT = 0.08; g = playing ? (city.id === 'neonbay' ? guide(world, state) : jobGuide(state)) : null; }
+  guideT -= dt; if (guideT <= 0 || !g) { guideT = 0.08; g = playing ? (state.job ? jobGuide(state) : guide(world, state) || jobGuide(state)) : null; }
   let vs;
   if (screen === 'play') {
     if (!blocked) {
@@ -378,6 +395,8 @@ function loop(now) {
 requestAnimationFrame(loop);
 view.resize();
 shell.start();
+playArrival();
+if (qs.has('go')) setTimeout(() => { try { shell.play(false); } catch (e) { /* Spielmenü bleibt */ } }, 500);
 const boot = document.getElementById('boot');
 if (boot) boot.hidden = true;
 if (!saves.works()) shell.$('storeNote').textContent = 'Achtung: Dieses Gerät speichert gerade nicht (gesperrter oder voller Speicher).';

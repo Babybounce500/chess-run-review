@@ -1,5 +1,8 @@
 # Änderungsprotokoll
 
+## 2026-12-02 (Neon Bay: Geschichte in Kronhafen und Sol Seco)
+- Drei Städte, eine Geschichte: Brücke m60, 18 neue Hauptmissionen, 12 Nebenaufgaben, 8 Rennen mit Rennwagen, Reise-Sequenz, Fahrgäste. Neon Bay selbst unverändert.
+
 ## 2026-12-02 (Neon Bay: Kronhafen und Sol Seco)
 - Neue Städte mit Fährenwechsel, Taxi- und Lieferaufträgen, Wüstenrennen; Schilder repariert. Neon Bay selbst unverändert.
 

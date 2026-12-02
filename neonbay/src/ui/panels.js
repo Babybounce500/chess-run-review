@@ -1,10 +1,11 @@
 // Listen im Menü und in der Pause: Aufgaben, Werkstatt, Spielstände samt Export und Import.
-import { MAIN, SIDE, RACES, CHAPTERS, VEHICLES, PAINTS, chapterOf, nextMain, isOpen, vehiclesOf, questById } from '../story/engine.js';
+import { MAIN, SIDE, RACES, CHAPTERS, VEHICLES, PAINTS, QUESTS, ARCS, arcOf, arcOpen, arcIds, kindOf, chapterOf, nextMain, isOpen, vehiclesOf, questById } from '../story/engine.js';
 import { endingOf, ENDINGS } from '../content/missions.js';
 import { CHARACTERS } from '../content/characters.js';
 import { MEDALS } from '../story/race.js';
 import { SLOTS } from '../save.js';
 import { CITIES } from '../cities/index.js';
+import { BROKER } from '../jobs.js';
 
 const h = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
 const button = (txt, fn, cls = '') => { const b = h('button', cls, txt); b.type = 'button'; b.onclick = fn; return b; };
@@ -14,14 +15,18 @@ const sure = (txt, question, fn, cls) => { const b = button(txt, () => { if (b.d
 // ctx: { state(), replay(id), track(id), abort(), restart(), vehicle(type), paint(id), refresh() }
 export function tasksPanel(ctx) {
   return (box) => {
-    const st = ctx.state(), s = st.story, ch = chapterOf(s), m = nextMain(s);
-    if (st.city && st.city !== 'neonbay') {
-      const city = CITIES[st.city];
-      box.appendChild(h('p', 'lead', city ? city.name + ' · freie Fahrt' : 'Freie Fahrt'));
-      box.appendChild(h('p', 'stats', 'Die Neon-Bay-Geschichte und ihre Missionen sind nur in Neon Bay verfügbar. Die Straßen dieser Stadt sind offen zum Erkunden.'));
+    const st = ctx.state(), s = st.story, city = st.city || 'neonbay', arc = arcOf(city), ch = chapterOf(s, city), m = nextMain(s, city), cityName = CITIES[city] ? CITIES[city].name : city;
+    // Fortschritt aller drei Bögen
+    const progress = ARCS.map((a) => { const ids = arcIds(a), done = ids.filter((i) => s.done[i]).length; return (CITIES[a.city] ? CITIES[a.city].name : a.city) + (arcOpen(s, a) ? ' ' + done + '/' + ids.length : ' (gesperrt)'); }).join(' · ');
+    if (!arcOpen(s, arc)) {
+      box.appendChild(h('p', 'lead', cityName + ' · freie Fahrt'));
+      box.appendChild(h('p', 'stats', 'Die Geschichte dieser Stadt beginnt, wenn die Geschichte davor zu Ende erzählt ist. Bis dahin sind die Straßen offen: Taxi, Lieferungen und Erkunden.'));
+      box.appendChild(h('p', 'stats', progress));
       return;
     }
-    box.appendChild(h('p', 'lead', m ? 'Kapitel ' + ch + ': ' + CHAPTERS[ch].title + ' · ' + CHAPTERS[ch].mood : 'Geschichte abgeschlossen: ' + ENDINGS[s.ending || endingOf(s)]));
+    const finished = !m;
+    box.appendChild(h('p', 'lead', m ? 'Kapitel ' + ch + ': ' + CHAPTERS[ch].title + ' · ' + CHAPTERS[ch].mood : cityName + ': Geschichte abgeschlossen' + (city === 'neonbay' ? ' · ' + ENDINGS[s.ending || endingOf(s)] : '')));
+    box.appendChild(h('p', 'stats', progress));
     box.appendChild(h('p', 'stats', 'Vertrauen im Viertel ' + Math.round(s.trust) + ' / 100 · Geld ' + s.money + (s.keepsakes.length ? ' · ' + s.keepsakes.join(', ') : '')));
     if (st.quest) {
       const q = questById(st.quest.id), row = h('div', 'row now');
@@ -41,19 +46,23 @@ export function tasksPanel(ctx) {
         box.appendChild(row);
       }
     };
-    const races = RACES.filter((r) => !r.hidden).map((r) => ({ ...questById(r.id) }));
-    section('Hauptaufgaben', MAIN.filter((q) => q.chapter <= ch), m ? '' : 'Alle 15 erledigt.');
-    section('Nebenaufgaben', SIDE);
-    section('Benefizrennen', races);
+    const mine = (list) => list.filter((q) => (q.city || 'neonbay') === city);
+    const races = mine(RACES.filter((r) => !r.hidden).map((r) => ({ ...questById(r.id) })));
+    section('Hauptaufgaben', arcIds(arc).map(questById).filter((q) => q.chapter <= ch), finished ? 'Alle erledigt.' : '');
+    section('Nebenaufgaben', mine(SIDE.map((q) => questById(q.id)).concat(QUESTS.filter((q) => q.city && q.city !== 'neonbay' && kindOf(q) === 'side')).filter((q, i, a) => a.indexOf(q) === i)));
+    section(city === 'neonbay' ? 'Benefizrennen' : 'Rennen', races);
   };
 }
 
 export function citiesPanel(ctx) {
   return (box) => {
+    const story = ctx.story ? ctx.story() : null;
     box.appendChild(h('p', 'lead', ctx.blocked ? 'Während einer Aufgabe oder mit geliehenem Wagen ist die Fähre gesperrt.' : 'Wähle eine Stadt. Dein Stand in der aktuellen Stadt wird zuerst gespeichert.'));
     for (const city of Object.values(CITIES)) {
       const row = h('div', 'row'), label = h('span', '');
-      label.append(h('b', '', city.name), h('small', '', city.description));
+      let note = city.description;
+      if (story) { const arc = arcOf(city.id), m = nextMain(story, city.id); note = !arcOpen(story, arc) ? 'Geschichte gesperrt, bis die davor erzählt ist. Freie Fahrt ist möglich.' : m ? 'Geschichte: Kapitel ' + m.chapter + ' · ' + m.no + ' ' + m.title : 'Geschichte abgeschlossen. Freie Fahrt Plus.'; }
+      label.append(h('b', '', city.name), h('small', '', note));
       row.appendChild(label);
       const current = city.id === ctx.city;
       const b = button(current ? 'Hier' : 'Mitnehmen', () => ctx.select(city.id));
@@ -77,7 +86,7 @@ export function jobsPanel(ctx) {
       box.appendChild(h('p', 'stats', Math.ceil(job.left) + ' Sekunden · ' + (job.kind === 'race' ? 'Strafabzug ' : 'Trinkgeldabzug ') + job.penalty + ' · Serie ' + (state.jobsStreak || 0)));
       box.appendChild(button('Auftrag abbrechen', () => ctx.cancel()));
     } else {
-      box.appendChild(h('p', 'lead', 'Nimm einen Auftrag an. Zeit und sauberes Fahren beeinflussen den Lohn.'));
+      box.appendChild(h('p', 'lead', (BROKER[state.city] || 'Die Stadt') + ' vermittelt Aufträge. Zeit und sauberes Fahren beeinflussen den Lohn.'));
       box.appendChild(button('Taxifahrt starten', () => ctx.start('taxi'), 'primary'));
       box.appendChild(button('Lieferung starten', () => ctx.start('delivery'), 'primary'));
       if (state.city === 'solseco') box.appendChild(button('Wüstenrennen starten', () => ctx.start('race')));

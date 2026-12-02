@@ -22,3 +22,28 @@ export const CHARACTERS = {
 };
 // Figuren, die von Anfang an an ihrem Platz stehen
 export const RESIDENTS = ['greta', 'rasko', 'malik', 'nia', 'yusuf', 'fiete', 'lotte', 'hendrik', 'rosi', 'hilde', 'jens', 'pelle'];
+
+// ---------- Figuren aus Kronhafen und Sol Seco (alle erfunden) ----------
+// city = Stadt der Figur; homes = Wohnorte in anderen Städten; home darf "@anker" sein
+Object.assign(CHARACTERS, {
+  dora: { name: 'Dora Lenz', role: 'Taxigenossenschaft', city: 'kronhafen', home: '@taxihof', look: { skin: '#d9a07c', hair: '#8a8a94', style: 1, jacket: '#f2c230', pants: '#2c2a3d', size: 1.0, outfit: 'jacket', inner: '#2c2a3d', accent: '#1d1a24', shoes: '#2a2030', cap: '#f2c230', cut: 2, extras: ['radio', 'cargo'] } },
+  voigt: { name: 'Ferdinand Voigt', role: 'Chefredakteur', city: 'kronhafen', home: '@redaktion', look: { skin: '#e2b8a0', hair: '#9a9aa4', style: 2, jacket: '#4a4458', pants: '#2a2838', size: 1.02, outfit: 'coat', inner: '#e9e4ee', accent: '#c43d4a', shoes: '#241c28', beard: '#b8b8c0' } },
+  emil: { name: 'Emil Stahl', role: 'Buchhalter', city: 'kronhafen', look: { skin: '#e6c0a8', hair: '#5a4a3a', style: 0, jacket: '#6a7684', pants: '#34384a', size: 0.98, outfit: 'jacket', inner: '#e9e4ee', accent: '#9fb8e8', shoes: '#241c28', extras: ['strap'] } },
+  brix: { name: 'Brigitte „Brix“ Hallmann', role: 'Vorarbeiterin der Docks', city: 'kronhafen', home: '@docks', look: { skin: '#c99072', hair: '#c9632f', style: 3, jacket: '#e8742c', pants: '#34415a', size: 1.04, outfit: 'jacket', inner: '#2f3a55', accent: '#ffd34d', shoes: '#5a3a22', cap: '#e8742c', extras: ['gloves', 'cargo'] } },
+  tim: { name: 'Tim', role: 'Fahrradkurier', city: 'kronhafen', home: '@park', look: { skin: '#a8714f', hair: '#17100f', style: 0, jacket: '#37c9a8', pants: '#2f3a55', size: 0.76, outfit: 'hoodie', accent: '#ffd34d', shoes: '#f4ede4', cap: '#37c9a8', extras: ['strap'] } },
+  kern: { name: 'Silas Kern', role: 'Brandts Mann fürs Grobe', city: 'kronhafen', look: { skin: '#d8b49c', hair: '#101014', style: 2, jacket: '#1d1a24', pants: '#15131c', size: 1.06, outfit: 'coat', inner: '#e9e4ee', accent: '#c43d4a', shoes: '#0c0a12' } },
+  brandt: { name: 'Ottilie Brandt', role: 'Nordkontor Treuhand', city: 'kronhafen', look: { skin: '#e2b8a0', hair: '#d8d4dc', style: 1, jacket: '#3a2f4a', pants: '#2a2434', size: 0.99, outfit: 'coat', inner: '#e9e4ee', accent: '#e8b83c', shoes: '#1a1420', cut: 2, extras: ['earring'] } },
+  baumgart: { name: 'Direktor Baumgart', role: 'Hafenbehörde', city: 'kronhafen', look: { skin: '#dcae92', hair: '#7a7a84', style: 2, jacket: '#4a5a6a', pants: '#2a2f3a', size: 1.0, outfit: 'coat', inner: '#e9e4ee', accent: '#c9c2d4', shoes: '#241c28', cap: '#2a3a52' } },
+  fahrgast1: { name: 'Fahrgast', role: 'Fahrgast', city: 'kronhafen', look: { skin: '#d49a78', hair: '#4a2f24', style: 1, jacket: '#8a63c9', pants: '#34415a', size: 0.97, outfit: 'coat', inner: '#e9e4ee', cut: 4 } },
+  fahrgast2: { name: 'Fahrgast', role: 'Fahrgast', city: 'kronhafen', look: { skin: '#b9805a', hair: '#1c1418', style: 0, jacket: '#3fb8c9', pants: '#2c2a3d', size: 1.0, outfit: 'jacket', inner: '#f4ede4' } },
+  pilar: { name: 'Abuela Pilar Quiroga', role: 'Brunnenwirtin', city: 'solseco', home: '@brunnen', look: { skin: '#b9805a', hair: '#d8d4dc', style: 1, jacket: '#c9632f', pants: '#4a3f38', size: 0.92, outfit: 'coat', inner: '#f4ede4', accent: '#e8b83c', shoes: '#5a3a22', cut: 2 } },
+  chuy: { name: 'Chuy Mendoza', role: 'Mechaniker und Rennfahrer', city: 'solseco', home: '@taller', look: { skin: '#a8714f', hair: '#17100f', style: 0, jacket: '#e8b83c', pants: '#34415a', size: 1.03, outfit: 'tee', accent: '#2f3a55', shoes: '#6a4526', cap: '#e8b83c', extras: ['apron', 'gloves'] } },
+  vale: { name: 'Valentina „Vale“ Ortega', role: 'Rangerin der Wüstenwacht', city: 'solseco', home: '@station', look: { skin: '#c28a64', hair: '#241a1c', style: 3, jacket: '#5b8f4a', pants: '#4a4338', size: 0.99, outfit: 'jacket', inner: '#f4ede4', accent: '#ffd34d', shoes: '#4a3a28', cap: '#5b8f4a', extras: ['badge', 'radio'] } },
+  dario: { name: 'Dario', role: 'hilft im Mercado', city: 'solseco', home: '@mercado', look: { skin: '#c99072', hair: '#2a1a14', style: 0, jacket: '#e8576a', pants: '#34415a', size: 0.7, outfit: 'tee', accent: '#3559b8', shoes: '#f4ede4' } },
+  dray: { name: 'Rosalind Dray', role: 'Geschäftsführerin Seco Aqua', city: 'solseco', look: { skin: '#e2b8a0', hair: '#8a4a2a', style: 1, jacket: '#e9e4ee', pants: '#c9c2d4', size: 0.99, outfit: 'jacket', inner: '#2a2438', accent: '#e8b83c', shoes: '#e9e4ee', cut: 4 } },
+  marlow: { name: 'Cato Marlow', role: 'Seco Aqua Partners', city: 'solseco', look: { skin: '#dcae92', hair: '#d8cfc0', style: 2, jacket: '#e9e4ee', pants: '#c9c2d4', size: 1.04, outfit: 'coat', inner: '#2a2438', accent: '#e8b83c', shoes: '#e9e4ee', beard: '#d8cfc0' } }
+});
+// Wo steht eine Figur in welcher Stadt? (Nia und Malik reisen mit)
+CHARACTERS.nia.homes = { kronhafen: ['@redaktion', 7, 5], solseco: ['@brunnen', 8, 6] };
+export const homeOf = (who, city = 'neonbay') => { const c = CHARACTERS[who]; if (c && c.homes && c.homes[city]) return c.homes[city]; return c && (c.city || 'neonbay') === city ? c.home || null : null; };
+RESIDENTS.push('dora', 'voigt', 'brix', 'tim', 'pilar', 'chuy', 'vale', 'dario');

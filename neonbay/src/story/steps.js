@@ -4,19 +4,29 @@ import { createActor, stepActor, createFollower, stepFollower, makePath, setPath
 import { takeover, release, placeOnRoad } from './cars.js';
 import { initRace, updateRace, raceById, recordRace } from './race.js';
 import { roadNet, routeBetween, pathAt, pathProject } from '../roadnet.js';
-import { walkSpot, roadSpot } from '../places.js';
+import { walkSpot, roadSpot, anchorPoint, homeSpot } from '../places.js';
 import { clearFraction, roadPoses } from '../world.js';
 import { createCar, carFree, speedOf, sideSpeed } from '../vehicles.js';
-import { distanceToCar } from '../player.js';
+import { distanceToCar, createPlayer } from '../player.js';
+import KRON from '../content/kronhafen.js';
+import SOL from '../content/solseco.js';
 import { CHARACTERS } from '../content/characters.js';
 import { endingLines, endingOf } from '../content/missions.js';
+const FINALES = { neonbay: endingLines, kronhafen: KRON.endingLines, solseco: SOL.endingLines };
 import { specOf } from '../config.js';
 
-export function resolve(world, spec, type) {
-  const [kind, x, z] = spec;
-  if (kind === 'w') return walkSpot(world, x, z);
+export function resolve(world, spec, type, avoid) {
+  let [kind, x, z, dx, dz] = spec;
+  if (typeof x === 'string') { const a = anchorPoint(world, x.slice(1), dx || 0, dz || 0); x = a.x; z = a.z; }   // ['w', '@name', dx, dz]
+  if (kind === 'w') return walkSpot(world, x, z, avoid);
   if (kind === 'r') return roadSpot(world, x, z, undefined, type);
   return { x, z, h: 0 };
+}
+// Mehrere Stellen eines Schritts nacheinander auflösen: zu Fuß halten sie Abstand zueinander (und zu avoid)
+export function resolveGroup(world, specs, avoid = [], type) {
+  const out = [];
+  for (const s of specs) out.push(resolve(world, s, type, [...avoid, ...out]));
+  return out;
 }
 const where = (st) => (st.mode === 'car' ? st.car : st.player);
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -40,7 +50,7 @@ const actorByRole = (st, role) => st.actors.find((c) => c.actor && c.actor.role 
 
 export const STEPS = {
   talk: {
-    init(api, step) { const home = CHARACTERS[step.who].home; if (step.at) api.cast(step.who, resolve(api.world, step.at)); else if (!home) api.cast(step.who, where(api.st)); },
+    init(api, step) { const home = CHARACTERS[step.who].home; if (step.at) api.cast(step.who, resolve(api.world, step.at, undefined, Object.values(api.st.cast))); else if (!home) api.cast(step.who, where(api.st)); },
     talk(api, step, vars, id) { if (id !== step.who) return false; api.open(step.lines, { type: 'next' }); return true; },
     targets(api, step) { const n = api.npc(step.who); return n ? [{ x: n.x, z: n.z, tag: 'gold', who: step.who }] : []; }
   },
@@ -54,7 +64,7 @@ export const STEPS = {
     targets(api, step, vars) { return [{ x: vars.at.x, z: vars.at.z, r: step.r || 6, beam: true }]; }
   },
   points: {
-    init(api, step, vars) { vars.list = step.spots.map((s) => resolve(api.world, s)); vars.done = vars.list.map(() => false); },
+    init(api, step, vars) { vars.list = resolveGroup(api.world, step.spots); vars.done = vars.list.map(() => false); },
     update(api, step, vars) {
       for (let i = 0; i < vars.list.length; i++) {
         if (vars.done[i]) continue;
@@ -67,7 +77,7 @@ export const STEPS = {
     targets(api, step, vars) { const open = vars.list.map((q, i) => ({ ...q, r: step.r || 6, beam: true, i })).filter((q) => !vars.done[q.i]); return step.ordered ? open.slice(0, 1) : open; }
   },
   search: {
-    init(api, step, vars) { vars.list = step.spots.map((s) => resolve(api.world, s)); vars.done = vars.list.map(() => false); },
+    init(api, step, vars) { vars.list = resolveGroup(api.world, step.spots); vars.done = vars.list.map(() => false); },
     update(api, step, vars) {
       if (vars.done.every(Boolean)) return api.complete();
       if (api.st.mode !== 'foot') return;
@@ -200,6 +210,7 @@ export const STEPS = {
       const path = pathFromNodes(api.world, step.route), car = createActor(api.st, { path, s: step.start, speed: step.speed, type: step.carType, paint: step.paint, role: 'target' });
       Object.assign(vars, { far: 0, near: 0, grace: 7 });
       const st = api.st;
+      if (step.autoCar && st.mode === 'foot' && dist(where(st), car) <= 70) { const back = pathAt(path, Math.max(1, step.start - 16), {}); if (placeOnRoad(api.world, st, st.car, back.x, back.z, [car])) { st.mode = 'car'; st.player.x = st.car.x; st.player.z = st.car.z; api.events.push({ type: 'moved' }); } }   // nach einem Schritt zu Fuß sitzt man schon im Wagen
       if (dist(where(st), car) > 70) { const back = pathAt(path, Math.max(1, step.start - 22), {}); placeOnRoad(api.world, st, st.car, back.x, back.z, [car]); st.mode = 'car'; st.player.x = st.car.x; st.player.z = st.car.z; api.events.push({ type: 'moved' }); }
     },
     update(api, step, vars, dt) {
@@ -329,7 +340,7 @@ export const STEPS = {
     targets(api) { return api.st.actors.filter((c) => c.actor.role === 'hunter').map((c) => ({ x: c.x, z: c.z, tag: 'gold', y: 3, car: true, noArrow: true })); }
   },
   switches: {
-    init(api, step, vars) { vars.list = step.spots.map((s) => resolve(api.world, s)); vars.pos = 0; },
+    init(api, step, vars) { vars.list = resolveGroup(api.world, step.spots); vars.pos = 0; },
     actions(api, step, vars) { const st = api.st; if (st.mode !== 'foot') return null; const i = vars.list.findIndex((q) => dist(st.player, q) < 2); return i >= 0 ? { primary: { kind: 'switch', label: 'Schalter ' + step.names[i], i } } : null; },
     act(api, step, vars, kind, a) {
       if (kind !== 'switch') return;
@@ -343,7 +354,7 @@ export const STEPS = {
   gather: {
     init(api, step, vars) {
       vars.done = step.people.map(() => false); vars.yes = [];
-      vars.list = step.people.map((p) => { const h = CHARACTERS[p.who].home; return walkSpot(api.world, h[0], h[1]); });
+      vars.list = step.people.map((p) => homeSpot(api.world, p.who));
       step.people.forEach((p, i) => api.cast(p.who, vars.list[i]));
     },
     talk(api, step, vars, id) {
@@ -392,6 +403,7 @@ export const STEPS = {
       const def = raceById(step.race), need = step.need || 99;
       if (result.timeout) return api.fail('Zeit abgelaufen');
       const rec = recordRace(api.st.story, def.id, result);
+      if (api.st.car.borrowed && api.st.car.borrowed.race) release(api.world, api.st, { x: api.st.car.x + 6, z: api.st.car.z + 6 });   // Rennwagen zurück, der eigene Wagen steht bereit
       api.events.push({ type: 'raceDone', id: def.id, title: def.title, time: result.time, place: result.place, medal: rec.medal, record: rec.record });
       if (result.place > need) return api.fail('Nur Platz ' + result.place + '. Du brauchst mindestens Platz ' + need);
       api.complete();
@@ -400,8 +412,22 @@ export const STEPS = {
     targets(api, step, vars) { const g = vars.course.gates.slice(vars.gate, vars.gate + 2); return g.map((q, i) => ({ x: q.x, z: q.z, r: q.r, beam: true, gate: true, next: i > 0 })); }
   },
   dialog: { init(api, step) { api.open(step.lines, { type: 'next' }); } },
+  // Ankunft per Fähre oder Bus: zu Fuß am Anker, der eigene Wagen daneben, dann das Gespräch
+  arrive: {
+    init(api, step) {
+      const st = api.st, q = resolve(api.world, step.at);
+      Object.assign(st.player, createPlayer(q.x, q.z, step.h === undefined ? st.player.h : step.h), { walked: st.player.walked }); st.mode = 'foot';
+      const near = roadSpot(api.world, q.x + (step.carAt ? step.carAt[0] : 7), q.z + (step.carAt ? step.carAt[1] : 7), undefined, st.car.type);
+      placeOnRoad(api.world, st, st.car, near.x, near.z);
+      api.events.push({ type: 'moved' }); api.open(step.lines, { type: 'next' });
+    }
+  },
   ending: {
-    init(api) { api.st.story.ending = endingOf(api.st.story); api.open(endingLines(api.st.story), { type: 'next' }); api.events.push({ type: 'ending', kind: api.st.story.ending }); }
+    init(api, step) {
+      const s = api.st.story, city = step.city || 'neonbay', kind = endingOf(s);
+      if (city === 'neonbay') s.ending = kind; else s.endings[city] = kind;
+      api.open(FINALES[city](s), { type: 'next' }); api.events.push({ type: 'ending', kind, city });
+    }
   }
 };
 export { first, resolve as spot, createCar, speedOf, makePath, CHARACTERS };

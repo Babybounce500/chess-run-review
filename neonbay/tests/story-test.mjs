@@ -4,16 +4,17 @@
 import { createWorld, isFree } from '../src/world.js';
 import { createState, step, serialize, restore } from '../src/sim.js';
 import { createLife } from '../src/life.js';
-import { QUESTS, MAIN, SIDE, RACES, questById, kindOf, isOpen, startQuest, abortQuest, retryQuest, talkTo, answer, beginStory, chapterOf, vehiclesOf, chooseVehicle, frozen, MOVING } from '../src/story/engine.js';
+import { QUESTS as ALL_QUESTS, MAIN, SIDE, RACES, questById, stepsOf, kindOf, isOpen, startQuest, abortQuest, retryQuest, talkTo, answer, beginStory, chapterOf, vehiclesOf, chooseVehicle, frozen, MOVING } from '../src/story/engine.js';
 import { current, isChoice } from '../src/dialog.js';
 import { endingOf, endingLines } from '../src/content/missions.js';
 import { createBot, tickBot, playQuest, interact } from './bot.mjs';
 import { SEED, DT } from '../src/config.js';
+import { CITIES } from '../src/cities/index.js';
 
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  ok   ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? '  -> ' + JSON.stringify(extra).slice(0, 700) : '')); } return !!cond; };
 const section = (t) => console.log('\n' + t);
-const world = createWorld(SEED);
+const world = createWorld(CITIES.neonbay);
 const WANT = { cars: 18, peds: 34 };
 const only = process.argv.slice(2);
 
@@ -31,10 +32,11 @@ function accept(bot, q) {
 }
 const place = (st) => (st.quest ? [st.quest.id, st.quest.step, st.mode] : null);
 
-const order = ['m11', 's1', 's2', 'r1', 'm12', 'm13', 'm21', 's3', 's4', 'r2', 'm22', 'm23', 'm31', 's5', 's6', 'r3', 'm32', 'm33', 'm41', 's7', 's8', 'r4', 'm42', 'm43', 'm51', 'r5', 'm52', 'm53'];
+const QUESTS = ALL_QUESTS.filter((q) => (q.city || 'neonbay') === 'neonbay');
+const order = ['m11', 's1', 's2', 'r1', 'm12', 'm13', 'm21', 's3', 's4', 'r2', 'm22', 'm23', 'm31', 's5', 's6', 'r3', 'm32', 'm33', 'm41', 's7', 's8', 'r4', 'm42', 'm43', 'm51', 'r5', 'm52', 'm53', 'm60'];
 
 section('Aufbau');
-ok('15 Hauptmissionen, 8 Nebenaufgaben, 5 Rennen', MAIN.length === 15 && SIDE.length === 8 && RACES.filter((r) => !r.hidden).length === 5);
+ok('15 Hauptmissionen plus Brücke m60, 8 Nebenaufgaben, 5 Rennen in Neon Bay', MAIN.length === 16 && SIDE.length === 8 && RACES.filter((r) => !r.hidden && (r.city || 'neonbay') === 'neonbay').length === 5);
 ok('jede Aufgabe steht im Prüfplan', QUESTS.every((q) => order.includes(q.id)) && order.length === QUESTS.length);
 
 section('Durchspielen vom neuen Spiel bis zum Abspann (nur Eingaben)');
@@ -67,10 +69,11 @@ const checkpoints = {};                                 // Spielstand vor jeder 
   }
   console.log(`    Spielzeit des automatischen Spielers: ${(total / 60).toFixed(0)} min, Vertrauen ${st.story.trust}, Geld ${st.story.money}, Ende ${st.story.ending}`);
   if (!only.length) {
-    ok('Abspann erreicht', st.story.ending >= 1 && st.story.done.m53);
+    ok('Abspann erreicht, Brücke nach Kronhafen offen', st.story.ending >= 1 && st.story.done.m53 && st.story.done.m60 && st.story.next && st.story.next.city === 'kronhafen' && st.story.next.quest === 'm61', st.story.next);
+    ok('Vertrauen für Kronhafen nach dem Ende gesetzt', st.story.arcTrust.neonbay >= 0 && [30, 40, 50].includes(st.story.trust), [st.story.arcTrust, st.story.trust]);
     ok('Belohnungen: Geld, Farbe, Karte, Erinnerungsstück', st.story.money > 1000 && st.story.paints.includes('gold') && st.story.map && st.story.keepsakes.includes('Fietes Boje'), st.story);
     ok('Wahlen sind gespeichert', ['m13', 'm22', 'm31', 'm41', 'm51'].every((k) => st.story.choices[k]), st.story.choices);
-    ok('alle vier Fahrzeuge frei', vehiclesOf(st.story).length === 4);
+    ok('alle vier Neon-Bay-Fahrzeuge frei (dazu das Taxi aus Kronhafen)', ['wacht', 'van', 'sport', 'kompakt'].every((v) => vehiclesOf(st.story).includes(v)) && vehiclesOf(st.story).includes('limo'), vehiclesOf(st.story));
     for (const type of ['van', 'sport', 'kompakt', 'wacht']) ok('Fahrzeugwechsel: ' + type, chooseVehicle(world, st, type) && (st.car.type || 'wacht') === type);
   }
 }
@@ -92,7 +95,7 @@ for (const id of order) {
   st.story.done[id] = false; delete st.story.done[id];
   startQuest(world, st, id);
   let bot = createBot(world, st);
-  const mid = Math.floor(q.steps.length / 2);
+  const mid = Math.floor(stepsOf(st).length / 2);
   // bis ins mittlere Ziel spielen und noch drei Sekunden darin
   let inMid = 0;
   playQuest(bot, 600, (b) => { if (b.st.quest && b.st.quest.step >= mid && !b.st.talk) inMid += DT; return inMid > 3; });
@@ -100,9 +103,9 @@ for (const id of order) {
   if (!st.quest) { startQuest(world, st, id); bot = createBot(world, st); playQuest(bot, 4); }
   if (!st.quest) { ok(id + ': Zwischenstand zum Neuladen erreicht', false); continue; }
   const at = st.quest.step, data = JSON.parse(JSON.stringify(serialize(st))), back = restore(world, data);
-  const moving = MOVING.has(q.steps[at].type), want = moving ? data.quest.cp.car : { x: data.car[0], z: data.car[1] };
+  const moving = MOVING.has(stepsOf(st)[at].type), want = moving ? data.quest.cp.car : { x: data.car[0], z: data.car[1] };
   const kept = !data.quest.keep || !data.quest.keep.done || JSON.stringify(back.quest.vars.done) === JSON.stringify(data.quest.keep.done);
-  if (!ok(`${id}: Neuladen behält Ziel ${at + 1}/${q.steps.length}, Standort und Teilfortschritt (${q.steps[at].type})`, back && back.quest && back.quest.id === id && back.quest.step === at && (moving ? Math.hypot(back.car.x - want.x, back.car.z - want.z) < 90 || back.actors.some((a) => Math.hypot(a.x - back.car.x, a.z - back.car.z) < 45) : Math.hypot(back.car.x - want.x, back.car.z - want.z) < 0.1) && kept, back && [back.quest, back.car.x, want.x])) continue;
+  if (!ok(`${id}: Neuladen behält Ziel ${at + 1}/${stepsOf(st).length}, Standort und Teilfortschritt (${stepsOf(st)[at].type})`, back && back.quest && back.quest.id === id && back.quest.step === at && (moving ? Math.hypot(back.car.x - want.x, back.car.z - want.z) < 90 || back.actors.some((a) => Math.hypot(a.x - back.car.x, a.z - back.car.z) < 45) : Math.hypot(back.car.x - want.x, back.car.z - want.z) < 0.1) && kept, back && [back.quest, back.car.x, want.x])) continue;
   createLife(world, back, WANT, 91); bot = createBot(world, back);
   const t = playQuest(bot, 900, (b) => b.fails.length >= 4);
   ok(`${id}: nach dem Neuladen zu Ende gespielt${bot.fails.length ? ' (' + bot.fails.length + '× gescheitert)' : ''}`, t !== null && !back.quest, { place: place(back), fails: bot.fails });

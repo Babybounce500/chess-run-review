@@ -6,12 +6,12 @@ import { createPlayer, stepPlayer, exitSpot, penetrationOnFoot } from './player.
 import { stepTraffic } from './traffic.js';
 import { stepPeds, startle } from './peds.js';
 import { canEnter, canExit, npcList } from './interact.js';
-import { attachStory, actions, press, updateStory, frozen, resumeQuest, progressOf, themeOf, questById, snapshot, carFrom } from './story/engine.js';
+import { attachStory, actions, press, updateStory, frozen, resumeQuest, progressOf, themeOf, questById, snapshot, carFrom, stepsFor } from './story/engine.js';
 import { sanitizeStory, sanitizeSnapshot, sanitizeCarData } from './story/validate.js';
 import { updateJob, sanitizeJob } from './jobs.js';
 export { canEnter, canExit };
 
-export const SAVE_VERSION = 4;                         // 1/2/3 = ältere Neon-Bay- oder Profil-Stände
+export const SAVE_VERSION = 5;                         // 1 bis 4 = ältere Stände (Neon Bay, Profile, Aufträge); 5 = Geschichte über drei Städte
 const SAVED = 0.021;                                   // so viel Berührung lässt die laufende Simulation höchstens zu
 export function allCars(st) {
   const list = [st.car, ...st.parked];
@@ -139,7 +139,7 @@ const pose = (a, edge = MAP.edge) => Array.isArray(a) && a.length >= 3 && num(a[
 // Prüft streng; gibt bei Unsinn null. Ungültige Einzelwerte fallen auf den Start zurück.
 export function restore(world, data) {
   const city = world.city || 'neonbay', edge = world.map?.edge || MAP.edge;
-  if (!data || typeof data !== 'object' || ![1, 2, 3, SAVE_VERSION].includes(data.v) || data.seed !== world.seed || !pose(data.p, edge) || !pose(data.car, edge)) return null;
+  if (!data || typeof data !== 'object' || ![1, 2, 3, 4, SAVE_VERSION].includes(data.v) || data.seed !== world.seed || !pose(data.p, edge) || !pose(data.car, edge)) return null;
   if (data.v >= 3 ? data.city !== city : city !== 'neonbay') return null;
   const st = createState(world), v2 = data.v >= 2;
   const parkedOk = Array.isArray(data.parked) && data.parked.length === st.parked.length && data.parked.every((a) => pose(a) && carPenetration(world, a[0], a[1], a[2]) <= SAVED);
@@ -174,9 +174,9 @@ export function restore(world, data) {
   const Q = v2 && data.quest && typeof data.quest === 'object' ? data.quest : null;
   if (Q) {
     const q = typeof Q.id === 'string' ? questById(Q.id) : null, cp = sanitizeSnapshot(world, Q.cp), cp0 = sanitizeSnapshot(world, Q.cp0);
-    if (q && Number.isInteger(Q.step) && Q.step >= 0 && Q.step < q.steps.length && cp && cp0) resumeQuest(world, st, { id: Q.id, step: Q.step, replay: Q.replay === true, cp, cp0, keep: Q.keep });
+    if (q && (q.city || 'neonbay') === city && Number.isInteger(Q.step) && Q.step >= 0 && Q.step < stepsFor(q, st.story).length && cp && cp0) resumeQuest(world, st, { id: Q.id, step: Q.step, replay: Q.replay === true, cp, cp0, keep: Q.keep });
   }
-  st.weather = city === 'neonbay' ? themeOf(st) : (world.map?.theme || 'evening');
+  st.weather = themeOf(st, world) || world.map?.theme || 'evening';
   return st;
 }
 export { speedOf, forwardSpeed, sideSpeed };

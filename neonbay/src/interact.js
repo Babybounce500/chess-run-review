@@ -1,6 +1,6 @@
 // Wer steht wo, und was kann man gerade tun? Reine Logik.
-import { CHARACTERS, RESIDENTS } from './content/characters.js';
-import { walkSpot } from './places.js';
+import { CHARACTERS, RESIDENTS, homeOf } from './content/characters.js';
+import { homeSpot } from './places.js';
 import { speedOf } from './vehicles.js';
 import { distanceToCar } from './player.js';
 import { PLAYER } from './config.js';
@@ -9,11 +9,10 @@ export const TALK_RANGE = 2.6;
 
 // Figuren, die gerade in der Stadt stehen: Bewohner an ihrem Platz, dazu Besetzungen aus laufenden Aufgaben
 export function npcList(world, st) {
-  if (world.city && world.city !== 'neonbay') return [];
-  const cast = st.cast || {}, out = [];
+  const here = world.city || 'neonbay', cast = st.cast || {}, out = [];
   for (const id of RESIDENTS) {
-    if (cast[id]) continue;
-    const c = CHARACTERS[id], q = walkSpot(world, c.home[0], c.home[1]);
+    if (cast[id] || !homeOf(id, here)) continue;
+    const q = homeSpot(world, id);
     out.push({ id, who: id, x: q.x, z: q.z });
   }
   for (const id of Object.keys(cast)) { const c = cast[id]; if (!c.hidden) out.push({ id, who: c.who || id, x: c.x, z: c.z, h: c.h, y: c.y || 0, walked: c.walked || 0, quest: true }); }

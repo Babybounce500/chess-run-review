@@ -189,6 +189,7 @@ function createProfileWorld(profile) {
     Object.defineProperties(world, {
       city: { value: profile.id, enumerable: false },
       map: { value: profile.map, enumerable: false },
+      anchors: { value: profile.anchors || {}, enumerable: false },
       profile: { value: profile, enumerable: false }
     });
     return world;
@@ -199,6 +200,7 @@ function createProfileWorld(profile) {
   Object.defineProperties(world, {
     city: { value: profile.id, enumerable: false },
     map: { value: map, enumerable: false },
+    anchors: { value: profile.anchors || {}, enumerable: false },
     profile: { value: profile, enumerable: false }
   });
   const rect = (kind, x0, z0, x1, z1, h, occlude) => world.colliders.push({ t: 0, kind, x0, z0, x1, z1, h, occlude: !!occlude });

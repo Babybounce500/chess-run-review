@@ -13,6 +13,18 @@ export const IDLE = {
   pelle: ['Hast du ein Blaulicht?', 'Krümel kann fast Sitz.', 'Ich zähle die gelben Autos.', 'Pfützen!', 'Ich halte Krümel ganz fest.'],
   rasko: ['Was guckst du?', 'Schickes Blinklicht.', 'Komm wieder, wenn du schneller bist.', 'Mein Boss zahlt pünktlich. Meistens.', 'Heute fahre ich für niemanden.']
 };
+Object.assign(IDLE, {
+  dora: ['Wer nicht fährt, sieht nichts.', 'Mein Funk spricht wieder mit mir. Fast.', 'Die Brücken sind frei. Heute.'],
+  voigt: ['Die Druckerei summt. Das ist das schönste Geräusch.', 'Ein Foto ist keine Geschichte. Noch nicht.', 'Die letzte Seite wartet.'],
+  brix: ['Container tragen sich nicht von allein.', 'Die Jungs essen warm, wenn du fährst.', 'Wir halten die Docks. Wie immer.'],
+  tim: ['Ich bin schneller als jedes Taxi!', 'Der Park hat Geheimnisse.', 'Ich habe den Funk gehört. Alle haben ihn gehört.'],
+  pilar: ['Der Brunnen erinnert sich an jeden.', 'Wasser ist keine Ware.', 'Heute trinkt jeder, der Durst hat.'],
+  chuy: ['Der Wagen läuft, wenn du ihn gut behandelst.', 'Sand ist überall. Auch im Kaffee.', 'Gas und Gottvertrauen.'],
+  vale: ['Ich messe, bis es stimmt.', 'Die Wüste vergisst nichts.', 'Alles ruhig am Damm. Zu ruhig.'],
+  'nia@kronhafen': ['In dieser Stadt grüßt niemand. Dafür schreibt jeder.', 'Backstein hört zu. Man muss nur leise sein.', 'Die Presse läuft. Das fühlt sich gut an.'],
+  'nia@solseco': ['Die Hitze schreibt mit. Mein Notizblock klebt.', 'Jeder Brunnen hat eine Geschichte. Meistens traurig.', 'Ich sende. Und die ganze Wüste hört zu.'],
+  dario: ['Hast du mein Fahrrad gesehen?', 'Ich sammle Bonbonpapier. Silbernes ist das beste.', 'Ich sage allen Bescheid!']
+});
 export const FREE_OWNER = [
   [['fahrerin', 'Für die Hafenwacht? Nimm ihn. Bring ihn heil zurück!'], ['juno', 'Mit Dank und voll im Lack.']],
   [['fahrerin', 'Ein Notfall? Schlüssel steckt. Los!']],

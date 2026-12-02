@@ -2,6 +2,9 @@
 import MAIN, { CHAPTERS } from '../content/missions.js';
 import SIDE from '../content/side.js';
 import RACES from '../content/races.js';
+import KRON from '../content/kronhafen.js';
+import SOL from '../content/solseco.js';
+import { ARCS, arcOf, arcOpen, arcIds, currentArc, passes, stepsFor } from './arcs.js';
 import { CHARACTERS } from '../content/characters.js';
 import { IDLE, FREE_OWNER } from '../content/talk.js';
 import { STEPS, resolve } from './steps.js';
@@ -10,23 +13,48 @@ import { openTalk, advanceTalk, skipTalk } from '../dialog.js';
 import { npcList, primaryAction } from '../interact.js';
 import { createCar, speedOf } from '../vehicles.js';
 import { createPlayer, distanceToCar } from '../player.js';
-import { walkSpot } from '../places.js';
+import { walkSpot, homeSpot } from '../places.js';
 import { hail } from '../traffic.js';
 import { PLAYER } from '../config.js';
+export { ARCS, arcOf, arcOpen, arcIds, currentArc, passes, stepsFor };
 
 export { MAIN, SIDE, RACES, CHAPTERS, VEHICLES, PAINTS };
-const RACE_QUESTS = RACES.filter((r) => !r.hidden).map((r) => ({ id: r.id, no: r.no, chapter: r.chapter, title: r.title, giver: 'lotte', note: r.note, race: true, reward: { money: 0 }, steps: [{ type: 'race', race: r.id, text: r.title }] }));
-export const QUESTS = [...MAIN, ...SIDE, ...RACE_QUESTS];
+const tag = (list, city) => list.map((q) => (q.city ? q : { ...q, city }));
+// Rennen: Veranstalter (giver) und Stadt je Rennen; mit Wagenwahl (rental) beginnt die Aufgabe mit einem Gespräch
+const RACE_QUESTS = RACES.filter((r) => !r.hidden).map((r) => ({
+  id: r.id, no: r.no, chapter: r.chapter, title: r.title, giver: r.giver || 'lotte', city: r.city || 'neonbay', note: r.note, race: true, reward: r.reward || { money: 0 },
+  steps: [...(r.pre ? [{ type: 'dialog', lines: r.pre }] : []), { type: 'race', race: r.id, text: r.title, rental: r.rental }]
+}));
+export const QUESTS = [...tag(MAIN, 'neonbay'), ...tag(SIDE, 'neonbay'), ...RACE_QUESTS, ...tag(KRON.main, 'kronhafen'), ...tag(KRON.side, 'kronhafen'), ...tag(SOL.main, 'solseco'), ...tag(SOL.side, 'solseco')];
+export const MAIN_ALL = QUESTS.filter((q) => q.id[0] === 'm' && !q.race);
 export const questById = (id) => QUESTS.find((q) => q.id === id) || null;
 export const kindOf = (q) => (q.race ? 'race' : q.id[0] === 'm' ? 'main' : 'side');
 
 export function freshStory() {
-  return { done: {}, trust: 50, money: 0, choices: {}, helpers: [], best: {}, vehicle: 'wacht', paint: 'standard', paints: ['standard'], keepsakes: [], map: false, ending: 0, nia: 0, track: null, thanks: 0 };
+  return { done: {}, trust: 50, money: 0, choices: {}, helpers: [], best: {}, vehicle: 'wacht', paint: 'standard', paints: ['standard'], keepsakes: [], map: false, ending: 0, nia: 0, track: null, thanks: 0,
+    endings: {}, arcTrust: {}, unlocked: [], next: null };
 }
-export const nextMain = (story) => MAIN.find((m) => !story.done[m.id]) || null;
-export const chapterOf = (story) => { const m = nextMain(story); return m ? m.chapter : 5; };
-export const isOpen = (story, q) => (kindOf(q) === 'main' ? nextMain(story) === q : q.chapter <= chapterOf(story));
-export const vehiclesOf = (story) => Object.keys(VEHICLES).filter((k) => VEHICLES[k].chapter <= chapterOf(story));
+// Die nächste Hauptmission eines Bogens (null: Bogen gesperrt oder erledigt)
+export const nextMain = (story, city = 'neonbay') => {
+  const arc = arcOf(city); if (!arcOpen(story, arc)) return null;
+  const id = arcIds(arc).find((i) => !story.done[i]);
+  return id ? questById(id) : null;
+};
+export const chapterOf = (story, city = 'neonbay') => { const m = nextMain(story, city); return m ? m.chapter : arcOf(city).last; };
+export const isOpen = (story, q) => {
+  const city = q.city || 'neonbay', arc = arcOf(city);
+  if (!arcOpen(story, arc)) return false;
+  return kindOf(q) === 'main' ? nextMain(story, city) === q : q.chapter <= chapterOf(story, city);
+};
+// Höchstes erreichtes Kapitel über alle Städte (schaltet Fahrzeuge frei)
+const reached = (story) => Math.max(...ARCS.filter((a) => arcOpen(story, a)).map((a) => chapterOf(story, a.city)));
+export const vehiclesOf = (story) => Object.keys(VEHICLES).filter((k) => (VEHICLES[k].chapter || 99) <= reached(story) || (story.unlocked || []).includes(k));
+// Wirksame Schritte der laufenden Aufgabe (Bedingungen und Varianten aus dem Spielstand), einmal je Aufgabe berechnet
+export function stepsOf(st) {
+  const Q = st.quest; if (!Q) return [];
+  if (!Q.steps) Object.defineProperty(Q, 'steps', { value: stepsFor(questById(Q.id), st.story), writable: true, enumerable: false });
+  return Q.steps;
+}
 const clamp = (v) => Math.max(0, Math.min(100, v));
 
 // Zustand um die Geschichte ergänzen
@@ -47,7 +75,7 @@ function makeApi(world, st, events) {
   };
   return api;
 }
-const stepOf = (st) => { const q = st.quest && questById(st.quest.id); return q ? q.steps[st.quest.step] : null; };
+const stepOf = (st) => (st.quest ? stepsOf(st)[st.quest.step] || null : null);
 
 /* ---------- Standort sichern ---------- */
 const r3 = (v) => Math.round(v * 1000) / 1000;
@@ -76,12 +104,12 @@ export function startQuest(world, st, id, { replay = false, events = [] } = {}) 
   return true;
 }
 function enterStep(world, st, i, events, cp) {
-  const Q = st.quest, q = questById(Q.id), step = q.steps[i];
+  const Q = st.quest, step = stepsOf(st)[i];
   st.actors.length = 0; st.cast = {};
   if (st.life) st.life.closed = false;
   Q.step = i; Q.vars = {}; Q.failed = null; Q.cp = cp || snapshot(st);
   const api = makeApi(world, st, events);
-  if (step.cast) for (const c of step.cast) api.cast(c.who, resolve(world, c.at));
+  if (step.cast) { const placed = []; for (const c of step.cast) { const q = resolve(world, c.at, undefined, placed); placed.push(q); api.cast(c.who, q); } }
   if (step.time) Q.vars.left = step.time;
   if (step.load) Q.vars.load = 100;
   events.push({ type: 'step', id: Q.id, step: i });
@@ -90,15 +118,15 @@ function enterStep(world, st, i, events, cp) {
 }
 function completeStep(world, st, events) {
   const Q = st.quest; if (!Q || Q.failed) return;
-  const q = questById(Q.id), step = q.steps[Q.step];
+  const steps = stepsOf(st), step = steps[Q.step];
   if (step.after && !Q.after) { Q.after = true; openTalk(st, step.after, { type: 'next' }); events.push({ type: 'dialog' }); events.push({ type: 'goal' }); return; }
   Q.after = false;
   if (!step.after && step.type !== 'dialog' && step.type !== 'ending') events.push({ type: 'goal' });
-  if (Q.step + 1 < q.steps.length) enterStep(world, st, Q.step + 1, events);
+  if (Q.step + 1 < steps.length) enterStep(world, st, Q.step + 1, events);
   else finishQuest(world, st, events);
 }
 function finishQuest(world, st, events) {
-  const Q = st.quest, q = questById(Q.id), s = st.story, before = chapterOf(s), replay = Q.replay;
+  const Q = st.quest, q = questById(Q.id), s = st.story, city = q.city || 'neonbay', before = chapterOf(s, city), replay = Q.replay;
   st.quest = null; clearScene(st);
   if (st.car.borrowed) release(world, st, st.mode === 'car' ? st.car : null);
   const reward = {};
@@ -110,13 +138,19 @@ function finishQuest(world, st, events) {
     if (r.trust) { s.trust = clamp(s.trust + r.trust); reward.trust = r.trust; }
     if (r.color && !s.paints.includes(r.color)) { s.paints.push(r.color); reward.color = PAINTS[r.color].name; }
     if (r.map) { s.map = true; reward.map = true; }
-    if (r.keepsake) { s.keepsakes.push(r.keepsake); reward.keepsake = r.keepsake; }
+    if (r.keepsake && !s.keepsakes.includes(r.keepsake)) { s.keepsakes.push(r.keepsake); reward.keepsake = r.keepsake; }
     if (q.race && raceMedal) { const m = [0, 150, 90, 50][raceMedal]; s.money += m; reward.money = m; }
+    // Brücken zwischen den Bögen: Vertrauen weitergeben
+    if (q.carry) { s.arcTrust[city] = s.trust; s.trust = Math.max(q.carry.min || 0, Math.min(100, (q.carry.byEnding ? q.carry.byEnding[s.ending || 1] : s.trust))); }
+    if (q.depart) { s.next = { city: q.depart.to, quest: q.depart.quest }; events.push({ type: 'depart', to: q.depart.to }); }
   }
+  // Rennwagen-Belohnung: nur für Gold; andere Aufgaben beim ersten Mal
+  if (q.reward && q.reward.vehicle && (q.race ? raceMedal === 1 : !replay) && !(s.unlocked || []).includes(q.reward.vehicle)) { (s.unlocked = s.unlocked || []).push(q.reward.vehicle); reward.vehicle = VEHICLES[q.reward.vehicle] ? VEHICLES[q.reward.vehicle].name : q.reward.vehicle; }
+  if (world.city && world.city !== 'neonbay') st.weather = world.map?.theme || st.weather;
   if (s.track === q.id) s.track = null;
   events.push({ type: 'questDone', id: q.id, title: q.title, reward, replay });
-  const after = chapterOf(s);
-  if (kindOf(q) === 'main' && !replay && (after > before || !nextMain(s))) events.push({ type: 'chapter', done: before, next: nextMain(s) ? after : 0 });
+  const after = chapterOf(s, city);
+  if (kindOf(q) === 'main' && !replay && (after > before || !nextMain(s, city))) events.push({ type: 'chapter', done: before, next: nextMain(s, city) ? after : 0, city });
   events.push({ type: 'save' });
 }
 function failQuest(world, st, reason, events) {
@@ -168,18 +202,21 @@ function applyProgress(st, keep) {
 }
 // Nach dem Laden: aktuelles Ziel wieder aufbauen
 export function resumeQuest(world, st, saved, events = []) {
-  const q = questById(saved.id); if (!q || !q.steps[saved.step]) return false;
+  const q = questById(saved.id); if (!q || !stepsFor(q, st.story)[saved.step]) return false;
   clearScene(st); st.talk = null;
-  const moving = MOVING.has(q.steps[saved.step].type);
+  const moving = MOVING.has(stepsFor(q, st.story)[saved.step].type);
   if (moving) applySnapshot(st, saved.cp);
   st.quest = { id: saved.id, step: saved.step, replay: !!saved.replay, vars: {}, cp0: saved.cp0, cp: saved.cp, failed: null };
   enterStep(world, st, saved.step, events, saved.cp);
   if (!moving && saved.keep && typeof saved.keep === 'object') applyProgress(st, saved.keep);
   return true;
 }
-// Neues Spiel: die erste Aufgabe läuft sofort
+// Beginn im Spiel: nach einer Reise läuft die vorgemerkte Hauptmission an, im neuen Spiel in Neon Bay die erste Aufgabe
 export function beginStory(world, st, events = []) {
-  if (!st.quest && !st.story.done.m11) startQuest(world, st, 'm11', { events });
+  if (st.quest) return;
+  const s = st.story, city = world.city || 'neonbay', next = s.next;
+  if (next && next.city === city && questById(next.quest) && !s.done[next.quest]) { s.next = null; startQuest(world, st, next.quest, { events }); return; }
+  if (city === 'neonbay' && !s.done.m11) startQuest(world, st, 'm11', { events });
 }
 
 /* ---------- Gespräche ---------- */
@@ -194,6 +231,7 @@ function applyChoice(st, c) {
     if (c.money) s.money += c.money;
     if (c.nia) s.nia += c.nia;
   }
+  if (c.rental !== undefined) st.rental = c.rental;
 }
 function endTalk(world, st, end, events) {
   if (!end) return;
@@ -231,7 +269,11 @@ export function talkTo(world, st, who, events = []) {
     say(st, [[who, 'Eins nach dem anderen. Erst deine Aufgabe.']], null, events); return events;
   }
   const list = offersOf(st.story, who);
-  if (!list.length) { const lines = IDLE[who] || [CHARACTERS[who].role]; say(st, [[who, lines[Math.min(chapterOf(st.story), lines.length) - 1]]], null, events); return events; }
+  if (!list.length) {
+    // Wer in mehreren Städten auftritt (Nia), hat dort eigene Sätze: IDLE['nia@kronhafen']
+    const here = world.city || 'neonbay', local = IDLE[who + '@' + here], lines = local || IDLE[who] || [CHARACTERS[who].role], c = local ? here : CHARACTERS[who].city || 'neonbay';
+    say(st, [[who, lines[Math.max(0, Math.min(chapterOf(st.story, c) - arcOf(c).first, lines.length - 1))]]], null, events); return events;
+  }
   if (list.length === 1) offer(world, st, list[0], events);
   else say(st, [[who, who === 'lotte' ? 'Welches Rennen darf es sein?' : 'Ich hätte da mehreres.'], { choice: [...list.map((q) => ({ text: (q.race ? 'Rennen ' + q.no + ': ' : '') + q.title, quest: q.id, reply: [] })), { text: 'Später.', reply: [] }] }], { type: 'menu' }, events);
   return events;
@@ -292,30 +334,33 @@ function giveBack(world, st, events) {
   say(st, damaged ? [['fahrerin', 'Eine Beule! Na, für die Wacht. Aber zwanzig für den Lack, bitte.'], ['juno', 'Abgemacht.']] : [['fahrerin', 'Kein Kratzer. Danke, dass er heil zurück ist.']], null, events);
 }
 
-// Tageszeit und Wetter: aus dem Kapitel der laufenden Aufgabe bzw. dem Stand der Geschichte
-export function themeOf(st) {
-  const q = st.quest && questById(st.quest.id);
+// Tageszeit und Wetter: aus dem Kapitel der laufenden Aufgabe bzw. dem Stand der Geschichte.
+// In Kronhafen und Sol Seco gilt nur während einer Aufgabe das Kapitelwetter (sonst null = Stadtstandard).
+export function themeOf(st, world) {
+  const city = (world && world.city) || st.city || 'neonbay', q = st.quest && questById(st.quest.id);
+  if (city !== 'neonbay') return q ? CHAPTERS[q.chapter].theme : null;
+  if (q && q.theme) return q.theme;
   if (!q && st.story.done.m53) return 'evening';
   return CHAPTERS[q ? q.chapter : chapterOf(st.story)].theme;
 }
 /* ---------- Takt ---------- */
 export const frozen = (st) => !!(st.quest && st.quest.vars && st.quest.vars.count > 0) || !!(st.quest && st.quest.failed);
 export function updateStory(world, st, dt, events) {
-  if (world.city && world.city !== 'neonbay') { st.weather = world.map?.theme || 'evening'; return; }
   if (!st.story) return;
-  st.weather = themeOf(st);
+  if (world.city && world.city !== 'neonbay') { const t = themeOf(st, world); if (t) st.weather = t; }
+  else st.weather = themeOf(st, world);
   // geliehenes Auto weit zurückgelassen: es wird abgeholt
   if (!st.quest && st.car.borrowed && st.mode === 'foot' && Math.hypot(st.player.x - st.car.x, st.player.z - st.car.z) > 170) { release(world, st, null); events.push({ type: 'returned' }, { type: 'save' }); }
   const Q = st.quest; if (!Q) return;
   if (Q.failed) { Q.failed.t -= dt; if (Q.failed.t <= 0) retryQuest(world, st, events); return; }
-  const q = questById(Q.id), step = q.steps[Q.step], S = STEPS[step.type], api = makeApi(world, st, events), v = Q.vars;
+  const steps = stepsOf(st), step = steps[Q.step], S = STEPS[step.type], api = makeApi(world, st, events), v = Q.vars;
   if (v.load !== undefined) {
     for (const e of events) if (e.type === 'crash' && e.speed > 3.5) v.load -= (e.speed - 3.5) * 3.5 + 3;
     const c = st.car; if (st.mode === 'car' && Math.abs(-c.vx * Math.cos(c.h) + c.vz * Math.sin(c.h)) > 4.5) v.load -= dt * 5;
     if (v.load < step.load.min) return failQuest(world, st, step.load.name + ': Ladung unter ' + step.load.min + ' %', events);
   }
   if (S.update) S.update(api, step, v, dt);
-  if (st.quest !== Q || Q.step !== q.steps.indexOf(step) || Q.failed || st.talk) return;
+  if (st.quest !== Q || Q.step !== steps.indexOf(step) || Q.failed || st.talk) return;
   if (v.left !== undefined) { v.left -= dt; if (v.left <= 0) failQuest(world, st, 'Zeit abgelaufen', events); }
 }
 
@@ -325,17 +370,21 @@ export function guide(world, st) {
   if (!st.story) return null;
   const Q = st.quest;
   if (Q) {
-    const q = questById(Q.id), step = q.steps[Q.step], S = STEPS[step.type], v = Q.vars;
+    const q = questById(Q.id), step = stepsOf(st)[Q.step], S = STEPS[step.type], v = Q.vars;
     const targets = Q.failed || !S.targets ? [] : S.targets(makeApi(world, st, []), step, v);
     const count = S.count ? S.count(v) : null, bar = S.bar ? S.bar(v, step, st) : null;
     const load = v.load !== undefined ? { name: step.load.name, value: v.load, warn: v.load < step.load.min + 20 } : null;
     return { quest: q.id, title: q.title, text: (step.text || q.title) + (count ? ' (' + count[0] + '/' + count[1] + ')' : ''), detail: S.detail ? S.detail(v, step) : '', time: v.left !== undefined ? v.left : null, bar: load || bar, targets, fire: step.fire ? resolve(world, step.fire) : null, count: v.count || 0, failed: Q.failed, type: step.type };
   }
-  // Freie Fahrt: die verfolgte oder nächste Hauptaufgabe
-  const s = st.story, q = (s.track && questById(s.track)) || nextMain(s);
-  if (!q) return { title: 'Freie Fahrt', text: 'Neon Bay gehört den Menschen. Nebenaufgaben und Rennen warten.', targets: [] };
+  // Freie Fahrt: die verfolgte oder nächste Hauptaufgabe dieser Stadt
+  const s = st.story, city = world.city || 'neonbay', mine = s.track && questById(s.track);
+  const q = (mine && (mine.city || 'neonbay') === city && mine) || nextMain(s, city);
+  if (!q) {
+    if (city === 'neonbay') return { title: 'Freie Fahrt', text: 'Neon Bay gehört den Menschen. Nebenaufgaben und Rennen warten.', targets: [] };
+    return null;
+  }
   const n = npcList(world, st).find((n) => n.who === q.giver);
-  const h = CHARACTERS[q.giver].home, at = n || walkSpot(world, h[0], h[1]);
+  const at = n || homeSpot(world, q.giver);
   return { title: q.title, text: 'Sprich mit ' + CHARACTERS[q.giver].name, offer: q.id, targets: [{ x: at.x, z: at.z, tag: 'gold', who: q.giver }] };
 }
 // Figuren mit Angeboten (für Zeichen über dem Kopf und die Karte)

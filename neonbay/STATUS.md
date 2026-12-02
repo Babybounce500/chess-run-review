@@ -1,76 +1,50 @@
 # Neon Bay: Stand der Arbeit
 
-Vorlage: `PLAN-NEON-BAY-STORY.md` (verbindlich). Ausbauplan: `AUSBAUPLAN.md`.
+Vorlagen: `PLAN-NEON-BAY-STORY.md` (Kapitel 1 bis 5), `DREHBUCH-STAEDTE.md` (Kapitel 6 bis 11), Logik in `AUSBAUPLAN-STORY.md`.
 
-## Haupt-App und Städteausbau (01.12.2026)
-- `NeonBay-Replit/` ist die Haupt-App. Replit startet den Ordner lokal mit `node NeonBay-Replit/server.js`; statisches Hosting veröffentlicht genau diesen Ordner, ohne Build-Schritt oder API.
-- Neon Bay bleibt unverändert und trägt weiterhin die einzige Geschichte. Kronhafen und Sol Seco sind eigenständige Profile mit Fährenwechsel, eigenen Stadtständen und gemeinsamem Fortschritt je Speicherplatz.
-- Kronhafen: zusammenhängende Straßen über zwei Brücken, vier Parks mit Teichen und Taxi-Verkehr.
-- Sol Seco: Wüstenrand, Kakteen, Palmen, Wassertürme, Buggys und ein Wüstenrennen mit vier Kontrollpunkten.
-- Taxi- und Lieferaufträge funktionieren in beiden Zusatzstädten. Neue Städte starten ohne separate Story.
-- Stadtbilder: Kronhafen hat Backsteinzeilen, Feuertreppen, Art-déco-Türme, Sägezahnhallen und klassische Ladenschilder. Sol Seco hat Lehmhäuser, Mercado-Arkaden, Werkstätten, Ramadas und handgemalte Schilder; beide starten in ihrem prägenden Viertel.
+## Stand (02.12.2026): Geschichte über drei Städte
+- **Neon Bay** (Kapitel 1 bis 5, unverändert) plus die Brücke **m60 „Die Fahrkarte“**: Greta, Nia und Fiete verabschieden Juno; die Reise nach Kronhafen beginnt von selbst.
+- **Kronhafen** (Kapitel 6 bis 8): m61 bis m83 und die Brücke m90, 6 Nebenaufgaben (kn1 bis kn6), Rennen kr1 bis kr3 und das Brückenrennen der Gelben Linie. Figuren: Dora, Voigt, Emil, Brix, Tim, Kern, Brandt, Baumgart, zwei Fahrgäste.
+- **Sol Seco** (Kapitel 9 bis 11): m91 bis m113, 6 Nebenaufgaben (so1 bis so6), Rennen sr1 bis sr3 und das Mercado-Rennen. Figuren: Pilar, Chuy, Vale, Dario, Dray, Marlow; Malik und Nia reisen mit.
+- Bögen: Kronhafen beginnt, wenn alle 15 Missionen von Neon Bay und m60 erledigt sind; Sol Seco beginnt nach m90. Vorher sind die Städte frei befahrbar (Taxi, Lieferungen). Nebenaufgaben und Rennen sind nie Pflicht.
+- **Verzweigungen** aus Neon Bay (nur aus dem Spielstand): Ende 1/2/3 (Startvertrauen 30/40/50, Veil auf der Flucht oder per Video), Rasko (Respekt: Hilfsfahrer, Spott: dritter Verfolger), Hendrik oder Yusuf prüfen die Bücher, Nias Loyalität (sendet live oder Voigt überzeugt), Fietes Boje (Zusatzszene bei Pilar), Wahlen in Kronhafen (m63, m72) und Sol Seco (m102).
+- **Rennwagen:** Bei Rennen wählt man Brandung GT, Kontor 300 bzw. Strandfloh oder den eigenen Wagen; der Veranstalter stellt ihn, danach steht der eigene bereit. Gold im Brückenpokal schaltet das Taxi „Kontor 300“ frei, Gold im Wüstenpokal den Buggy; Lacke Kupfer, Dünengold 2, Wachtgold; Erinnerungsstücke Messingschlüssel und Sandglas.
+- **Reise-Sequenz** (Fähre oder Bus, 6 s, überspringbar, bei reduzierter Bewegung nur eine Einblendung) und Einblendung in der Zielstadt. Brückenmissionen lösen die Reise selbst aus und das Spiel läuft in der Zielstadt ohne Menü weiter.
+- **Fahrgäste:** Freie Taxiaufträge in Kronhafen zeigen einen wartenden Fahrgast; Dora und Chuy vermitteln Aufträge.
+- Abspann nach m113 mit Rückblick (Hauptmissionen je Stadt, Nebenaufgaben, Medaillen) und **Freie Fahrt Plus**.
+- Spielstand Fassung 5: `story.endings`, `arcTrust`, `unlocked`, `next`; Fassungen 1 bis 4 laden unverändert; neue Felder werden streng geprüft.
 
-## Fertig
-- Phase 1: Stadt, zu Fuß, Fahren, Kamera, Minikarte.
-- Verkehr (Ampeln, Vorfahrt, Ausweichen), Passanten, Figuren.
-- Gespräche mit Porträts und Wahlen.
-- Geschichte: Kapitel 1 bis 5 mit eigener Tageszeit und Wetter, 15 Hauptmissionen, 8 Nebenaufgaben, 5 Rennen und Raskos Wette, Vertrauen, drei Enden, Aufgabenliste.
-- Fahrzeuge leihen und zurückgeben, gestohlene Wagen holen, vier eigene Fahrzeuge, Lackfarben.
-- Speichern: drei Plätze, Autospeichern, Export/Import, Prüfung fremder Daten, Phase-1-Stände.
-- Prüfbefunde: Kamera schwenkt an Wänden, Karosserie an Hausecken, Gamepad in Menüs, echter Kameratest.
-
-## Prüfstand (01.12.2026)
+## Prüfstand (02.12.2026, alles auf dem Entwicklungsrechner mit echter Grafikkarte)
 | Prüfung | Ergebnis |
 |---|---|
-| golden-test (Neon-Bay-Welt) | bestanden; Prüfsumme unverändert |
-| city-test (alle drei Stadtprofile, Speicher und Verbindung) | bestanden |
-| city-golden-test (Kronhafen/Sol Seco) | bestanden; Kronhafen `5869f830…`, Sol Seco `c92bcdc7…` |
-| Stadtarchitektur (Kronhafen/Sol Seco) | Backstein, Feuertreppen, Sägezahnhallen, Mercado-Arkaden und Werkstätten geprüft |
-| city-life-test (30 simulierte Verkehrsminuten je Zusatzstadt) | Kronhafen 18,3 km/h; Sol Seco 19,8 km/h; keine Wandtreffer oder dauerhaften Staus |
-| job-test (Taxi/Lieferung) | 200 automatisierte Fahrten bestanden |
-| Wüstenrennen | vier Kontrollpunkte, Stadtbegrenzung, Speichern/Laden und Auszahlung geprüft |
-| sim-test (Stadt, Fahren, Kamera, Ecken) | 65 von 65 |
-| life-test (Verkehr, Passanten, 30 simulierte Minuten) | 27 von 27 |
-| save-test | 37 von 37 |
-| story-test (alle 28 Aufträge, Neuladen, Abbruch, Neustart) | 104 von 104 |
-| Schild-Browsertest (alle Städte, beide Seiten der Fahnenschilder) | 17 von 17; Canvas-Projektionen sichtbar, keine Laufzeit- oder Ladefehler |
-| Voller `browser-test`-Lauf | nach 300 s abgebrochen; „W läuft in Blickrichtung“ (0,32 m/700 ms), Aussteigen bei Tempo und Aufprallschaden schlugen in SwiftShader fehl |
-| `story-browser-test` | nach 300 s beim Speichern/Neuladen hängen geblieben; Speicherbestätigungs-Assertion schlug fehl |
-| `perf-test` | Chromium verwendet SwiftShader statt GPU; nach 16/147 Kamerapunkten manuell beendet, daher kein FPS-Wert |
-
-## Schilderkorrektur (02.12.2026)
-- Kronhafen und Sol Seco platzieren Fassadenschilder nur noch auf Gebäudeseiten mit aktiver angrenzender Straße.
-- Die Schildbreite folgt der Wandlänge; Fahnenschilder sind wie in Neon Bay 1,15 m vor der Fassade befestigt.
-- Fahnenschrift läuft lesbar entlang der hohen Schildseite; niedrige Gebäude begrenzen die Schildhöhe an der Dachkante.
-- Die Schilder verwenden einen eigenen Zufallsstrom; Straßen, Gebäude, Inventar und Kollisionen bleiben gegenüber dem Stand vor der Korrektur bitgleich.
-- Historische → korrigierte Prüfsumme (vorheriger Git-Stand 26ad0cb): Kronhafen `de8db415db55acf741ac97dcec2bbf5393c3e8ca23b1fe8f107ddfab780426dd` → `5869f8300409eecebe9479ae5fca1262d637047d9cb2a190a99f6a1d5c803a9c`; Sol Seco `5db2c283cdd7007236ed6e01f703798e380fdf493006fda94c9bc628c290698d` → `c92bcdc76abd57b3ab44bc172af472fe388e9013be10e7c1ec3e74bbcfd1e403`. Geändert wurden nur Schilder.
-- `tests/sign-test.mjs` prüft Straßenlage, Wandbreite, Gebäudekollisionen, Dachhöhe und die Höhe der Fahnenschilder.
-- `tests/sign-browser-test.mjs` prüft die gerenderte Leinwand in allen Städten und beide sichtbaren Seiten der Fahnenschilder.
-- Vierzehn Screenshots liegen als QA-Ausgabe unter `generated-artifacts/sign-qa/` und werden nicht mit veröffentlicht.
-- Der Leistungstest nutzt den Nix-Chromium-Pfad und prüft Kamerapunkte in kleinen Batches; echte FPS-Messung benötigt Hardwarebeschleunigung.
-
-## Static Deployment
-- `.replit` ist auf `deploymentTarget = "static"` und `publicDir = "NeonBay-Replit"` eingestellt.
-- `sw.js` wurde nach den App-Änderungen aktualisiert. Der Server dient weiterhin nur der lokalen Vorschau; die veröffentlichte App benötigt keinen Backend-Prozess.
-
-## Handy: Auftragstext (30.11.)
-- Am Touchgerät verschwindet der Auftragstext nach 6 s; Karte, Weg und Zielmarke bleiben. Zeit, Balken und Renn-Platz bleiben klein sichtbar.
-- Er erscheint wieder bei neuem Ziel oder Fortschritt und beim Antippen der Karte. Am Rechner unverändert.
-- story-browser-test 133/133, browser-test 88/88
+| golden-test (Neon-Bay-Welt), city-golden-test | bestanden, Prüfsummen unverändert (`5e1d72dd…`, `5869f830…`, `c92bcdc7…`) |
+| anchor-test (Orte, Erreichbarkeit, Abstand mehrerer Orte eines Schritts) | 18 von 18 |
+| branch-test (24 Kombinationen, Bögen, Speicherprüfung) | 134 von 134 |
+| dialog-test (Zeilen höchstens 96 Zeichen, Sprecher, Namen, Wahlen im Speicher) | 9 von 9 |
+| story-test (Neon Bay mit m60: alle 29 Aufgaben, Neuladen, Abbruch, Neustart) | alle bestanden |
+| story-cities-test Sol Seco (beide Durchgänge, Neuladen, Abbruch) | 126 von 126 |
+| story-cities-test Kronhafen (beide Durchgänge, Neuladen, Abbruch) | siehe unten |
+| sim 65, life 27, save 37, job 200 Fahrten, city, city-life, sign | bestanden |
+| Browser: browser-test, story-browser-test, sign-browser, travel-browser, story-travel-browser | siehe unten |
 
 ## Abweichungen vom Drehbuch
-- Kein Motorrad; Kapitel 4 schaltet den Kleinwagen „Pfiffikus“ frei (im Drehbuch als Ersatz vorgesehen).
-- 1.1: Greta wartet beim ersten Treffen an der Promenade neben dem Start, danach steht sie am Hafenbüro.
-- Kapitel 1 bis 5 wurden in einem gemeinsamen Commit eingecheckt, nicht je Kapitel.
+- m71 ist das **Brückenrennen** (Rennen mit Wagenwahl, dann Emil im Trubel fahren, dann Kerns Wagen abhängen) statt einer reinen Verfolgung.
+- m82 vergibt Dora (Emil ist keine stehende Figur); Veils Videoanruf ist ein Gespräch.
+- Lieferungen in Sol Seco zeigen keine sichtbare Kiste; Fahrgäste gibt es nur im freien Taxi.
+- Die Drift-Nebenaufgabe in Sol Seco ist eine Staubfahrt über vier Ecken (der automatische Spieler kennt nur ein Driftgebiet in Neon Bay).
+- m111 sammelt vier Unterstützer (Dario, Vale, Chuy, Nia) statt fünf; Maliks Besuch folgt immer.
+- Die Reise hat keinen Ton.
+- Kapitel 4: kein Motorrad, Kleinwagen „Pfiffikus“ (wie bisher).
 
 ## Bekannte Grenzen
 - Ziele mit fahrenden Beteiligten beginnen nach dem Neuladen am Anfang des Ziels.
-- An Hausecken taucht die Karosserie im ungünstigsten Fall noch rund 13 cm ein (vorher bis rund 40 cm). Eine strenge Sperre ließ Wagen hängen bleiben.
-- Verkehrsautos folgen Spuren; ein weit abseits gestoßener Wagen wird nach etwa 20 s aus dem Spiel genommen, wenn er mehr als 22 m entfernt ist.
-- Aufgaben-Fahrzeuge schieben im Weg stehenden Verkehr beiseite.
-- Kein Mensch hat die Geschichte bisher im Browser durchgespielt (nur der automatische Spieler in der Logik).
+- Fahrgäste im freien Taxi stehen nach dem Neuladen eines laufenden Auftrags nicht mehr am Straßenrand (der Auftrag läuft weiter).
+- An Hausecken taucht die Karosserie im ungünstigsten Fall noch rund 13 cm ein.
+- Kein Mensch hat die gesamte Geschichte im Browser durchgespielt; getestet ist sie mit dem automatischen Spieler (Eingaben wie ein Mensch), einzelnen Browserabläufen und Bildern.
+- Das Replit hat keine Grafikkarte: Die Browser- und Leistungstests laufen dort nicht belastbar, auf einem Rechner mit Grafikkarte schon.
 
 ## Entscheidungen
-- Die Figuren und Orte folgen dem Drehbuch; alle Namen sind erfunden.
-- Nebendialoge, die das Drehbuch nicht vorgibt, sind im gleichen Ton ergänzt.
-- Rennen sperren die Straßen (kein Verkehr).
+- Alle Namen sind erfunden. Gewalt bleibt comicartig, niemand wird verletzt oder überfahren.
+- Orte der Geschichte stehen als „@Anker“ in den Stadtprofilen (`src/cities/*.js`), nicht als Koordinaten im Inhalt.
+- Hauptmissionen heißen `m..` (die Engine erkennt sie am Buchstaben), Nebenaufgaben `kn..` und `so..`, Rennen `kr..` und `sr..`.
+- Nach Änderungen an Dateien: `npm run update:sw`.

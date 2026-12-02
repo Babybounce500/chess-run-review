@@ -11,5 +11,31 @@ export default [
   { id: 'r5', no: '5', chapter: 5, title: 'Küstenpokal', note: 'Die ganze Stadt, drei Runden', laps: 3, rivals: [13, 14.5, 16, 17.5],
     nodes: [[3, 6], [0, 6], [0, 1], [6, 1], [6, 6], [3, 6]] },
   { id: 'rw', no: 'W', chapter: 3, title: 'Raskos Wette', note: 'Gegen Raskos Fahrer', hidden: true, laps: 1, rivals: [14.5, 12, 11], names: ['Rasko', 'Sirko', 'Plank'],
-    nodes: [[6, 4], [5, 4], [5, 2], [3, 2], [3, 4], [5, 4]] }
+    nodes: [[6, 4], [5, 4], [5, 2], [3, 2], [3, 4], [5, 4]] },
+  // ---------- Kronhafen (Veranstalterin: Dora, Wagenwahl vor dem Start) ----------
+  { id: 'kr1', no: 'kr1', city: 'kronhafen', giver: 'dora', chapter: 6, title: 'Flusslauf', note: 'Am Westufer entlang, Einsteiger', laps: 2, rivals: [11, 12.5, 14], rivalTypes: ['limo', 'kompakt', 'sport'], rental: ['sport', 'limo', null],
+    pre: [['dora', 'Such dir einen Wagen aus. Der Verein stellt ihn.'], { choice: [{ text: 'Brandung GT (schnell)', rental: 'sport', reply: [] }, { text: 'Kontor 300 (stabil)', rental: 'limo', reply: [] }, { text: 'Mein eigener Wagen', rental: null, reply: [] }] }],
+    nodes: [[2, 3], [4, 3], [4, 5], [2, 5], [2, 3]] },
+  { id: 'kr2', no: 'kr2', city: 'kronhafen', giver: 'dora', chapter: 7, title: 'Brückenpokal', note: 'Beide Brücken, Nacht. Saubere Tordurchfahrt: eine Sekunde Zeitbonus', laps: 1, rivals: [11.5, 12.5, 13.5, 14.5], bonus: 1, rivalTypes: ['sport', 'limo', 'kompakt', 'sport'], rental: ['sport', 'limo', null],
+    reward: { money: 0, color: 'kupfer', vehicle: 'limo' },
+    pre: [['dora', 'Brückenpokal. Wer Gold holt, bekommt den Kupferlack und den Taxi-Wagen für immer.'], { choice: [{ text: 'Brandung GT (schnell)', rental: 'sport', reply: [] }, { text: 'Kontor 300 (stabil)', rental: 'limo', reply: [] }, { text: 'Mein eigener Wagen', rental: null, reply: [] }] }],
+    nodes: [[4, 2], [5, 2], [5, 5], [6, 5], [6, 6], [5, 6], [4, 6], [4, 3], [3, 3], [3, 2], [4, 2]] },
+  { id: 'kr3', no: 'kr3', city: 'kronhafen', giver: 'dora', chapter: 8, title: 'Kronenkurs', note: 'Die ganze Stadt im Regen, rutschig', laps: 2, rivals: [12, 13.5, 15], grip: 0.74, rivalTypes: ['sport', 'limo', 'sport'], rental: ['sport', 'limo', null],
+    pre: [['dora', 'Kronenkurs im Regen. Haltung bewahren.'], { choice: [{ text: 'Brandung GT (schnell)', rental: 'sport', reply: [] }, { text: 'Kontor 300 (stabil, ruhig)', rental: 'limo', reply: [] }, { text: 'Mein eigener Wagen', rental: null, reply: [] }] }],
+    nodes: [[1, 3], [7, 3], [7, 6], [1, 6], [1, 3]] },
+  { id: 'krw', no: 'W', city: 'kronhafen', giver: 'dora', chapter: 7, title: 'Brückenrennen der Gelben Linie', note: 'Nachtrennen für Emil', hidden: true, laps: 1, rivals: [13, 12, 11.5], names: ['Moritz', 'Sanne', 'Piet'], rivalTypes: ['sport', 'limo', 'sport'],
+    nodes: [[4, 2], [5, 2], [5, 5], [6, 5], [6, 6], [5, 6], [4, 6], [4, 3], [3, 3], [3, 2], [4, 2]] },
+  // ---------- Sol Seco (Veranstalter: Chuy) ----------
+  { id: 'sr1', no: 'sr1', city: 'solseco', giver: 'chuy', chapter: 9, title: 'Dorfrunde', note: 'Mercado und Stadtrand, Einsteiger', laps: 2, rivals: [11, 12, 13.5], rivalTypes: ['buggy', 'kompakt', 'sport'], rental: ['buggy', 'sport', null],
+    pre: [['chuy', 'Such dir einen Wagen aus. Der Verein stellt ihn.'], { choice: [{ text: 'Strandfloh (leicht)', rental: 'buggy', reply: [] }, { text: 'Brandung GT (schnell)', rental: 'sport', reply: [] }, { text: 'Mein eigener Wagen', rental: null, reply: [] }] }],
+    nodes: [[2, 3], [4, 3], [4, 1], [2, 1], [2, 3]] },
+  { id: 'sr2', no: 'sr2', city: 'solseco', giver: 'chuy', chapter: 10, title: 'Wüstenpokal', note: 'Staubsturm, schlechte Sicht', laps: 2, rivals: [12, 13, 14.5], grip: 0.86, rivalTypes: ['buggy', 'sport', 'buggy'], rental: ['buggy', 'sport', null],
+    reward: { money: 0, vehicle: 'buggy' },
+    pre: [['chuy', 'Wüstenpokal. Wer Gold holt, behält den Strandfloh für die Freie Fahrt.'], { choice: [{ text: 'Strandfloh (leicht)', rental: 'buggy', reply: [] }, { text: 'Brandung GT (schnell)', rental: 'sport', reply: [] }, { text: 'Mein eigener Wagen', rental: null, reply: [] }] }],
+    nodes: [[1, 1], [5, 1], [5, 3], [1, 3], [1, 1]] },
+  { id: 'sr3', no: 'sr3', city: 'solseco', giver: 'chuy', chapter: 11, title: 'Salzpfanne', note: 'Die ganze Karte, drei Runden', laps: 3, rivals: [13, 14.5, 16, 17.5], rivalTypes: ['buggy', 'sport', 'sport', 'buggy'], rental: ['sport', 'buggy', null],
+    pre: [['chuy', 'Salzpfanne. Drei Runden um alles. Gas und Gottvertrauen.'], { choice: [{ text: 'Brandung GT (schnell)', rental: 'sport', reply: [] }, { text: 'Strandfloh (leicht)', rental: 'buggy', reply: [] }, { text: 'Mein eigener Wagen', rental: null, reply: [] }] }],
+    nodes: [[0, 0], [6, 0], [6, 5], [0, 5], [0, 0]] },
+  { id: 'srw', no: 'W', city: 'solseco', giver: 'chuy', chapter: 10, title: 'Mercado-Rennen', note: 'Marlows Fahrer gegen die Genossenschaft', hidden: true, laps: 1, rivals: [13.5, 12.5, 11.5], names: ['Ramiro', 'Luz', 'Beto'], rivalTypes: ['sport', 'buggy', 'sport'],
+    nodes: [[1, 3], [3, 3], [3, 1], [5, 1], [5, 3], [1, 3]] }
 ];

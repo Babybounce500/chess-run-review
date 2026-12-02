@@ -21,6 +21,11 @@ export default {
     mixed: ['#dfbd84', '#c68b5e', '#e1c89c', '#a87450']
   },
   lotMax: { adobe: 48, market: 44, plaza: 44, taller: 62, mixed: 50 },
+  // Benannte Orte für die Geschichte (x, z)
+  anchors: {
+    bus: [-238, 56], brunnen: [-118, 50], taller: [146, -22], station: [44, -210], buero: [-37, -24], damm: [240, -141], mercado: [-37, 56],
+    brunnenA: [-250, -141], brunnenB: [250, 142], brunnenC: [-75, 212], hof1: [-158, 212], hof2: [156, 212], hof3: [250, 46]
+  },
   building(rng, type) {
     if (type === 'market' || type === 'plaza') return {
       floor: 3.7, floors: rng.int(1, 2), style: 1, ground: 4, top: null,
