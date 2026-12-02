@@ -12,20 +12,33 @@ const measure = async (p, ms) => {
   const f = await p.evaluate(() => window.__test.frames()), sorted = f.slice().sort((a, b) => a - b), sum = f.reduce((a, b) => a + b, 0);
   return { frames: f.length, fps: +(1000 * f.length / sum).toFixed(1), p50: +sorted[f.length >> 1].toFixed(1), p95: +sorted[Math.floor(f.length * 0.95)].toFixed(1), p99: +sorted[Math.floor(f.length * 0.99)].toFixed(1), slow: +(f.filter((x) => x > 1000 / 45 + 0.5).length / f.length * 100).toFixed(1) };
 };
-// jede Kreuzung und jede Straßenmitte, vier Blickrichtungen
-const scan = (p) => p.evaluate(async () => {
-  const w = window.__test.world(), spots = [];
-  for (const n of w.roads.nodes) spots.push([n.x, n.z]);
-  for (const s of w.roads.segs) spots.push([(s.ax + s.bx) / 2, (s.az + s.bz) / 2]);
+// Jede Kreuzung und Straßenmitte, vier Blickrichtungen. Kleine Batches halten
+// einzelne CDP-Aufrufe auch auf Replits Software-WebGL unter dem Zeitlimit.
+const scan = async (p) => {
+  const spots = await p.evaluate(() => {
+    const w = window.__test.world(), out = [];
+    for (const n of w.roads.nodes) out.push([n.x, n.z]);
+    for (const s of w.roads.segs) out.push([(s.ax + s.bx) / 2, (s.az + s.bz) / 2]);
+    return out;
+  });
+  const all = [];
+  for (let offset = 0; offset < spots.length; offset += 8) {
+    const batch = spots.slice(offset, offset + 8);
+    const rows = await p.evaluate(async (batch) => {
   const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
   const out = [];
-  for (const [x, z] of spots) for (let k = 0; k < 4; k++) {
+      for (const [x, z] of batch) for (let k = 0; k < 4; k++) {
     const h = k * Math.PI / 2;
     window.__test.set({ mode: 'car', car: { x, z, h, vx: 0, vz: 0, w: 0 }, yaw: h }); await frame(); await frame();
     const v = window.__game.view(); out.push({ x, z, h, calls: v.calls, tris: v.triangles });
   }
-  return out;
-});
+      return out;
+    }, batch);
+    all.push(...rows);
+    console.log(`    Kamerapunkte ${Math.min(offset + batch.length, spots.length)}/${spots.length}`);
+  }
+  return all;
+};
 
 async function run(label, viewport, quality, required) {
   const p = await T.open(viewport, '?test&nosw');
@@ -68,8 +81,13 @@ try {
   await run('Full HD hoch (nur Info)', { width: 1920, height: 1080 }, 'high', false);
   await run('Full HD niedrig (nur Info)', { width: 1920, height: 1080 }, 'low', false);
   // Reserve: ohne Bildratenbegrenzung
-  const puppeteer = require('puppeteer-core');
-  const free = await puppeteer.launch({ executablePath: process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new', args: ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=d3d11', '--disable-frame-rate-limit', '--disable-gpu-vsync'] });
+    const puppeteer = require('puppeteer-core');
+    const executablePath = process.env.CHROME || (process.platform === 'win32'
+      ? 'C:/Program Files/Google/Chrome/Application/chrome.exe'
+      : '/repl/tools/bin/chromium');
+    const freeArgs = ['--no-sandbox', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--disable-frame-rate-limit', '--disable-gpu-vsync'];
+    if (process.platform === 'win32') freeArgs.push('--use-angle=d3d11');
+    const free = await puppeteer.launch({ executablePath, headless: 'new', args: freeArgs });
   try {
     const p = await free.newPage(); await p.setViewport({ width: 1280, height: 720 }); await p.goto(T.base + '?test&nosw', { waitUntil: 'load' }); await p.waitForFunction(() => window.__game); await p.evaluate(() => localStorage.setItem('neonbay_quality', 'high')); await p.reload({ waitUntil: 'load' }); await p.waitForFunction(() => window.__game); await p.click('#btnPlay'); await sleep(1500);
     const s = main.spot; await set(p, { mode: 'car', car: { x: s.x, z: s.z, h: s.h, vx: 0, vz: 0, w: 0 }, yaw: s.h }); await sleep(600);

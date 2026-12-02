@@ -30,10 +30,10 @@ export function sanitizeStory(raw) {
   s.track = QUESTS.some((q) => q.id === r.track) ? r.track : null;
   return s;
 }
-export function sanitizeCarData(raw) {
+export function sanitizeCarData(raw, map = MAP) {
   if (!raw || typeof raw !== 'object') return null;
   const ok = (v) => typeof v === 'number' && Number.isFinite(v);
-  if (!ok(raw.x) || !ok(raw.z) || !ok(raw.h) || Math.abs(raw.x) >= MAP.edge || Math.abs(raw.z) >= MAP.edge) return null;
+  if (!ok(raw.x) || !ok(raw.z) || !ok(raw.h) || Math.abs(raw.x) >= (map?.edge || MAP.edge) || Math.abs(raw.z) >= (map?.edge || MAP.edge)) return null;
   const b = raw.borrowed && typeof raw.borrowed === 'object' ? raw.borrowed : null;
   return {
     x: raw.x, z: raw.z, h: num(raw.h, -10, 10, 0), damage: num(raw.damage, 0, 100, 0),
@@ -44,8 +44,8 @@ export function sanitizeCarData(raw) {
 }
 export function sanitizeSnapshot(world, raw) {
   if (!raw || typeof raw !== 'object') return null;
-  const car = sanitizeCarData(raw.car), p = raw.p;
-  if (!car || !Array.isArray(p) || p.length < 3 || !p.every((v) => typeof v === 'number' && Number.isFinite(v)) || Math.abs(p[0]) >= MAP.edge || Math.abs(p[1]) >= MAP.edge) return null;
+  const edge = world.map?.edge || MAP.edge, car = sanitizeCarData(raw.car, world.map), p = raw.p;
+  if (!car || !Array.isArray(p) || p.length < 3 || !p.every((v) => typeof v === 'number' && Number.isFinite(v)) || Math.abs(p[0]) >= edge || Math.abs(p[1]) >= edge) return null;
   if (carPenetration(world, car.x, car.z, car.h, null, specOf(car)) > 0.05) return null;
-  return { mode: raw.mode === 'car' ? 'car' : 'foot', p: p.slice(0, 3), car, stash: sanitizeCarData(raw.stash) };
+  return { mode: raw.mode === 'car' ? 'car' : 'foot', p: p.slice(0, 3), car, stash: sanitizeCarData(raw.stash, world.map) };
 }

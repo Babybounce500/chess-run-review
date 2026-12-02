@@ -15,26 +15,34 @@ function positions(rng, from, to, n) {
 }
 
 /* ---------- Straßennetz ---------- */
-function buildRoads(rng) {
-  const vx = positions(rng, CITY.vFrom, CITY.vTo, CITY.vRoads), hz = positions(rng, CITY.hFrom, CITY.hTo, CITY.hRoads);
+function buildRoads(rng, C = CITY, profile = null) {
+  const vx = positions(rng, C.vFrom, C.vTo, C.vRoads), hz = positions(rng, C.hFrom, C.hTo, C.hRoads);
   const avenue = Math.floor(vx.length / 2) - 1;
-  const vw = vx.map((_, i) => (i === avenue ? CITY.avenue : CITY.road));
-  const hw = hz.map((_, j) => (j === hz.length - 1 ? CITY.beachRoad : CITY.road));
+  const vw = vx.map((_, i) => (i === avenue ? C.avenue : C.road));
+  const hw = hz.map((_, j) => (j === hz.length - 1 ? C.beachRoad : C.road));
   const nodes = [];
   for (let j = 0; j < hz.length; j++) for (let i = 0; i < vx.length; i++) nodes.push({ i, j, x: vx[i], z: hz[j] });
   const id = (i, j) => j * vx.length + i;
   const segs = [];
-  for (let j = 0; j < hz.length; j++) for (let i = 0; i < vx.length - 1; i++) segs.push({ dir: 'h', i, j, a: id(i, j), b: id(i + 1, j), w: hw[j] });
-  for (let j = 0; j < hz.length - 1; j++) for (let i = 0; i < vx.length; i++) segs.push({ dir: 'v', i, j, a: id(i, j), b: id(i, j + 1), w: vw[i] });
+  for (let j = 0; j < hz.length; j++) for (let i = 0; i < vx.length - 1; i++) {
+    const s = { dir: 'h', i, j, a: id(i, j), b: id(i + 1, j), w: hw[j] }, A = nodes[s.a], B = nodes[s.b];
+    if (!profile?.skipRoadSegment?.({ dir: s.dir, i, j, ax: A.x, bx: B.x, az: A.z, bz: B.z })) segs.push(s);
+  }
+  for (let j = 0; j < hz.length - 1; j++) for (let i = 0; i < vx.length; i++) {
+    const s = { dir: 'v', i, j, a: id(i, j), b: id(i, j + 1), w: vw[i] }, A = nodes[s.a], B = nodes[s.b];
+    if (!profile?.skipRoadSegment?.({ dir: s.dir, i, j, ax: A.x, bx: B.x, az: A.z, bz: B.z })) segs.push(s);
+  }
 
   // Einige innere Abschnitte entfernen (größere Blöcke), ohne das Netz zu zerschneiden
   const used = new Set(), removed = [];
   const inner = segs.filter((s) => (s.dir === 'h' ? s.j > 0 && s.j < hz.length - 1 : s.i > 0 && s.i < vx.length - 1 && s.i !== avenue));
   const degree = (n) => segs.filter((s) => !s.gone && (s.a === n || s.b === n)).length;
   const connected = () => {
-    const seen = new Set([0]), todo = [0];
+    const active = new Set(); for (const s of segs) if (!s.gone) active.add(s.a), active.add(s.b);
+    if (!active.size) return true;
+    const root = active.has(0) ? 0 : active.values().next().value, seen = new Set([root]), todo = [root];
     while (todo.length) { const n = todo.pop(); for (const s of segs) { if (s.gone) continue; const m = s.a === n ? s.b : s.b === n ? s.a : -1; if (m >= 0 && !seen.has(m)) { seen.add(m); todo.push(m); } } }
-    return seen.size === nodes.length;
+    return seen.size === active.size;
   };
   for (let tries = 0; tries < 400 && removed.length < CITY.merges && inner.length; tries++) {
     const s = rng.pick(inner); if (s.gone) continue;
@@ -45,15 +53,22 @@ function buildRoads(rng) {
     cells.forEach((c) => used.add(c)); removed.push({ seg: s, cells });
   }
   const live = segs.filter((s) => !s.gone);
+  let routeNodes = nodes;
+  if (profile?.map?.river) {
+    const active = new Set(); for (const s of live) active.add(s.a), active.add(s.b);
+    routeNodes = nodes.filter((_, i) => active.has(i));
+    const remap = new Map(); routeNodes.forEach((n, i) => remap.set(n.j * vx.length + n.i, i));
+    for (const s of live) s.a = remap.get(s.a), s.b = remap.get(s.b);
+  }
   for (const s of live) {
-    const A = nodes[s.a], B = nodes[s.b]; s.ax = A.x; s.az = A.z; s.bx = B.x; s.bz = B.z;
+    const A = routeNodes[s.a], B = routeNodes[s.b]; s.ax = A.x; s.az = A.z; s.bx = B.x; s.bz = B.z;
     s.rect = s.dir === 'h' ? { x0: A.x, x1: B.x, z0: A.z - s.w / 2, z1: A.z + s.w / 2 } : { x0: A.x - s.w / 2, x1: A.x + s.w / 2, z0: A.z, z1: B.z };
   }
-  return { vx, hz, vw, hw, avenue, nodes, segs: live, removed };
+  return { vx, hz, vw, hw, avenue, nodes: routeNodes, segs: live, removed };
 }
 
 /* ---------- Blöcke ---------- */
-function buildBlocks(rng, R) {
+function buildBlocks(rng, R, C = CITY, profile = null) {
   const { vx, hz, vw, hw } = R;
   const cell = (i, j) => ({ x0: vx[i] + vw[i] / 2, x1: vx[i + 1] - vw[i + 1] / 2, z0: hz[j] + hw[j] / 2, z1: hz[j + 1] - hw[j + 1] / 2 });
   const blocks = [], merged = new Map();
@@ -68,16 +83,20 @@ function buildBlocks(rng, R) {
       big = true;
     } else done.add(key);
     const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
-    let type = 'mixed';
-    if (cj === hz.length - 2) type = cx > 120 ? 'warehouse' : 'shore';
-    else if (Math.abs(cx + 20) < 125 && cz < -80) type = 'towers';
-    else if (cx < -110) type = 'old';
-    else if (cx > 140 && cz > -40) type = 'warehouse';
+    const area = { ...r, big, i, j, cj, cx, cz };
+    let type = profile?.district ? profile.district(area) : 'mixed';
+    if (!profile?.district) {
+      if (cj === hz.length - 2) type = cx > 120 ? 'warehouse' : 'shore';
+      else if (Math.abs(cx + 20) < 125 && cz < -80) type = 'towers';
+      else if (cx < -110) type = 'old';
+      else if (cx > 140 && cz > -40) type = 'warehouse';
+    }
     blocks.push({ ...r, type, big });
   }
   // Je zwei Plätze und Parkplätze
   const free = blocks.filter((b) => b.type === 'mixed' || b.type === 'old');
-  for (const t of ['plaza', 'parking', 'plaza', 'parking']) { if (!free.length) break; const k = Math.floor(rng() * free.length); free.splice(k, 1)[0].type = t; }
+  const spaces = profile?.publicSpaces || ['plaza', 'parking', 'plaza', 'parking'];
+  for (const t of spaces) { if (!free.length) break; const k = Math.floor(rng() * free.length); free.splice(k, 1)[0].type = t; }
   return blocks;
 }
 
@@ -89,8 +108,15 @@ const PALETTES = {
   warehouse: ['#b86f55', '#8d97a3', '#a89a86', '#6f8f94'],
   mixed: ['#e9d3bd', '#c8d5d2', '#f1b99a', '#bfa6c4', '#d6c08f', '#a8c0d8']
 };
-function makeBuilding(rng, r, type) {
-  const b = { x0: r.x0, x1: r.x1, z0: r.z0, z1: r.z1, type, color: rng.pick(PALETTES[type] || PALETTES.mixed), floor: 3.2, floors: 3, style: 1, ground: rng.chance(0.5) ? 4 : 5, roof: rng.int(0, 999999), top: null };
+function makeBuilding(rng, r, type, profile = null) {
+  const palettes = profile?.palettes || PALETTES;
+  const b = { x0: r.x0, x1: r.x1, z0: r.z0, z1: r.z1, type, color: rng.pick(palettes[type] || palettes.mixed || PALETTES.mixed), floor: 3.2, floors: 3, style: 1, ground: rng.chance(0.5) ? 4 : 5, roof: rng.int(0, 999999), top: null };
+  if (profile?.building) {
+    Object.assign(b, profile.building(rng, type));
+    b.base = b.floors * b.floor;
+    b.h = b.base + (b.top ? b.top.floors * b.floor : 0);
+    return b;
+  }
   if (type === 'towers') { b.floors = rng.int(9, 22); b.style = rng.pick([0, 0, 7, 2]); if (rng.chance(0.4)) b.top = { inset: rng.range(2, 4), floors: rng.int(2, 6) }; }
   else if (type === 'old') { b.floors = rng.int(2, 5); b.style = rng.pick([1, 1, 2]); }
   else if (type === 'shore') { b.floors = rng.int(2, 4); b.style = rng.pick([1, 2, 2, 7]); }
@@ -100,21 +126,224 @@ function makeBuilding(rng, r, type) {
   b.h = b.base + (b.top ? b.top.floors * b.floor : 0);
   return b;
 }
-function fillLots(rng, r, type, out, root = r) {
+function fillLots(rng, r, type, out, root = r, profile = null) {
   const w = r.x1 - r.x0, d = r.z1 - r.z0;
-  const max = type === 'towers' ? 34 : type === 'old' ? 22 : type === 'warehouse' ? 40 : 28;
-  if (w <= max && d <= max) { out.push(makeBuilding(rng, r, type)); return; }
+  const max = profile?.lotMax?.[type] ?? (type === 'towers' ? 34 : type === 'old' ? 22 : type === 'warehouse' ? 40 : 28);
+  if (w <= max && d <= max) { out.push(makeBuilding(rng, r, type, profile)); return; }
   const alongX = w >= d, len = alongX ? w : d;
   // Gassen nur dort, wo sie mindestens an einem Ende auf den Gehweg münden (sonst entstünden abgeschlossene Höfe)
   const open = alongX ? r.z0 === root.z0 || r.z1 === root.z1 : r.x0 === root.x0 || r.x1 === root.x1;
-  const gap = open && len > 2 * 14 + CITY.alley && rng.chance(type === 'warehouse' ? 0.7 : 0.35) ? CITY.alley : 0;
+  const alley = profile?.roads?.alley ?? CITY.alley;
+  const gap = open && len > 2 * 14 + alley && alley > 0 && rng.chance(type === 'warehouse' ? 0.7 : 0.35) ? alley : 0;
   const cut = (alongX ? r.x0 : r.z0) + Math.round((len - gap) * rng.range(0.42, 0.58) * 10) / 10;
-  if (alongX) { fillLots(rng, { ...r, x1: cut }, type, out, root); fillLots(rng, { ...r, x0: cut + gap }, type, out, root); }
-  else { fillLots(rng, { ...r, z1: cut }, type, out, root); fillLots(rng, { ...r, z0: cut + gap }, type, out, root); }
+  if (alongX) { fillLots(rng, { ...r, x1: cut }, type, out, root, profile); fillLots(rng, { ...r, x0: cut + gap }, type, out, root, profile); }
+  else { fillLots(rng, { ...r, z1: cut }, type, out, root, profile); fillLots(rng, { ...r, z0: cut + gap }, type, out, root, profile); }
+}
+
+function streetFacingWalls(building, block, roads) {
+  const EPS = 0.05, inner = block.inner, walls = [];
+  const add = (axis, normal, fixed, start, end, dir, index) => {
+    if (index < 0) return;
+    const segments = roads.segs.filter((s) => s.dir === dir && (dir === 'v' ? s.i : s.j) === index);
+    for (const s of segments) {
+      const a = dir === 'v' ? Math.min(s.az, s.bz) : Math.min(s.ax, s.bx);
+      const b = dir === 'v' ? Math.max(s.az, s.bz) : Math.max(s.ax, s.bx);
+      const lo = Math.max(start, a), hi = Math.min(end, b);
+      if (hi - lo >= 5) walls.push({ axis, normal, fixed, start: lo, end: hi });
+    }
+  };
+
+  if (Math.abs(building.x0 - inner.x0) < EPS) {
+    const i = roads.vx.findIndex((x, k) => Math.abs(x + roads.vw[k] / 2 - block.x0) < EPS);
+    add('x', -1, building.x0, building.z0, building.z1, 'v', i);
+  }
+  if (Math.abs(building.x1 - inner.x1) < EPS) {
+    const i = roads.vx.findIndex((x, k) => Math.abs(x - roads.vw[k] / 2 - block.x1) < EPS);
+    add('x', 1, building.x1, building.z0, building.z1, 'v', i);
+  }
+  if (Math.abs(building.z0 - inner.z0) < EPS) {
+    const j = roads.hz.findIndex((z, k) => Math.abs(z + roads.hw[k] / 2 - block.z0) < EPS);
+    add('z', -1, building.z0, building.x0, building.x1, 'h', j);
+  }
+  if (Math.abs(building.z1 - inner.z1) < EPS) {
+    const j = roads.hz.findIndex((z, k) => Math.abs(z - roads.hw[k] / 2 - block.z1) < EPS);
+    add('z', 1, building.z1, building.x0, building.x1, 'h', j);
+  }
+  return walls;
+}
+
+function consumeLegacyFacadeSignRandomness(rng, building, profile, signChance) {
+  if (building.x1 - building.x0 <= 10 || !rng.chance(signChance)) return;
+  // Keep the old world-generation stream intact: before the sign fix, these
+  // draws happened between one block's buildings and the next block's lots.
+  rng.chance(0.5);
+  rng.int(0, profile.signs.length - 1);
+  if (profile.id === 'kronhafen' && !building.shopfront) rng.chance(0.45);
+  rng.range(building.z0 + 2, building.z1 - 2);
+}
+
+/* ---------- Profilwelten ---------- */
+function createProfileWorld(profile) {
+  if (profile.id === 'neonbay') {
+    const world = createWorld(profile.seed);
+    Object.defineProperties(world, {
+      city: { value: profile.id, enumerable: false },
+      map: { value: profile.map, enumerable: false },
+      profile: { value: profile, enumerable: false }
+    });
+    return world;
+  }
+  const seed = profile.seed >>> 0, rng = createRng(seed), signRng = createRng(seed ^ 0x5349474e), C = profile.roads, map = profile.map;
+  const roads = buildRoads(rng, C, profile), blocks = buildBlocks(rng, roads, C, profile);
+  const world = { seed, roads, blocks, buildings: [], props: [], containers: [], signs: [], parked: [], water: [], parks: [], bridges: [], bounds: [], colliders: [], spawn: null, bays: [], crane: null, traffic: profile.traffic || null };
+  Object.defineProperties(world, {
+    city: { value: profile.id, enumerable: false },
+    map: { value: map, enumerable: false },
+    profile: { value: profile, enumerable: false }
+  });
+  const rect = (kind, x0, z0, x1, z1, h, occlude) => world.colliders.push({ t: 0, kind, x0, z0, x1, z1, h, occlude: !!occlude });
+  const circ = (kind, x, z, r, h) => world.colliders.push({ t: 1, kind, x, z, r, h });
+  const prop = (kind, x, z, rot = 0, s = 1) => {
+    world.props.push({ kind, x, z, rot, s });
+    if (kind === 'lamp') circ('lamp', x, z, 0.22, 6);
+    else if (kind === 'bench') rect('bench', x - 1.1, z - 0.4, x + 1.1, z + 0.4, 0.9);
+    else if (kind === 'planter') circ('planter', x, z, 0.8, 0.9);
+    else if (kind === 'tree') circ('tree', x, z, 0.4, 7);
+    else if (kind === 'cactus') circ('cactus', x, z, 0.5, 4);
+    else if (kind === 'palm') circ('palm', x, z, 0.35, 7);
+    else if (kind === 'watertower') circ('watertower', x, z, 1.7, 7);
+  };
+  const E = map.edge;
+  for (const b of [[-E - 3, -E - 3, -E, E + 3], [E, -E - 3, E + 3, E + 3], [-E, -E - 3, E, -E], [-E, E, E, E + 3]]) {
+    world.bounds.push({ x0: b[0], z0: b[1], x1: b[2], z1: b[3] });
+    rect('edge', ...b, 1.4);
+  }
+  if (map.river) {
+    const river = map.river, bridges = map.bridgeRows.map((j) => [roads.hz[j] - roads.hw[j] / 2, roads.hz[j] + roads.hw[j] / 2]).sort((a, b) => a[0] - b[0]);
+    let z = river.z0;
+    for (const [a, b] of bridges) {
+      if (a > z) { world.water.push({ x0: river.x0, x1: river.x1, z0: z, z1: a }); rect('water', river.x0, z, river.x1, a, 0.9); }
+      z = Math.max(z, b);
+    }
+    if (z < river.z1) { world.water.push({ x0: river.x0, x1: river.x1, z0: z, z1: river.z1 }); rect('water', river.x0, z, river.x1, river.z1, 0.9); }
+    for (const s of roads.segs) if (s.dir === 'h' && map.bridgeRows.includes(s.j) && s.ax < river.x0 && s.bx > river.x1) {
+      world.bridges.push({ x0: river.x0, x1: river.x1, z: s.az, width: s.w });
+      const edge = s.w / 2 + 0.05;
+      rect('bridgeRail', river.x0, s.az - edge, river.x1, s.az - edge + 0.34, 1.2);
+      rect('bridgeRail', river.x0, s.az + edge - 0.34, river.x1, s.az + edge, 1.2);
+    }
+  }
+
+  for (const bl of blocks) {
+    const S = C.sidewalk, inner = { x0: bl.x0 + S, x1: bl.x1 - S, z0: bl.z0 + S, z1: bl.z1 - S };
+    bl.inner = inner;
+    const cx = (inner.x0 + inner.x1) / 2, cz = (inner.z0 + inner.z1) / 2;
+    if (bl.type === 'river') continue;
+    if (bl.type === 'park') {
+      const park = { inner, paths: [
+        { x0: inner.x0 + 2, z0: cz - 1.7, x1: inner.x1 - 2, z1: cz + 1.7 },
+        { x0: cx - 1.7, z0: inner.z0 + 2, x1: cx + 1.7, z1: inner.z1 - 2 }
+      ], lake: null };
+      if (profile.kind === 'river' && inner.x1 - inner.x0 > 30 && inner.z1 - inner.z0 > 24) {
+        park.lake = { x0: inner.x1 - 12, x1: inner.x1 - 3, z0: inner.z1 - 10, z1: inner.z1 - 3 };
+        world.water.push(park.lake); rect('parkWater', park.lake.x0, park.lake.z0, park.lake.x1, park.lake.z1, 0.9);
+      }
+      world.parks.push(park);
+      for (let x = inner.x0 + 8; x < inner.x1 - 6; x += 14) {
+        for (let z = inner.z0 + 8; z < inner.z1 - 6; z += 14) {
+          const onPath = park.paths.some((p) => x >= p.x0 - 2 && x <= p.x1 + 2 && z >= p.z0 - 2 && z <= p.z1 + 2);
+          const inLake = park.lake && x >= park.lake.x0 - 4 && x <= park.lake.x1 + 4 && z >= park.lake.z0 - 4 && z <= park.lake.z1 + 4;
+          if (!onPath && !inLake) {
+            const kind = profile.kind === 'desert' ? (rng.chance(0.24) ? 'palm' : 'cactus') : 'tree';
+            prop(kind, x, z, rng.range(0, Math.PI * 2), rng.range(0.8, 1.15));
+          }
+          if (Math.abs(x - cx) < 3 || Math.abs(z - cz) < 3) prop('bench', x + 3, z + 3);
+        }
+      }
+      if (profile.kind === 'desert' && rng.chance(0.55)) prop('watertower', cx + rng.range(-7, 7), cz + rng.range(-7, 7), 0, rng.range(0.9, 1.15));
+      continue;
+    }
+    if (bl.type === 'parking') {
+      const rows = Math.max(1, Math.floor((inner.z1 - inner.z0 - 5) / 13) + 1);
+      for (let k = 0; k < rows; k++) {
+        const z = rows > 1 ? inner.z0 + 3 + k * (inner.z1 - inner.z0 - 6) / (rows - 1) : cz;
+        for (let x = inner.x0 + 2.5; x <= inner.x1 - 2.5; x += 3.4) world.bays.push({ x, z });
+      }
+    } else {
+        const list = [];
+      fillLots(rng, inner, bl.type, list, inner, profile);
+      for (const b of list) {
+        world.buildings.push(b);
+        rect('building', b.x0, b.z0, b.x1, b.z1, b.h, true);
+        const middle = (b.x0 + b.x1) / 2, central = profile.id === 'kronhafen' && Math.abs(middle) < 100 && Math.abs((b.z0 + b.z1) / 2) < 100;
+        const signChance = profile.kind === 'desert' ? (b.shopfront ? 0.72 : 0.07) : central ? 0.9 : b.shopfront ? 0.5 : 0.16;
+        consumeLegacyFacadeSignRandomness(rng, b, profile, signChance);
+        const walls = streetFacingWalls(b, bl, roads);
+        if (walls.length && signRng.chance(signChance)) {
+          const blade = profile.id === 'kronhafen' && (b.shopfront || signRng.chance(0.45));
+          const wall = signRng.pick(walls), length = wall.end - wall.start;
+          const w = blade ? 1.9 : Math.min(8, length - 1);
+          const margin = blade ? 0.5 : w / 2 + 0.5;
+          const along = signRng.range(wall.start + margin, wall.end - margin);
+          const offset = blade ? 1.15 : 0.18, name = signRng.int(0, profile.signs.length - 1);
+          const hgt = blade ? Math.min(5.4, b.h - 2.5) : Math.min(w / 4, b.h - 2.5);
+          const y = blade
+            ? Math.min(6.8, b.h - hgt / 2 - 0.1)
+            : Math.min(8, b.floor + 0.5, b.h - hgt / 2 - 0.1);
+          world.signs.push({
+            x: wall.axis === 'x' ? wall.fixed + wall.normal * offset : along,
+            z: wall.axis === 'z' ? wall.fixed + wall.normal * offset : along,
+            y, w, hgt,
+            nx: wall.axis === 'x' ? wall.normal : 0,
+            nz: wall.axis === 'z' ? wall.normal : 0,
+            name, blade
+          });
+        }
+      }
+    }
+  const lenX = bl.x1 - bl.x0, lenZ = bl.z1 - bl.z0;
+    for (let z = bl.z0 + 9; z < bl.z1 - 6; z += 30) {
+      prop('lamp', bl.x0 + 1.1, z, -Math.PI / 2);
+      prop('lamp', bl.x1 - 1.1, z, Math.PI / 2);
+    }
+    for (let x = bl.x0 + 9; x < bl.x1 - 6; x += 30) {
+      prop('lamp', x, bl.z0 + 1.1, Math.PI);
+      prop('lamp', x, bl.z1 - 1.1, 0);
+    }
+    if (profile.kind === 'desert' && bl.type !== 'park' && bl.type !== 'river' && rng.chance(0.48)) {
+      const x = bl.x0 + 2.4, z = bl.z0 + 2.4;
+      world.signs.push({ x, z, y: 6.4, w: 4.8, hgt: 1.6, nx: 0, nz: 1, name: rng.int(0, profile.signs.length - 1), blade: true, mast: true });
+      circ('signpost', x, z, 0.2, 6);
+    }
+  if (profile.kind === 'desert' && bl.type !== 'river') {
+    for (let x = bl.x0 + 18; x < bl.x1 - 12; x += 34) if (rng.chance(0.6)) prop('palm', x, bl.z0 + 2.4, rng.range(0, Math.PI * 2), rng.range(0.85, 1.2));
+    if ((bl.type === 'docks' || bl.type === 'taller') && rng.chance(0.22)) prop('watertower', cx, cz, 0, rng.range(0.9, 1.15));
+  }
+    if (bl.type === 'plaza' || profile.kind === 'desert' && rng.chance(0.18)) {
+      for (const [dx, dz] of [[-5, 0], [5, 0], [0, -5], [0, 5]]) if (Math.abs(dx) < lenX / 2 - 3 && Math.abs(dz) < lenZ / 2 - 3) prop('bench', cx + dx, cz + dz);
+    }
+  }
+  const sx = roads.vx[Math.floor(roads.vx.length / 2) + (roads.vx.length > 7 ? 1 : 0)] ?? roads.vx[0];
+  const sz = roads.hz[0] + roads.hw[0] / 2 + 2.5;
+  world.spawn = profile.spawn ? profile.spawn(roads) : { car: { x: sx, z: roads.hz[0], h: Math.PI / 2 }, player: { x: sx - 4.2, z: sz, h: Math.PI / 2 } };
+  buildGrid(world);
+  const clearOfParked = (x, z) => world.parked.every((p) => Math.hypot(p.x - x, p.z - z) > 8) && Math.hypot(world.spawn.car.x - x, world.spawn.car.z - z) > 22;
+  for (let tries = 0; tries < 1800 && world.parked.length < C.curbCars; tries++) {
+    const s = rng.pick(roads.segs), len = s.dir === 'h' ? s.bx - s.ax : s.bz - s.az;
+    if (len < 36) continue;
+    const t = rng.range(16, len - 16), side = rng.chance(0.5) ? 1 : -1, off = side * (s.w / 2 + 1.1);
+    const x = s.dir === 'h' ? s.ax + t : s.ax + off, z = s.dir === 'h' ? s.az + off : s.az + t;
+    if (!clearOfParked(x, z) || !isFree(world, x, z, CAR.radius)) continue;
+    world.parked.push({ x, z, h: s.dir === 'h' ? (side > 0 ? Math.PI / 2 : -Math.PI / 2) : (side > 0 ? Math.PI : 0), color: rng.int(0, 7) });
+  }
+  buildGrid(world);
+  return world;
 }
 
 /* ---------- Welt ---------- */
-export function createWorld(seed) {
+export function createWorld(seedOrProfile) {
+  if (seedOrProfile && typeof seedOrProfile === 'object') return createProfileWorld(seedOrProfile);
+  const seed = seedOrProfile;
   const rng = createRng(seed);
   const roads = buildRoads(rng), blocks = buildBlocks(rng, roads);
   const world = { seed: seed >>> 0, roads, blocks, buildings: [], props: [], containers: [], signs: [], parked: [], water: [], bounds: [], colliders: [], spawn: null, bays: [] };
@@ -259,7 +488,7 @@ function buildGrid(world) {
     for (let j = cellIndex(z0); j <= cellIndex(z1); j++) for (let i = cellIndex(x0); i <= cellIndex(x1); i++) grid[j * GRID_N + i].push(k);
     c.stamp = 0;
   });
-  Object.defineProperty(world, 'grid', { value: grid, enumerable: false });
+  Object.defineProperty(world, 'grid', { value: grid, enumerable: false, writable: true, configurable: true });
   world.stamp = 0;
 }
 export function forColliders(world, x0, z0, x1, z1, fn) {

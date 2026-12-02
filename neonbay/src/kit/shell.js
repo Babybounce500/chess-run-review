@@ -19,9 +19,10 @@ export function createShell(cfg) {
     <p id="toast" hidden role="status"></p>
   </div>
   <section id="menu" class="sheet"><div class="card">
-    <h1><span>NEON</span><em>BAY</em></h1><p class="sub">Eine Küstenstadt im Abendlicht. Fahren, laufen, entdecken.</p>
+    <h1><span>${cfg.titleTop || 'NEON'}</span><em>${cfg.titleBottom || 'BAY'}</em></h1><p class="sub">${cfg.subtitle || 'Eine Küstenstadt im Abendlicht. Fahren, laufen, entdecken.'}</p>
     <button id="btnPlay" class="primary" type="button">Losfahren</button>
     <button id="btnNew" class="ghost" type="button" hidden>Neu beginnen</button>
+    <button id="btnCities" class="ghost" type="button">Stadt und Fähre</button>
     <button id="btnSlots" class="ghost" type="button">Spielstände</button>
     <div class="settings"><button class="setSound" type="button"></button><button class="setEngine" type="button"></button><button class="setQuality" type="button"></button></div>
     <details><summary>So wird gespielt</summary><div class="help"></div></details>
@@ -30,7 +31,7 @@ export function createShell(cfg) {
   <section id="pause" class="sheet dim" hidden><div class="card">
     <h2>Pause</h2>
     <button id="btnResume" class="primary" type="button">Weiter</button>
-    <div class="menu2"><button id="btnTasks" type="button">Aufgaben</button><button id="btnSave" type="button">Spielstand speichern</button><button id="btnGarage" type="button">Fahrzeug und Lack</button><button id="btnSlots2" type="button">Spielstände</button></div>
+    <div class="menu2"><button id="btnTasks" type="button">Aufgaben</button><button id="btnJobs" type="button">Aufträge und Rennen</button><button id="btnCities2" type="button">Mit der Fähre</button><button id="btnTheme" type="button">Tageszeit</button><button id="btnSave" type="button">Spielstand speichern</button><button id="btnGarage" type="button">Fahrzeug und Lack</button><button id="btnSlots2" type="button">Spielstände</button></div>
     <p id="saveNote" class="note" role="status" hidden></p>
     <button id="btnRecover" class="friend" type="button">Auto herholen und reparieren</button>
     <div class="settings"><button class="setSound" type="button"></button><button class="setEngine" type="button"></button><button class="setQuality" type="button"></button></div>
@@ -94,6 +95,9 @@ export function createShell(cfg) {
   addEventListener('pointerdown', () => document.body.classList.remove('padnav'), true);
 
   $('btnPlay').onclick = () => play(false);
+  $('btnCities').onclick = $('btnCities2').onclick = () => cfg.onCities && cfg.onCities();
+  $('btnJobs').onclick = () => cfg.onJobs && cfg.onJobs();
+  $('btnTheme').onclick = () => cfg.onTheme && cfg.onTheme();
   $('btnSlots').onclick = () => cfg.onSlots(); $('btnSlots2').onclick = () => cfg.onSlots();
   $('btnTasks').onclick = () => cfg.onTasks(); $('btnGarage').onclick = () => cfg.onGarage();
   $('btnSave').onclick = () => { const ok = cfg.onSave(); const n = $('saveNote'); n.textContent = ok ? 'Gespeichert.' : 'Nicht gespeichert: Der Gerätespeicher ist voll oder gesperrt.'; n.dataset.ok = ok ? '1' : ''; n.hidden = false; clearTimeout(nav.t); nav.t = setTimeout(() => { n.hidden = true; }, 4000); };

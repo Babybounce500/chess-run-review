@@ -30,10 +30,14 @@ export const THEMES = {
   blue: { fog: 0x5d6fae, horizon: [0.36, 0.44, 0.68], low: [0.46, 0.5, 0.78], mid: [0.25, 0.3, 0.6], high: [0.07, 0.09, 0.27], glow: [0.7, 0.5, 0.6], disk: 0, clouds: 0.5, sky: 0x9db4ff, ground: 0x4a4468, hemi: 1.75, sun: 0x9fb4ff, power: 1.3, rain: 0, view: 1 },
   night: { fog: 0x2a1650, horizon: [0.23, 0.1, 0.36], low: [0.4, 0.12, 0.45], mid: [0.12, 0.06, 0.28], high: [0.03, 0.02, 0.1], glow: [0.9, 0.2, 0.7], disk: 0, clouds: 0.25, sky: 0x8a6ae0, ground: 0x6a2a58, hemi: 1.55, sun: 0xb06aff, power: 1.0, rain: 0, view: 0.95 },
   rain: { fog: 0x6a7084, horizon: [0.42, 0.44, 0.52], low: [0.45, 0.47, 0.56], mid: [0.32, 0.34, 0.43], high: [0.17, 0.19, 0.27], glow: [0.3, 0.3, 0.35], disk: 0, clouds: 2, sky: 0xaab4cc, ground: 0x4c4850, hemi: 1.7, sun: 0xb4bccc, power: 0.9, rain: 0.6, view: 0.82 },
-  storm: { fog: 0x2e3346, horizon: [0.18, 0.2, 0.28], low: [0.22, 0.23, 0.33], mid: [0.12, 0.13, 0.21], high: [0.04, 0.05, 0.1], glow: [0.15, 0.15, 0.25], disk: 0, clouds: 2, sky: 0x8090b4, ground: 0x34303c, hemi: 1.35, sun: 0x8890b0, power: 0.6, rain: 1, view: 0.72 }
+  storm: { fog: 0x2e3346, horizon: [0.18, 0.2, 0.28], low: [0.22, 0.23, 0.33], mid: [0.12, 0.13, 0.21], high: [0.04, 0.05, 0.1], glow: [0.15, 0.15, 0.25], disk: 0, clouds: 2, sky: 0x8090b4, ground: 0x34303c, hemi: 1.35, sun: 0x8890b0, power: 0.6, rain: 1, view: 0.72 },
+  overcast: { fog: 0x78818a, horizon: [0.58, 0.62, 0.65], low: [0.62, 0.66, 0.69], mid: [0.38, 0.44, 0.50], high: [0.14, 0.18, 0.25], glow: [0.30, 0.34, 0.38], disk: 0, clouds: 2, sky: 0xb8c2c8, ground: 0x6c6d70, hemi: 1.7, sun: 0xc4c8cc, power: 1.15, rain: 0, view: 0.88 },
+  citynight: { fog: 0x302a3a, horizon: [0.43, 0.29, 0.34], low: [0.35, 0.24, 0.35], mid: [0.17, 0.16, 0.28], high: [0.045, 0.06, 0.15], glow: [1, 0.47, 0.2], disk: 0, clouds: 0.45, sky: 0xa98b9c, ground: 0x342d35, hemi: 1.4, sun: 0xff9a55, power: 1.05, rain: 0, view: 0.9 },
+  noon: { fog: 0xc8aa78, horizon: [0.88, 0.73, 0.48], low: [0.94, 0.78, 0.5], mid: [0.62, 0.49, 0.34], high: [0.18, 0.25, 0.39], glow: [1, 0.72, 0.34], disk: 1, clouds: 0.35, sky: 0xf1d9a0, ground: 0x9d7445, hemi: 2.15, sun: 0xffd68a, power: 2.7, rain: 0, view: 1.08 },
+  desertnight: { fog: 0x241b30, horizon: [0.36, 0.20, 0.28], low: [0.44, 0.24, 0.28], mid: [0.20, 0.12, 0.25], high: [0.04, 0.05, 0.13], glow: [0.8, 0.36, 0.2], disk: 0, clouds: 0.25, sky: 0x80638c, ground: 0x564047, hemi: 1.25, sun: 0xb27a64, power: 0.75, rain: 0, view: 0.92 }
 };
 
-export function createEnvironment(scene) {
+export function createEnvironment(scene, world = null) {
   scene.fog = new THREE.Fog(FOG, 80, 300);
   scene.background = new THREE.Color(FOG);
   const hemi = new THREE.HemisphereLight(0xc9b8ff, 0x9a6a60, 1.9); scene.add(hemi);
@@ -66,10 +70,17 @@ export function createEnvironment(scene) {
         gl_FragColor = vec4(mix(c, fogColor, smoothstep(near * 1.5, far * 1.5, d)), 1.0);
       }`
   });
-  const plane = (x0, z0, x1, z1) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2), waterMat); m.position.set((x0 + x1) / 2, -0.7, (z0 + z1) / 2); scene.add(m); return m; };
+  const plane = (x0, z0, x1, z1, y = -0.7) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2), waterMat); m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); scene.add(m); return m; };
   // zwei Flächen: offenes Meer und Hafenbecken
-  const sea = plane(-760, MAP.seaZ, MAP.harbourX, 900);
-  const basin = plane(MAP.harbourX, MAP.harbourZ, 760, 900);
+  let sea = null, basin = null;
+  const waterMeshes = [];
+  if (!world || !world.city || world.city === 'neonbay') {
+    sea = plane(-760, MAP.seaZ, MAP.harbourX, 900);
+    basin = plane(MAP.harbourX, MAP.harbourZ, 760, 900);
+  } else {
+    for (const w of world.water) waterMeshes.push(plane(w.x0, w.z0, w.x1, w.z1, 0.045));
+    sea = waterMeshes[0] || null; basin = waterMeshes[1] || null;
+  }
   // Regen: kurze Striche in einem Würfel um die Kamera (stumm, nur sichtbar)
   const DROPS = 700, rainPos = new Float32Array(DROPS * 6), drops = Array.from({ length: DROPS }, () => [Math.random() * 40 - 20, Math.random() * 18, Math.random() * 40 - 20]);
   const rainGeo = new THREE.BufferGeometry(); rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
@@ -82,9 +93,9 @@ export function createEnvironment(scene) {
     uniforms.fogColor.value.set((T.fog >> 16 & 255) / 255, (T.fog >> 8 & 255) / 255, (T.fog & 255) / 255);
     hemi.color.setHex(T.sky); hemi.groundColor.setHex(T.ground); hemi.intensity = T.hemi; sun.color.setHex(T.sun); sun.intensity = T.power;
   }
-  setTheme('evening');
+  setTheme(world?.map?.theme || 'evening');
   return {
-    sky, sea, basin, setTheme,
+    sky, sea, basin, waterMeshes, setTheme,
     flash() { flash = 0.45; },
     update(camera, time, view, dt = 0, fine = true) {
       view *= T.view;

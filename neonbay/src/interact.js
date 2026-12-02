@@ -9,6 +9,7 @@ export const TALK_RANGE = 2.6;
 
 // Figuren, die gerade in der Stadt stehen: Bewohner an ihrem Platz, dazu Besetzungen aus laufenden Aufgaben
 export function npcList(world, st) {
+  if (world.city && world.city !== 'neonbay') return [];
   const cast = st.cast || {}, out = [];
   for (const id of RESIDENTS) {
     if (cast[id]) continue;

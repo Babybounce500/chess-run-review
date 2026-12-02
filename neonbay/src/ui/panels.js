@@ -4,6 +4,7 @@ import { endingOf, ENDINGS } from '../content/missions.js';
 import { CHARACTERS } from '../content/characters.js';
 import { MEDALS } from '../story/race.js';
 import { SLOTS } from '../save.js';
+import { CITIES } from '../cities/index.js';
 
 const h = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
 const button = (txt, fn, cls = '') => { const b = h('button', cls, txt); b.type = 'button'; b.onclick = fn; return b; };
@@ -14,6 +15,12 @@ const sure = (txt, question, fn, cls) => { const b = button(txt, () => { if (b.d
 export function tasksPanel(ctx) {
   return (box) => {
     const st = ctx.state(), s = st.story, ch = chapterOf(s), m = nextMain(s);
+    if (st.city && st.city !== 'neonbay') {
+      const city = CITIES[st.city];
+      box.appendChild(h('p', 'lead', city ? city.name + ' · freie Fahrt' : 'Freie Fahrt'));
+      box.appendChild(h('p', 'stats', 'Die Neon-Bay-Geschichte und ihre Missionen sind nur in Neon Bay verfügbar. Die Straßen dieser Stadt sind offen zum Erkunden.'));
+      return;
+    }
     box.appendChild(h('p', 'lead', m ? 'Kapitel ' + ch + ': ' + CHAPTERS[ch].title + ' · ' + CHAPTERS[ch].mood : 'Geschichte abgeschlossen: ' + ENDINGS[s.ending || endingOf(s)]));
     box.appendChild(h('p', 'stats', 'Vertrauen im Viertel ' + Math.round(s.trust) + ' / 100 · Geld ' + s.money + (s.keepsakes.length ? ' · ' + s.keepsakes.join(', ') : '')));
     if (st.quest) {
@@ -38,6 +45,43 @@ export function tasksPanel(ctx) {
     section('Hauptaufgaben', MAIN.filter((q) => q.chapter <= ch), m ? '' : 'Alle 15 erledigt.');
     section('Nebenaufgaben', SIDE);
     section('Benefizrennen', races);
+  };
+}
+
+export function citiesPanel(ctx) {
+  return (box) => {
+    box.appendChild(h('p', 'lead', ctx.blocked ? 'Während einer Aufgabe oder mit geliehenem Wagen ist die Fähre gesperrt.' : 'Wähle eine Stadt. Dein Stand in der aktuellen Stadt wird zuerst gespeichert.'));
+    for (const city of Object.values(CITIES)) {
+      const row = h('div', 'row'), label = h('span', '');
+      label.append(h('b', '', city.name), h('small', '', city.description));
+      row.appendChild(label);
+      const current = city.id === ctx.city;
+      const b = button(current ? 'Hier' : 'Mitnehmen', () => ctx.select(city.id));
+      b.disabled = current || ctx.blocked;
+      row.appendChild(b); box.appendChild(row);
+    }
+  };
+}
+
+export function jobsPanel(ctx) {
+  return (box) => {
+    const state = ctx.state();
+    if (state.city === 'neonbay') {
+      box.appendChild(h('p', 'lead', 'Taxi- und Lieferaufträge gibt es in Kronhafen und Sol Seco. In Sol Seco wartet zusätzlich ein Wüstenrennen.'));
+      return;
+    }
+    if (state.job) {
+      const job = state.job;
+      const title = job.kind === 'taxi' ? 'Taxifahrt läuft' : job.kind === 'race' ? 'Wüstenrennen · Tor ' + (job.index + 1) + ' von ' + job.stops.length : 'Lieferung ' + (job.index + 1) + ' von ' + job.stops.length;
+      box.appendChild(h('p', 'lead', title));
+      box.appendChild(h('p', 'stats', Math.ceil(job.left) + ' Sekunden · ' + (job.kind === 'race' ? 'Strafabzug ' : 'Trinkgeldabzug ') + job.penalty + ' · Serie ' + (state.jobsStreak || 0)));
+      box.appendChild(button('Auftrag abbrechen', () => ctx.cancel()));
+    } else {
+      box.appendChild(h('p', 'lead', 'Nimm einen Auftrag an. Zeit und sauberes Fahren beeinflussen den Lohn.'));
+      box.appendChild(button('Taxifahrt starten', () => ctx.start('taxi'), 'primary'));
+      box.appendChild(button('Lieferung starten', () => ctx.start('delivery'), 'primary'));
+      if (state.city === 'solseco') box.appendChild(button('Wüstenrennen starten', () => ctx.start('race')));
+    }
   };
 }
 

@@ -8,9 +8,10 @@ import { stepPeds, startle } from './peds.js';
 import { canEnter, canExit, npcList } from './interact.js';
 import { attachStory, actions, press, updateStory, frozen, resumeQuest, progressOf, themeOf, questById, snapshot, carFrom } from './story/engine.js';
 import { sanitizeStory, sanitizeSnapshot, sanitizeCarData } from './story/validate.js';
+import { updateJob, sanitizeJob } from './jobs.js';
 export { canEnter, canExit };
 
-export const SAVE_VERSION = 2;                         // 1 = Stand „Fahren und Stadt“ (wird übernommen)
+export const SAVE_VERSION = 4;                         // 1/2/3 = ältere Neon-Bay- oder Profil-Stände
 const SAVED = 0.021;                                   // so viel Berührung lässt die laufende Simulation höchstens zu
 export function allCars(st) {
   const list = [st.car, ...st.parked];
@@ -23,11 +24,11 @@ export function allCars(st) {
 export function createState(world) {
   const s = world.spawn;
   return attachStory({
-    tick: 0, seed: world.seed, mode: 'foot',
+    tick: 0, seed: world.seed, city: world.city || 'neonbay', mode: 'foot',
     car: Object.assign(createCar(s.car.x, s.car.z, s.car.h), { own: true }),
     player: createPlayer(s.player.x, s.player.z, s.player.h),
     parked: world.parked.map((p) => createCar(p.x, p.z, p.h, p.color)),
-    stash: null, weather: 'evening', drifting: false, driftCool: 0, odometer: 0
+    stash: null, job: null, jobsStarted: 0, jobsStreak: 0, weather: world.map?.theme || 'evening', drifting: false, driftCool: 0, odometer: 0
   });
 }
 
@@ -93,6 +94,7 @@ export function step(world, st, input = NONE) {
     if (L.events.length) { events.push(...L.events); L.events.length = 0; }
   }
   updateStory(world, st, DT, events);
+  updateJob(world, st, DT, events);
   // Figuren stehen fest: Die Spielfigur geht nicht durch sie hindurch
   if (st.mode === 'foot') for (const q of npcList(world, st)) {
     if (q.silent) continue;
@@ -126,22 +128,27 @@ const r2 = (v) => Math.round(v * 1000) / 1000;
 export function serialize(st) {
   const Q = st.quest, failed = Q && Q.failed, now = snapshot(st);
   return {
-    v: SAVE_VERSION, seed: st.seed, mode: st.mode, p: [r2(st.player.x), r2(st.player.z), r2(st.player.h)], car: [r2(st.car.x), r2(st.car.z), r2(st.car.h), r2(st.car.damage)],
+    v: SAVE_VERSION, city: st.city || 'neonbay', seed: st.seed, mode: st.mode, p: [r2(st.player.x), r2(st.player.z), r2(st.player.h)], car: [r2(st.car.x), r2(st.car.z), r2(st.car.h), r2(st.car.damage)],
     parked: st.parked.map((c) => [r2(c.x), r2(c.z), r2(c.h)]), km: r2(st.odometer), theme: st.weather,
-    own: now.car, stash: now.stash, story: structuredClone(st.story),
+    own: now.car, stash: now.stash, story: structuredClone(st.story), job: st.job ? structuredClone(st.job) : null, jobsStarted: st.jobsStarted || 0, jobsStreak: st.jobsStreak || 0,
     quest: Q ? { id: Q.id, step: failed ? 0 : Q.step, replay: !!Q.replay, cp: structuredClone(failed ? Q.cp0 : Q.cp), cp0: structuredClone(Q.cp0), keep: progressOf(st) } : null
   };
 }
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
-const pose = (a) => Array.isArray(a) && a.length >= 3 && num(a[0]) && num(a[1]) && num(a[2]) && Math.abs(a[0]) < MAP.edge && Math.abs(a[1]) < MAP.edge;
+const pose = (a, edge = MAP.edge) => Array.isArray(a) && a.length >= 3 && num(a[0]) && num(a[1]) && num(a[2]) && Math.abs(a[0]) < edge && Math.abs(a[1]) < edge;
 // Prüft streng; gibt bei Unsinn null. Ungültige Einzelwerte fallen auf den Start zurück.
 export function restore(world, data) {
-  if (!data || typeof data !== 'object' || (data.v !== 1 && data.v !== SAVE_VERSION) || data.seed !== world.seed || !pose(data.p) || !pose(data.car)) return null;
-  const st = createState(world), v2 = data.v === 2;
+  const city = world.city || 'neonbay', edge = world.map?.edge || MAP.edge;
+  if (!data || typeof data !== 'object' || ![1, 2, 3, SAVE_VERSION].includes(data.v) || data.seed !== world.seed || !pose(data.p, edge) || !pose(data.car, edge)) return null;
+  if (data.v >= 3 ? data.city !== city : city !== 'neonbay') return null;
+  const st = createState(world), v2 = data.v >= 2;
   const parkedOk = Array.isArray(data.parked) && data.parked.length === st.parked.length && data.parked.every((a) => pose(a) && carPenetration(world, a[0], a[1], a[2]) <= SAVED);
   if (parkedOk) data.parked.forEach((a, i) => Object.assign(st.parked[i], { x: a[0], z: a[1], h: a[2] }));
   if (v2) st.story = sanitizeStory(data.story);
-  const info = v2 ? sanitizeCarData(data.own) : null;
+  st.jobsStarted = Number.isInteger(data.jobsStarted) ? Math.max(0, Math.min(999999, data.jobsStarted)) : 0;
+  st.jobsStreak = Number.isInteger(data.jobsStreak) ? Math.max(0, Math.min(999999, data.jobsStreak)) : 0;
+  st.job = data.v >= 4 ? sanitizeJob(data.job, world) : null;
+  const info = v2 ? sanitizeCarData(data.own, world.map) : null;
   const car = createCar(data.car[0], data.car[1], data.car[2], info ? info.color : 0, info && info.type ? info.type : undefined);
   // Stände aus der Zeit der gröberen Ecken: wenige Zentimeter werden herausgeschoben
   if (carPenetration(world, car.x, car.z, car.h, null, specOf(car)) > SAVED && carPenetration(world, car.x, car.z, car.h, null, specOf(car)) < 0.5) unstick(world, car);
@@ -153,7 +160,7 @@ export function restore(world, data) {
     if (car.paint) st.car.paint = car.paint;
     if (carPenetration(world, st.car.x, st.car.z, st.car.h, null, specOf(st.car)) > SAVED) delete st.car.type;
   }
-  const stash = v2 && st.car.borrowed ? sanitizeCarData(data.stash) : null;
+  const stash = v2 && st.car.borrowed ? sanitizeCarData(data.stash, world.map) : null;
   if (stash && carPenetration(world, stash.x, stash.z, stash.h, null, specOf(stash)) <= SAVED) st.stash = carFrom(stash);
   st.car.damage = num(data.car[3]) ? Math.max(0, Math.min(100, data.car[3])) : 0;
   st.odometer = num(data.km) && data.km >= 0 ? data.km : 0;
@@ -169,7 +176,7 @@ export function restore(world, data) {
     const q = typeof Q.id === 'string' ? questById(Q.id) : null, cp = sanitizeSnapshot(world, Q.cp), cp0 = sanitizeSnapshot(world, Q.cp0);
     if (q && Number.isInteger(Q.step) && Q.step >= 0 && Q.step < q.steps.length && cp && cp0) resumeQuest(world, st, { id: Q.id, step: Q.step, replay: Q.replay === true, cp, cp0, keep: Q.keep });
   }
-  st.weather = themeOf(st);
+  st.weather = city === 'neonbay' ? themeOf(st) : (world.map?.theme || 'evening');
   return st;
 }
 export { speedOf, forwardSpeed, sideSpeed };

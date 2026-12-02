@@ -43,6 +43,7 @@ export const SPECS = {
   wacht: spec('Wacht-Auto', {}),
   sport: spec('Brandung GT', { engine: 14.5, topParam: 56, maxSpeed: 47, latGrip: 24, driftYaw: 2.4, damagePer: 1.6 }),
   limo: spec('Kontor 300', { length: 4.7, offsets: [-1.35, -0.45, 0.45, 1.35], engine: 8.6, topParam: 42, latGrip: 18, wheelbase: 2.9, sideRate: 9 }),
+  taxi: spec('Kronhafen Taxi', { length: 4.7, offsets: [-1.35, -0.45, 0.45, 1.35], engine: 8.6, topParam: 42, latGrip: 18, wheelbase: 2.9, sideRate: 9 }),
   van: spec('Lastesel', { length: 5.4, width: 2.2, radius: 1.1, offsets: [-1.6, -0.54, 0.54, 1.6], wheelbase: 3.4, engine: 7.2, topParam: 36, maxSpeed: 31, brake: 18, latGrip: 14.5, steerLow: 0.66, sideRate: 8, driftYaw: 1.5, yawResponse: 7.5, damagePer: 1.0 }),
   kompakt: spec('Pfiffikus', { length: 3.6, width: 1.8, radius: 0.9, offsets: [-0.9, -0.3, 0.3, 0.9], wheelbase: 2.2, engine: 12.5, topParam: 44, maxSpeed: 37, latGrip: 25, steerLow: 0.76, sideRate: 11.5, yawResponse: 14, damagePer: 1.9 }),
   buggy: spec('Strandfloh', { length: 3.4, width: 1.9, radius: 0.95, offsets: [-0.75, -0.25, 0.25, 0.75], wheelbase: 2.1, engine: 10.5, topParam: 38, maxSpeed: 30, latGrip: 19, sideRate: 6.5, sideMax: 18, driftRate: 1.1, driftYaw: 2.6, damagePer: 1.2 })

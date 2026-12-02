@@ -9,7 +9,7 @@ import { createView } from './view.js';
 import { createMinimap } from './minimap.js';
 import { createNav } from './nav.js';
 import { wrapAngle } from './vehicles.js';
-import { SEED, DT, QUALITY } from './config.js';
+import { DT, QUALITY } from './config.js';
 import { createLife, setCounts } from './life.js';
 import { npcList } from './interact.js';
 import { actions, answer, skip, guide, givers, beginStory, startQuest, abortQuest, retryQuest, chooseVehicle, choosePaint, questById, kindOf, CHAPTERS, testJump, testFail } from './story/engine.js';
@@ -17,12 +17,18 @@ import { ENDINGS } from './content/missions.js';
 import { MEDALS } from './story/race.js';
 import { createSaves } from './save.js';
 import { createGameUI } from './ui/gameui.js';
-import { tasksPanel, garagePanel, slotsPanel } from './ui/panels.js';
+import { tasksPanel, garagePanel, slotsPanel, citiesPanel, jobsPanel } from './ui/panels.js';
+import { CITIES, cityOf } from './cities/index.js';
+import { startJob, cancelJob, jobGuide } from './jobs.js';
 
 const qs = new URLSearchParams(location.search);
 const TEST = qs.has('test');
+const requestedCity = qs.get('city');
+let savedCity = 'neonbay';
+try { savedCity = localStorage.getItem('neonbay_active_city') || 'neonbay'; } catch (e) { /* URLs still allow a one-session choice */ }
+const city = cityOf(CITIES[requestedCity] ? requestedCity : savedCity);
 const audio = createAudio('neonbay');
-const world = createWorld(SEED);
+const world = createWorld(city);
 const nav = createNav(world);
 const stage = document.getElementById('stage');
 const saves = createSaves(world, { get: (k) => localStorage.getItem(k), set: (k, v) => { localStorage.setItem(k, v); return true; }, del: (k) => localStorage.removeItem(k) });
@@ -47,15 +53,56 @@ function place(next) {
   if (state.life.closed) state.life.cars.length = 0;
 }
 function enterGame(next) {
-  place(next || createState(world));
+  place(next || saves.hydrate(createState(world)));
   playing = true; hintShown = false; last = performance.now();
-  const events = []; beginStory(world, state, events); handle(events, true);
+  const events = []; if (city.id === 'neonbay') beginStory(world, state, events); handle(events, true);
   save();
+}
+
+function chooseCity(id) {
+  if (!CITIES[id] || id === city.id) return;
+  if (playing && (state.quest || state.job || state.car.borrowed)) { shell.toast('Während eines Auftrags oder mit geliehenem Wagen ist die Fähre gesperrt.'); return; }
+  if (playing && !save()) { shell.toast('Vor der Fahrt konnte nicht gespeichert werden.'); return; }
+  const url = new URL(location.href);
+  url.searchParams.set('city', id);
+  try {
+    localStorage.setItem('neonbay_active_city', id);
+    localStorage.setItem(id === 'neonbay' ? 'neonbay_slot' : 'neonbay_slot_' + id, String(saves.slot()));
+  } catch (e) { /* URL selection works without storage */ }
+  location.assign(url);
+}
+function openCities() {
+  shell.openPanel('Stadt und Fähre', citiesPanel({
+    city: city.id,
+    blocked: playing && (!!state.quest || !!state.job || !!state.car.borrowed),
+    select: chooseCity
+  }));
+}
+function openJobs() {
+  shell.openPanel('Aufträge und Rennen', jobsPanel({
+    state: () => state,
+    start(kind) {
+      const events = [];
+      if (!startJob(world, state, kind, events)) { shell.toast('Diesen Auftrag kannst du gerade nicht annehmen.'); return; }
+      shell.closePanel(); shell.setPaused(false); handle(events); save();
+    },
+    cancel() { cancelJob(state); shell.closePanel(); shell.setPaused(false); save(); }
+  }));
+}
+function cycleTheme() {
+  const themes = city.themes || [];
+  if (!themes.length || city.id === 'neonbay') { shell.toast('In Neon Bay wechselt das Wetter mit der Geschichte.'); return; }
+  const index = themes.indexOf(state.weather), next = themes[(index + 1 + themes.length) % themes.length];
+  state.weather = next; save(); shell.toast(next === 'citynight' || next === 'desertnight' ? 'Nachtansicht' : 'Tagesansicht');
 }
 
 let view = null, controls = null, ui = null;
 const shell = createShell({
-  id: 'neonbay', audio,
+  id: 'neonbay', audio, titleTop: city.id === 'kronhafen' ? 'KRON' : city.id === 'solseco' ? 'SOL' : 'NEON',
+  titleBottom: city.id === 'kronhafen' ? 'HAFEN' : city.id === 'solseco' ? 'SECO' : 'BAY', subtitle: city.description,
+  onCities: openCities,
+  onJobs: openJobs,
+  onTheme: cycleTheme,
   help: `<p><b>Zu Fuß:</b> Stick oder WASD laufen, SPRINT (Umschalt), SPRUNG (Leertaste). E: reden, einsteigen, schalten. Q: Auto heranwinken oder zurückgeben.</p>
     <p><b>Im Auto:</b> links lenken (A/D), GAS (W), BREMSE und rückwärts (S), DRIFT = Handbremse (Leertaste), langsam AUSSTEIGEN (E), Hupe (H).</p>
     <p><b>Gespräche:</b> Weiter mit E oder Enter, Antworten mit 1 bis 5. <b>Umschauen:</b> über das Bild ziehen oder J/L. <b>Pause:</b> Esc oder P.</p>
@@ -192,6 +239,10 @@ function onEvent(e, silent) {
       if (!silent && e.id !== 'm11') intro = { t: 0, id: e.id, info: { kicker: kindOf(q) === 'main' ? 'Kapitel ' + q.chapter + ' · ' + q.no : kindOf(q) === 'side' ? 'Nebenaufgabe ' + q.no : 'Benefizrennen ' + q.no, title: q.title } };
       break;
     }
+    case 'jobStart': shell.toast(e.kind === 'taxi' ? 'Taxifahrt angenommen.' : e.kind === 'race' ? 'Wüstenrennen gestartet. Folge den Toren.' : 'Lieferauftrag angenommen.'); break;
+    case 'jobStop': shell.toast(e.kind === 'race' ? 'Nächstes Tor · ' + e.index + ' von ' + e.total : 'Nächster Halt · ' + e.index + ' von ' + e.total); break;
+    case 'jobDone': ui.banner('Auftrag erledigt', '+' + e.reward + ' Geld' + (e.streakBonus ? ' · Serienbonus +' + e.streakBonus : e.clean ? ' · saubere Fahrt' : ''), 3); save(); break;
+    case 'jobFail': ui.banner('Zeit abgelaufen', 'Der Auftrag wurde nicht abgeschlossen.', 2.5, 'bad'); save(); break;
     case 'step': prev = null; break;
     case 'moved': prev = null; cam = createCamera(state.mode === 'car' ? state.car.h : state.player.h); view.reset(); break;
     case 'goal': case 'point': case 'found': case 'board': case 'follow': audio.play('ping'); if (e.of) shell.toast(e.n + ' von ' + e.of); break;
@@ -285,7 +336,7 @@ function loop(now) {
   if (!blocked) blockedSince = now;
   controls.setEnabled(inPlay && !blocked);
   const input = controls.read(dt); if (inPlay && !blocked) lastInput = input;
-  guideT -= dt; if (guideT <= 0 || !g) { guideT = 0.08; g = playing ? guide(world, state) : null; }
+  guideT -= dt; if (guideT <= 0 || !g) { guideT = 0.08; g = playing ? (city.id === 'neonbay' ? guide(world, state) : jobGuide(state)) : null; }
   let vs;
   if (screen === 'play') {
     if (!blocked) {
@@ -327,6 +378,8 @@ function loop(now) {
 requestAnimationFrame(loop);
 view.resize();
 shell.start();
+const boot = document.getElementById('boot');
+if (boot) boot.hidden = true;
 if (!saves.works()) shell.$('storeNote').textContent = 'Achtung: Dieses Gerät speichert gerade nicht (gesperrter oder voller Speicher).';
 
 window.__game = {
@@ -335,6 +388,7 @@ window.__game = {
   controls: () => lastInput,
   sounds: () => audio.log.slice(),
   engine: () => ({ enabled: audio.engineEnabled(), running: audio.engineRunning() }),
+  city: () => city.id,
   nav: () => lastNav,
   view: () => ({ ...view.stats(), camera: { pos: cam.pos.slice(), look: cam.look.slice(), yaw: cam.yaw, clipped: cam.clipped } }),
   guide: () => JSON.parse(JSON.stringify(guide(world, state))),

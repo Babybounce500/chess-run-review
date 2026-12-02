@@ -4,7 +4,7 @@ import { QUALITY } from './config.js';
 import { buildCity } from './citymesh.js';
 import { createEnvironment } from './environment.js';
 import { createEffects } from './effects.js';
-import { palmGeometry, lampGeometry, lampGlowGeometry, bollardGeometry, benchGeometry, planterGeometry } from './models.js';
+import { palmGeometry, lampGeometry, lampGlowGeometry, bollardGeometry, benchGeometry, planterGeometry, treeGeometry, cactusGeometry, waterTowerGeometry } from './models.js';
 import { person } from './figure.js';
 import { trafficGeometry, heroCar, CAR_COLORS } from './vehiclemodels.js';
 import { createCrowd, randomLook } from './crowd.js';
@@ -19,7 +19,7 @@ export function createView(container, world, quality = 'high') {
   renderer.sortObjects = true;
   container.appendChild(renderer.domElement);
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, 0.25, 800);
-  const env = createEnvironment(scene), city = buildCity(world, scene), fx = createEffects(scene);
+  const env = createEnvironment(scene, world), city = buildCity(world, scene), fx = createEffects(scene);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /* ---------- Inventar als Instanzen ---------- */
@@ -38,7 +38,10 @@ export function createView(container, world, quality = 'high') {
     instanced(lampGlowGeometry(), basic, of('lamp'), 0.7),
     instanced(bollardGeometry(), lambert, of('bollard'), 0.45),
     instanced(benchGeometry(), lambert, of('bench'), 0.45),
-    instanced(planterGeometry(), lambert, of('planter'), 0.45)
+    instanced(planterGeometry(), lambert, of('planter'), 0.45),
+    instanced(treeGeometry(), lambert, of('tree'), 1),
+    instanced(cactusGeometry(), lambert, of('cactus'), 0.6),
+    instanced(waterTowerGeometry(), lambert, of('watertower'), 1)
   ];
   const dir = new THREE.Vector3();
   // nur Instanzen im Sichtkegel (grob) und in Reichweite übernehmen
@@ -52,8 +55,8 @@ export function createView(container, world, quality = 'high') {
   // Fahrzeuge: je Typ ein Instanz-Netz (Parker, Verkehr, abgestellte Wagen)
   const carMat = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 50, specular: 0x665044 });
   const fleet = {};
-  for (const type of ['sport', 'wacht', 'limo', 'van', 'kompakt', 'buggy']) { const m = new THREE.InstancedMesh(trafficGeometry(type), carMat, 64); m.frustumCulled = false; m.count = 0; m.visible = false; m.setColorAt(0, new THREE.Color(1, 1, 1)); scene.add(m); fleet[type] = m; }
-  const colors = CAR_COLORS.map((c) => new THREE.Color(c)), WACHT = new THREE.Color('#ff7a2d');
+  for (const type of ['sport', 'wacht', 'limo', 'taxi', 'van', 'kompakt', 'buggy']) { const m = new THREE.InstancedMesh(trafficGeometry(type), carMat, 64); m.frustumCulled = false; m.count = 0; m.visible = false; m.setColorAt(0, new THREE.Color(1, 1, 1)); scene.add(m); fleet[type] = m; }
+  const colors = CAR_COLORS.map((c) => new THREE.Color(c)), WACHT = new THREE.Color('#ff7a2d'), TAXI = new THREE.Color('#ffd34d');
   const heroes = new Map();
   let hero = null;
   function heroFor(car) {
@@ -145,7 +148,7 @@ export function createView(container, world, quality = 'high') {
       const x = o.x - (back ? o.vx * back : 0), z = o.z - (back ? o.vz * back : 0);
       if (!seen(x, z, 0.75)) return;
       const type = fleet[o.type] ? o.type : 'sport', m = fleet[type], i = counts[type] || 0; if (i >= 64 || shadows >= 96) return;
-      m4.compose(v3.set(x, 0, z), q4.setFromAxisAngle(up, o.h), one); m.setMatrixAt(i, m4); m.setColorAt(i, type === 'wacht' ? WACHT : colors[o.color % colors.length]); counts[type] = i + 1;
+      m4.compose(v3.set(x, 0, z), q4.setFromAxisAngle(up, o.h), one); m.setMatrixAt(i, m4); m.setColorAt(i, type === 'wacht' ? WACHT : type === 'taxi' ? TAXI : colors[o.color % colors.length]); counts[type] = i + 1;
       const S = specOf(o); m4.compose(v3.set(x, 0.048, z), q4, scl.set(S.width / 2, 1, S.length / 4.5)); parkedShadows.setMatrixAt(shadows++, m4);
     };
     for (const o of vs.parked) put(o, 0);

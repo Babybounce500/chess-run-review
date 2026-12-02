@@ -21,7 +21,7 @@ export function spawnCar(world, st, L, focus, near = TRAFFIC.spawnNear, far = TR
     if (focus) { const d = Math.hypot(pose.x - focus.x, pose.z - focus.z); if (d < near || d > far) continue; }
     if (L.cars.some((o) => Math.abs(o.x - pose.x) < 11 && Math.abs(o.z - pose.z) < 11)) continue;
     if ([st.car, st.stash, ...st.parked, ...(L.extra || [])].some((o) => o && Math.hypot(o.x - pose.x, o.z - pose.z) < 9)) continue;
-    const car = createCar(pose.x, pose.z, pose.h, randInt(L, 0, 7), pickW(L, TRAFFIC.types));
+    const car = createCar(pose.x, pose.z, pose.h, randInt(L, 0, 7), pickW(L, world.traffic || TRAFFIC.types));
     car.id = L.nextId++;
     car.t = { link: lane.id, s, v: 3 + rand(L) * 4, next: chooseNext(L, net, lane.id), box: -1, wait: 0, still: 0, shift: 0, knock: 0, px: pose.x, pz: pose.z, honk: 0, pace: 0.88 + rand(L) * 0.2, hail: 0, blocker: -1 };
     car.vx = Math.sin(pose.h) * car.t.v; car.vz = Math.cos(pose.h) * car.t.v;

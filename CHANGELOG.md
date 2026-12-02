@@ -1,5 +1,8 @@
 # Änderungsprotokoll
 
+## 2026-12-02 (Neon Bay: Kronhafen und Sol Seco)
+- Neue Städte mit Fährenwechsel, Taxi- und Lieferaufträgen, Wüstenrennen; Schilder repariert. Neon Bay selbst unverändert.
+
 ## 2026-12-01 (Eleven Dynasty: fairerer Transfermarkt, Soundtrack als Schleife)
 - Manager: Zögern kostet Aufschlag statt Absage, Leihen und Verlängern leichter, Filter und Verlängern mit einem Tipp. Alle Spiele: alle fünf Titel nacheinander als Endlosschleife.
 

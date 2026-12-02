@@ -66,6 +66,7 @@ export const CAR_COLORS = ['#e9e4ee', '#3fb8c9', '#f0a33c', '#7a5cc4', '#d6455c'
 export function trafficGeometry(type) {
   const S = SHAPES[type] || SHAPES.sport, B = createBuilder(), dark = col('#2a2436');
   body(B, S, [1, 1, 1], dark);
+  if (type === 'taxi') { B.box(-0.42, 1.58, -0.18, 0.42, 1.68, 0.22, dark); B.box(-0.34, 1.68, -0.13, 0.34, 1.94, 0.17, col('#fff2c4')); B.box(-0.27, 1.92, -0.08, 0.27, 1.96, 0.12, col('#d4a82c')); }
   for (const [x, y, z] of wheelsOf(S)) wheel(B, x, y + 0.02, z, S.r);
   lamps(B, S, true);
   return B.build();

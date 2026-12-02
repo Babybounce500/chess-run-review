@@ -301,6 +301,7 @@ export function themeOf(st) {
 /* ---------- Takt ---------- */
 export const frozen = (st) => !!(st.quest && st.quest.vars && st.quest.vars.count > 0) || !!(st.quest && st.quest.failed);
 export function updateStory(world, st, dt, events) {
+  if (world.city && world.city !== 'neonbay') { st.weather = world.map?.theme || 'evening'; return; }
   if (!st.story) return;
   st.weather = themeOf(st);
   // geliehenes Auto weit zurückgelassen: es wird abgeholt

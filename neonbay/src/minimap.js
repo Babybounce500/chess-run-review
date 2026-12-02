@@ -7,11 +7,17 @@ export function createMinimap(canvas, world) {
   const g = base.getContext('2d');
   const rect = (r, color) => { g.fillStyle = color; g.fillRect((r.x0 + HALF) * PX, (r.z0 + HALF) * PX, (r.x1 - r.x0) * PX, (r.z1 - r.z0) * PX); };
   rect({ x0: -HALF, z0: -HALF, x1: HALF, z1: HALF }, '#3a2b52');
-  rect({ x0: -MAP.half, z0: -MAP.half, x1: MAP.half, z1: MAP.half }, '#8d7390');
-  rect({ x0: -300, z0: MAP.beachZ, x1: MAP.harbourX, z1: MAP.seaZ }, '#e8c08c');
-  rect({ x0: -HALF, z0: MAP.seaZ, x1: HALF, z1: HALF }, '#1f6f93');
-  rect({ x0: MAP.harbourX, z0: MAP.harbourZ, x1: HALF, z1: HALF }, '#1f6f93');
-  rect({ x0: MAP.pierX0, z0: MAP.harbourZ, x1: MAP.pierX1, z1: MAP.pierZ1 }, '#b98a66');
+  const M = world.map || MAP;
+  if (world.city && world.city !== 'neonbay') {
+    rect({ x0: -M.half, z0: -M.half, x1: M.half, z1: M.half }, M.ground || '#a9a5a0');
+    for (const w of world.water) rect(w, M.waterColor || '#526b79');
+  } else {
+    rect({ x0: -M.half, z0: -M.half, x1: M.half, z1: M.half }, '#8d7390');
+    rect({ x0: -300, z0: M.beachZ, x1: M.harbourX, z1: M.seaZ }, '#e8c08c');
+    rect({ x0: -HALF, z0: M.seaZ, x1: HALF, z1: HALF }, '#1f6f93');
+    rect({ x0: M.harbourX, z0: M.harbourZ, x1: HALF, z1: HALF }, '#1f6f93');
+    rect({ x0: M.pierX0, z0: M.harbourZ, x1: M.pierX1, z1: M.pierZ1 }, '#b98a66');
+  }
   for (const s of world.roads.segs) rect(s.rect, '#f6e7d8');
   const R = world.roads;
   for (const n of R.nodes) rect({ x0: n.x - R.vw[n.i] / 2, x1: n.x + R.vw[n.i] / 2, z0: n.z - R.hw[n.j] / 2, z1: n.z + R.hw[n.j] / 2 }, '#f6e7d8');
