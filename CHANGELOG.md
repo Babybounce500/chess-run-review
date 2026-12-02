@@ -1,5 +1,8 @@
 # Änderungsprotokoll
 
+## 2026-12-02 (Neon Bay Basic)
+- Zusätzliche Adresse neonbay-basic mit dem alten Stand (nur Neon Bay, ohne Städte), eigene Speicherstände.
+
 ## 2026-12-02 (Neon Bay: Geschichte in Kronhafen und Sol Seco)
 - Drei Städte, eine Geschichte: Brücke m60, 18 neue Hauptmissionen, 12 Nebenaufgaben, 8 Rennen mit Rennwagen, Reise-Sequenz, Fahrgäste. Neon Bay selbst unverändert.
 
