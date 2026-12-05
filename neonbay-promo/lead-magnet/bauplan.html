@@ -1,0 +1,41 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bauplan: Ein Browsergame mit KI bauen</title><style>:root{--bg:#120c24;--card:#21173f;--line:#3a2a66;--text:#f4eefc;--dim:#b9aad6;--pink:#ff2f7e;--cyan:#37e6e0;--gold:#ffc65a}@media print{body{background:#fff;color:#000}}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:17px/1.7 system-ui,sans-serif}main{max-width:720px;margin:auto;padding:28px 16px 70px}h1{font-style:italic;line-height:1.15}h2{color:var(--gold);margin-top:34px}blockquote{background:var(--card);border-left:4px solid var(--cyan);margin:14px 0;padding:12px 16px;border-radius:0 12px 12px 0}code{background:var(--card);padding:1px 6px;border-radius:6px}ul.chk{list-style:none;padding-left:4px}a{color:var(--cyan)}.cta{display:flex;align-items:center;justify-content:center;min-height:50px;border-radius:14px;font-weight:900;text-decoration:none;color:#1b0f2c;background:linear-gradient(90deg,var(--gold),var(--pink));margin-top:30px}</style></head><body><main><h1>Bauplan: Ein Browsergame mit KI bauen, das nicht zerfällt</h1>
+<p>Aus der Praxis von Neon Bay: ein Open-World-Fahrspiel mit drei Städten, 35 Hauptmissionen und 11 Rennen, ganz ohne Build-Werkzeug, direkt im Browser.</p>
+<h2>Das Grundprinzip</h2>
+<p>Eine KI schreibt schnell, aber sie merkt nicht von selbst, was sie nebenbei kaputt macht. Deshalb gilt: <b>Jede Phase endet mit einem Test, der Ja oder Nein sagt.</b> Erst wenn er grün ist, geht es weiter.</p>
+<h2>Die 6 Phasen</h2>
+<ol>
+<li><b>Idee in einem Satz.</b> „Fahrspiel in drei Städten, Geschichte mit Entscheidungen.“ Alles, was nicht dazugehört, kommt auf eine Später-Liste.</li>
+<li><b>Spielbarer Kern.</b> Nur Auto, Straße, Kamera, Steuerung. Abnahme: Du fährst 2 Minuten und es fühlt sich gut an.</li>
+<li><b>Welt als Daten.</b> Städte, Wege und Orte als Zahlen und Listen, nicht als Zufall im Code. Das macht alles testbar.</li>
+<li><b>Inhalt in Bausteinen.</b> Missionen, Figuren und Dialoge als Daten. Neue Inhalte brauchen dann kaum neuen Code.</li>
+<li><b>Speichern und Wiederaufnehmen.</b> Alte Spielstände müssen nach jedem Update laden. Version im Spielstand mitführen.</li>
+<li><b>Veröffentlichen und prüfen.</b> Erst lokal testen, dann veröffentlichen, dann den Live-Link noch einmal testen.</li>
+</ol>
+<h2>Die vier Sicherungen, die uns gerettet haben</h2>
+<p><b>1. Prüfsumme der Welt („Golden“).</b> Die erzeugte Stadt wird zu einer Prüfsumme verdichtet. Ändert eine neue Funktion versehentlich die Welt, schlägt der Test an, bevor du es im Spiel siehst.</p>
+<p><b>2. Bot-Durchlauf.</b> Ein Skript spielt jede Mission durch: Es findet Wege, fährt, löst Schritte aus. Wenn der Bot sie nicht schafft, schafft sie auch kein Mensch.</p>
+<p><b>3. Erreichbarkeit.</b> Jede Tür, jeder Zielpunkt, jede Figur muss zu Fuß oder mit dem Auto erreichbar sein. Der Test prüft das für alle Orte automatisch.</p>
+<p><b>4. Speicher-Rundlauf.</b> Spielstand speichern, laden, vergleichen. Dazu: kaputte oder alte Spielstände müssen sauber laden statt abzustürzen.</p>
+<h2>So schreibst du Prompts, die Ergebnisse prüfbar machen</h2>
+<p>Schlecht: „Bau mir eine Mission in Kronhafen.“</p>
+<p>Besser:</p>
+<blockquote>Baue Mission m71 in Kronhafen. Daten gehören in die Missionsdatei, kein neuer Code, wenn es vermeidbar ist. Abnahme: Der Bot-Test für m71 läuft grün, die Prüfsumme der Stadt bleibt unverändert, alte Spielstände laden. Nenne mir am Ende, welche Tests du ausgeführt hast und was nicht geprüft wurde.</blockquote>
+<p>Die drei Bausteine: <b>Ziel</b>, <b>Abnahme</b>, <b>Ehrlicher Bericht</b>.</p>
+<h2>Häufige Fehler</h2>
+<ul>
+<li><b>Zu viel auf einmal.</b> Eine Phase pro Auftrag.</li>
+<li><b>Kein Test vor dem Veröffentlichen.</b> Der Live-Link ist kein Testlabor.</li>
+<li><b>Zufall im Spiel ohne Startwert.</b> Dann sind Fehler nicht wiederholbar.</li>
+<li><b>Zielpunkte auf Wänden.</b> Orte immer an Ankern festmachen und die Erreichbarkeit testen.</li>
+<li><b>Ältere Spielstände vergessen.</b> Jede Änderung am Speicherformat bekommt eine Versionsnummer.</li>
+</ul>
+<h2>Checkliste vor dem Veröffentlichen</h2>
+<ul class=chk>
+<li>☐ Alle automatischen Tests grün</li>
+<li>☐ Mindestens eine Mission selbst im Browser gespielt</li>
+<li>☐ Auf einem Handy geöffnet, Touch-Steuerung geprüft</li>
+<li>☐ Alter Spielstand lädt</li>
+<li>☐ Nach dem Veröffentlichen: Live-Link geöffnet und kurz gespielt</li>
+</ul>
+<h2>Grenzen, ehrlich</h2>
+<p>Automatische Tests ersetzen kein menschliches Spielen. Sie zeigen, dass nichts kaputt ist, nicht, dass es Spaß macht. Plane immer Zeit für echte Testspieler ein.</p><a class="cta" href="https://babybounce500.github.io/chess-run-review/neonbay/">Das Ergebnis spielen: Neon Bay</a><p><a href="../funnel/3-angebot.html">Du willst Hilfe bei deinem eigenen Spiel? Zum Angebot</a></p></main></body></html>

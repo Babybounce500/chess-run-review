@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Neon Bay: Drei Städte, eine Geschichte</title>
+<meta name="description" content="Ein Open-World-Fahrspiel im Browser: Neon Bay, Kronhafen und Sol Seco. 35 Hauptmissionen, 20 Nebenaufgaben, 14 Rennen, Taxi und Lieferungen. Kostenlos, ohne Installation, auch am Handy.">
+<meta property="og:title" content="Neon Bay: Drei Städte, eine Geschichte">
+<meta property="og:description" content="Fahre durch Küste, Backstein und Wüste und halte mit der Hafenwacht ein Viertel zusammen. Direkt im Browser.">
+<meta property="og:image" content="img/neonbay-abend.jpg">
+<style>
+:root{--bg:#120c24;--bg2:#1b1235;--card:#21173f;--line:#3a2a66;--text:#f4eefc;--dim:#b9aad6;--pink:#ff2f7e;--cyan:#37e6e0;--gold:#ffc65a;--goldtxt:#ffc65a;--r:16px}
+@media (prefers-color-scheme:light){:root:not([data-theme=dark]){--bg:#f7f3ff;--bg2:#ece5fb;--card:#ffffff;--line:#d8cdf0;--text:#1d1233;--dim:#5d4f7e;--goldtxt:#8a4f00}}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:inherit}
+.wrap{max-width:1080px;margin:auto;padding:0 16px}
+header.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+header.top .wrap{display:flex;align-items:center;justify-content:space-between;height:56px}
+.logo{font-weight:900;letter-spacing:.04em;font-style:italic;font-size:20px}
+.logo b{color:var(--cyan)}.logo i{color:var(--pink);font-style:italic}
+nav a{margin-left:18px;text-decoration:none;color:var(--dim);font-size:14px}
+nav a:hover{color:var(--text)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 24px;border-radius:14px;font-weight:800;text-decoration:none;border:1px solid transparent;cursor:pointer}
+.btn.main{background:linear-gradient(90deg,var(--gold),var(--pink));color:#1b0f2c}
+.btn.ghost{border-color:var(--line);background:var(--card)}
+.hero{padding:56px 0 40px;display:grid;gap:28px;align-items:center}
+@media(min-width:860px){.hero{grid-template-columns:1.05fr 1fr}}
+h1{font-size:clamp(34px,6vw,60px);line-height:1.05;font-weight:900;font-style:italic}
+h1 em{font-style:italic;background:linear-gradient(90deg,var(--cyan),var(--pink));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{margin:16px 0 24px;color:var(--dim);font-size:18px;max-width:34em}
+.cta{display:flex;gap:12px;flex-wrap:wrap}
+.hero img{width:100%;border-radius:var(--r);border:1px solid var(--line);box-shadow:0 18px 50px rgba(255,47,126,.18)}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:8px 0 40px}
+.fact{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.fact b{display:block;font-size:30px;color:var(--cyan)}
+.fact span{color:var(--dim);font-size:14px}
+section{padding:36px 0}
+h2{font-size:clamp(24px,4vw,34px);margin-bottom:8px;font-style:italic}
+.sub{color:var(--dim);margin-bottom:22px;max-width:40em}
+.cities{display:grid;gap:16px}
+@media(min-width:760px){.cities{grid-template-columns:repeat(3,1fr)}}
+.city{background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.city img{width:100%;display:block;aspect-ratio:16/9;object-fit:cover}
+.city div{padding:16px}
+.city h3{margin-bottom:6px}
+.city p{color:var(--dim);font-size:15px}
+.feat{display:grid;gap:14px}
+@media(min-width:760px){.feat{grid-template-columns:repeat(3,1fr)}}
+.feat article{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px}
+.feat h3{margin-bottom:6px;color:var(--goldtxt)}
+.feat p{color:var(--dim);font-size:15px}
+.steps{display:grid;gap:12px;counter-reset:s}
+@media(min-width:760px){.steps{grid-template-columns:repeat(3,1fr)}}
+.steps li{list-style:none;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 16px 16px 56px;position:relative;counter-increment:s}
+.steps li::before{content:counter(s);position:absolute;left:14px;top:14px;width:30px;height:30px;border-radius:50%;background:var(--pink);color:#fff;font-weight:900;display:grid;place-items:center}
+.band{background:linear-gradient(135deg,var(--bg2),var(--card));border:1px solid var(--line);border-radius:var(--r);padding:28px;display:grid;gap:16px;align-items:center}
+@media(min-width:760px){.band{grid-template-columns:1fr auto}}
+.faq details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-bottom:10px}
+.faq summary{cursor:pointer;font-weight:700}
+.faq p{color:var(--dim);margin-top:8px}
+footer{border-top:1px solid var(--line);padding:26px 0 40px;color:var(--dim);font-size:14px}
+footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
+.note{font-size:13px;color:var(--dim)}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="logo"><b>NEON</b> <i>BAY</i></div>
+  <nav><a href="#staedte">Städte</a><a href="#spiel">Spiel</a><a href="#faq">Fragen</a><a class="btn main" href="https://babybounce500.github.io/chess-run-review/neonbay/" style="min-height:38px;padding:0 16px;margin-left:18px">Spielen</a></nav>
+</div></header>
+
+<main class="wrap">
+  <div class="hero">
+    <div>
+      <h1>Drei Städte.<br><em>Eine Geschichte.</em></h1>
+      <p class="lead">Juno Falk kommt heim und hält mit der Hafenwacht ein Viertel zusammen. Von der Küste von Neon Bay über die Brücken von Kronhafen bis in die Wüste von Sol Seco. Direkt im Browser, kostenlos, auch am Handy.</p>
+      <div class="cta">
+        <a class="btn main" href="https://babybounce500.github.io/chess-run-review/neonbay/">Jetzt kostenlos spielen</a>
+        <a class="btn ghost" href="../funnel/1-lead-magnet.html">Gratis-Bauplan lesen</a>
+      </div>
+      <p class="note" style="margin-top:12px">Keine Installation. Spielstand bleibt auf deinem Gerät.</p>
+    </div>
+    <img src="img/neonbay-abend.jpg" alt="Orangefarbener Wagen fährt über die Strandpromenade von Neon Bay im Abendlicht" width="1280" height="720">
+  </div>
+
+  <section style="padding-top:0"><video controls preload="metadata" playsinline poster="img/neonbay-nacht.jpg" style="width:100%;border-radius:16px;border:1px solid var(--line)"><source src="../video/neonbay-trailer-16x9.mp4" type="video/mp4"></video><p class="note" style="margin-top:8px">Trailer, 55 Sekunden, aus dem echten Spiel aufgenommen.</p></section>
+
+  <div class="facts">
+    <div class="fact"><b>3</b><span>Städte mit eigenem Look</span></div>
+    <div class="fact"><b>35</b><span>Hauptmissionen</span></div>
+    <div class="fact"><b>20</b><span>Nebenaufgaben</span></div>
+    <div class="fact"><b>14</b><span>Rennen mit Leih-Rennwagen</span></div>
+    <div class="fact"><b>0</b><span>Installationen nötig</span></div>
+  </div>
+
+  <section id="staedte">
+    <h2>Ankommen. Zusammenhalten. Weiterfahren.</h2>
+    <p class="sub">Jede Stadt hat eigenes Wetter, eigene Figuren und ein eigenes Kapitel der Geschichte. Deine Entscheidungen reisen mit.</p>
+    <div class="cities">
+      <article class="city"><img src="img/neonbay-nacht.jpg" alt="Neon Bay bei Nacht mit Neonschildern" loading="lazy"><div><h3>Neon Bay</h3><p>Küste, Hafen und Neon. Die Hafenwacht deckt auf, wer hinter dem Marina-Projekt steckt.</p></div></article>
+      <article class="city"><img src="img/kronhafen-bruecke.jpg" alt="Auf der Brücke in Kronhafen, Regenstimmung, Hochhäuser" loading="lazy"><div><h3>Kronhafen</h3><p>Backstein, Beton und zwei Brücken. Taxis, Presse und eine Treuhand-Chefin, die Küstenviertel aufkauft.</p></div></article>
+      <article class="city"><img src="img/solseco-wueste.jpg" alt="Wüstenstadt Sol Seco am Abend mit Palmen und Lehmhäusern" loading="lazy"><div><h3>Sol Seco</h3><p>Hitze, Staub und Brunnen, die leerlaufen sollen. Wer gewinnt, wenn Wasser zur Ware wird?</p></div></article>
+    </div>
+  </section>
+
+  <section id="spiel">
+    <h2>Was du tun kannst</h2>
+    <div class="feat">
+      <article><h3>Fahren und Rennen</h3><p>Sportwagen, Taxi, Buggy. Beim Rennen stellt der Veranstalter den Wagen, mit Gold schaltest du ihn frei.</p></article>
+      <article><h3>Geschichte mit Wahl</h3><p>Antworten ändern Szenen in den nächsten Städten: Wer hilft, wer live sendet, wer auf der Flucht ist.</p></article>
+      <article><h3>Taxi, Lieferung, Läden</h3><p>Fahrgäste am Straßenrand, Lieferungen auf Zeit, Läden mit Reparatur, Lack und einem Postkartenalbum.</p></article>
+    </div>
+  </section>
+
+  <section>
+    <h2>So startest du</h2>
+    <ol class="steps">
+      <li><b>Öffnen.</b><br>Link antippen, „Losfahren“ wählen. Mehr nicht.</li>
+      <li><b>Spielen.</b><br>Mit Tastatur, Touch oder Gamepad. Gespeichert wird automatisch.</li>
+      <li><b>Weiterreisen.</b><br>Nach dem Finale in Neon Bay geht es mit der Fähre nach Kronhafen.</li>
+    </ol>
+  </section>
+
+  <section>
+    <div class="band">
+      <div>
+        <h2 style="margin-bottom:6px">Wie entsteht so ein Spiel?</h2>
+        <p class="sub" style="margin:0">Der Bauplan zeigt, wie Neon Bay mit KI als Partner gebaut wurde: Struktur, Tests, Prompts und Fehler, die du dir sparen kannst.</p>
+      </div>
+      <a class="btn main" href="../funnel/1-lead-magnet.html">Gratis-Bauplan lesen</a>
+    </div>
+  </section>
+
+  <section id="faq" class="faq">
+    <h2>Fragen</h2>
+    <details><summary>Kostet das etwas?</summary><p>Das Spiel läuft kostenlos im Browser. Es gibt keine Werbung und keine Anmeldung.</p></details>
+    <details><summary>Läuft es auf dem Handy?</summary><p>Ja. Touch-Steuerung, Gamepad und Tastatur sind eingebaut. Auf sehr alten Geräten stellst du die Grafik im Pausenmenü auf „Niedrig“.</p></details>
+    <details><summary>Wo wird mein Spielstand gespeichert?</summary><p>Nur auf deinem Gerät im Browser. Du kannst ihn im Menü exportieren und importieren.</p></details>
+    <details><summary>Muss ich Neon Bay zuerst durchspielen?</summary><p>Die Geschichte beginnt in Neon Bay und führt nach Kronhafen und Sol Seco. Die Städte darfst du aber auch vorher frei befahren.</p></details>
+  </section>
+</main>
+
+<footer><div class="wrap">
+  <div>Neon Bay · alle Figuren und Namen sind erfunden.</div>
+  <div><a href="../funnel/impressum.html">Impressum</a> · <a href="../funnel/datenschutz.html">Datenschutz</a></div>
+</div></footer>
+</body>
+</html>

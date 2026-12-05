@@ -1,5 +1,8 @@
 # Änderungsprotokoll
 
+## 2026-12-05 (Neon Bay: Spielseite, Trailer und Gratis-Bauplan)
+- Neue Seite mit Trailer, Städteübersicht, Gratis-Bauplan zum Spielebauen mit KI und Angebotsübersicht.
+
 ## 2026-12-05 (Neon Bay: Läden und Postkartenalbum)
 - Neun Läden in den drei Städten: Reparatur, Lack, Spende an die Hafenwacht und 18 Sammel-Postkarten (Album komplett bringt Belohnung).
 
