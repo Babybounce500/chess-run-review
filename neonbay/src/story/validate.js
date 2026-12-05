@@ -2,6 +2,7 @@
 import { MAP, SPECS, specOf } from '../config.js';
 import { freshStory, QUESTS, RACES, PAINTS, VEHICLES, vehiclesOf } from './engine.js';
 import { CITY_IDS } from './arcs.js';
+import { CARDS } from '../content/shops.js';
 import { CHARACTERS } from '../content/characters.js';
 import { carPenetration } from '../vehicles.js';
 
@@ -14,7 +15,7 @@ export const CHOICES = {
   m13: ['ehrlich', 'absicht'], m22: ['umsonst', 'bezahlt'], m31: ['spott', 'respekt'], m41: ['hilft', 'yusuf'], m51: ['wecken', 'ruhig'],
   m63: ['buecher', 'sicher'], m72: ['veroeffentlichen', 'warten'], m73: ['laut', 'leise'], m102: ['fair', 'trick'], m111: ['alle', 'wenige']
 };
-export const KEEPSAKES = ['Fietes Boje', 'Messingschlüssel', 'Sandglas'];
+export const KEEPSAKES = ['Fietes Boje', 'Messingschlüssel', 'Sandglas', 'Postkartenalbum'];
 
 export function sanitizeStory(raw) {
   const r = obj(raw), s = freshStory();
@@ -34,6 +35,8 @@ export function sanitizeStory(raw) {
   s.track = QUESTS.some((q) => q.id === r.track) ? r.track : null;
   // Fortsetzung in Kronhafen und Sol Seco
   for (const c of CITY_IDS) { const e = obj(r.endings)[c]; if (Number.isInteger(e) && e >= 1 && e <= 3) s.endings[c] = e; const t = obj(r.arcTrust)[c]; if (typeof t === 'number' && Number.isFinite(t)) s.arcTrust[c] = Math.max(0, Math.min(100, t)); }
+  s.cards = [...new Set(list(r.cards).filter((c) => typeof c === 'string' && own(CARDS, c)))];
+  s.donated = int(r.donated, 0, 3, 0); s.album = r.album === true && Object.keys(CARDS).every((c) => s.cards.includes(c));
   s.unlocked = list(r.unlocked).filter((v) => typeof v === 'string' && own(VEHICLES, v));
   const nx = obj(r.next); s.next = typeof nx.city === 'string' && CITY_IDS.includes(nx.city) && QUESTS.some((q) => q.id === nx.quest && q.id[0] === 'm') ? { city: nx.city, quest: nx.quest } : null;
   return s;

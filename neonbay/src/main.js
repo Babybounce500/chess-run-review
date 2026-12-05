@@ -17,9 +17,10 @@ import { ENDINGS } from './content/missions.js';
 import { MEDALS } from './story/race.js';
 import { createSaves } from './save.js';
 import { createGameUI } from './ui/gameui.js';
-import { tasksPanel, garagePanel, slotsPanel, citiesPanel, jobsPanel } from './ui/panels.js';
+import { tasksPanel, garagePanel, slotsPanel, citiesPanel, jobsPanel, shopPanel, albumPanel } from './ui/panels.js';
 import { CITIES, cityOf } from './cities/index.js';
 import { startJob, cancelJob, jobGuide } from './jobs.js';
+import { shopById, shopsFor, buy as buyItem } from './shops.js';
 import { playTravel, playArrival, kindOfTrip } from './ui/travel.js';
 
 const qs = new URLSearchParams(location.search);
@@ -84,6 +85,17 @@ function openCities() {
     select: chooseCity
   }));
 }
+let shopSaid = '';
+function openShop(id) {
+  const shop = shopsFor(world).find((s) => s.id === id); if (!shop) return;
+  shopSaid = ''; audio.play('door'); controls.clear();
+  shell.setPaused(true);
+  shell.openPanel(shop.name, shopPanel({
+    state: () => state, shop: () => shop, said: () => shopSaid,
+    buy(i) { const r = buyItem(world, state, id, i); shopSaid = r.text; audio.play(r.ok ? 'good' : 'bad'); if (r.ok) save(); shell.renderPanel(); },
+    leave() { shell.closePanel(); shell.setPaused(false); }
+  }));
+}
 function openJobs() {
   shell.openPanel('Aufträge und Rennen', jobsPanel({
     state: () => state,
@@ -141,7 +153,8 @@ const tasks = {
   abort() { resume(); const ev = []; abortQuest(world, state, ev); handle(ev); },
   restart() { resume(); const ev = []; retryQuest(world, state, ev); handle(ev); },
   vehicle(type) { if (chooseVehicle(world, state, type)) { prev = null; view.reset(); cam = createCamera(state.mode === 'car' ? state.car.h : state.player.h); save(); } },
-  paint(id) { if (choosePaint(state, id)) save(); }
+  paint(id) { if (choosePaint(state, id)) save(); },
+  album() { shell.openPanel('Postkartenalbum', albumPanel(tasks)); }
 };
 const toGame = () => { shell.closePanel(); if (shell.state.screen !== 'play') shell.show('play'); controls.clear(); };
 const slots = {
@@ -204,13 +217,19 @@ function blend(k) {
   };
 }
 // Alles Sichtbare rund um Figuren, Ziele und Fahrzeuge
+// Ladentüren in der Nähe als sanft pulsierende Ringe (nur ohne laufende Aufgabe)
+function shopMarks(list) {
+  if (state.quest || state.job || state.mode !== 'foot') return list;
+  const near = shopsFor(world).filter((s) => Math.hypot(s.x - state.player.x, s.z - state.player.z) < 45).map((s) => ({ x: s.x, z: s.z, spark: true, shop: true }));
+  return near.length ? list.concat(near) : list;
+}
 function scene(vs, g) {
   const L = state.life, offers = state.quest ? {} : givers(state.story);
   const npcs = npcList(world, state).map((n) => (offers[n.who] && !n.quest ? { ...n, mark: offers[n.who] === 'main' ? 'gold' : offers[n.who] === 'side' ? 'cyan' : 'mute' } : n));
   const step_ = state.quest && stepsOf(state)[state.quest.step];
   return Object.assign(vs, {
     cars: L ? L.cars.concat(state.actors) : state.actors, peds: L ? L.peds : [], npcs, stash: state.stash,
-    targets: g ? g.targets : [], fire: g && g.fire, theme: state.weather,
+    targets: shopMarks(g ? g.targets : []), fire: g && g.fire, theme: state.weather,
     switches: step_ && step_.type === 'switches' ? { list: state.quest.vars.list, pos: state.quest.vars.pos, order: step_.order } : null,
     bag: step_ && step_.type === 'catch' ? state.quest.vars.bird : null
   });
@@ -271,6 +290,7 @@ function onEvent(e, silent) {
       if (lastRace && questById(e.id).race) { const r = lastRace; ui.card({ kind: 'race', kicker: 'Zieleinlauf', title: r.title, lines: ['Platz ' + r.place + (r.medal ? ' · Medaille ' + MEDALS[r.medal] : ''), 'Zeit ' + r.time.toFixed(1) + ' s' + (r.record ? ' · neue Bestzeit!' : ' · Bestzeit ' + state.story.best[r.id].time.toFixed(1) + ' s'), e.reward.money ? 'Preisgeld ' + e.reward.money : ''].filter(Boolean) }); }
       lastRace = null; break;
     }
+    case 'shop': openShop(e.id); break;
     case 'depart': setTimeout(() => { if (!state.quest && !state.job) chooseCity(e.to, { go: true }); }, 2200); break;
     case 'chapter': {
       const done = CHAPTERS[e.done];
@@ -301,7 +321,7 @@ function hud(vs, dt, g, blocked) {
   document.body.dataset.mode = state.mode;
   const a = blocked ? { primary: null, secondary: null } : actions(world, state), p = a.primary, s = a.secondary;
   const enterLike = p && !['talk', 'exit'].includes(p.kind);
-  controls.showButton('enter', !!enterLike, enterLike ? (p.kind === 'borrow' ? 'LEIHEN' : p.kind === 'switch' ? 'SCHAL­TEN' : 'EIN­STEIGEN') : undefined);
+  controls.showButton('enter', !!enterLike, enterLike ? (p.kind === 'borrow' ? 'LEIHEN' : p.kind === 'switch' ? 'SCHAL­TEN' : p.kind === 'shop' ? 'BETRETEN' : 'EIN­STEIGEN') : undefined);
   controls.showButton('talk', !!p && p.kind === 'talk'); controls.showButton('exit', driving && canExit(state));
   controls.showButton('alt', !!s, s ? (s.kind === 'hail' ? 'WINKEN' : 'ZURÜCK­GEBEN') : undefined);
   const pad = controls.source() === 'pad', parts = [];
@@ -417,6 +437,8 @@ window.__game = {
 if (TEST) {
   window.__test = {
     world: () => world,
+    shops: () => shopsFor(world).map((s) => ({ id: s.id, x: s.x, z: s.z, n: s.items.length })),
+    state: () => state,
     frames: () => frames.splice(0),
     set(patch) { Object.assign(state.car, patch.car || {}); Object.assign(state.player, patch.player || {}); if (patch.mode) state.mode = patch.mode; prev = null; if (patch.yaw !== undefined) { cam.yaw = patch.yaw; cam.mode = state.mode; cam.idle = 0; cam.dist = 20; } },
     screen: (x, y, z) => view.project(x, y, z),

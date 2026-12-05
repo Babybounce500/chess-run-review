@@ -19,7 +19,7 @@ export default {
   },
   lotMax: { towers: 34, old: 22, warehouse: 40, mixed: 28 },
   // Benannte Orte für die Geschichte (x, z)
-  anchors: { ferry: [219, 246], hafenbuero: [256, 196], fiete: [219, 262] },
+  anchors: { ferry: [219, 246], hafenbuero: [256, 196], fiete: [219, 262], eisdiele: [44, 197], werkstatt: [62, 90], kiosk1: [-62, 196] },
   district(block) {
     if (block.j === 5) return block.cx > 120 ? 'warehouse' : 'shore';
     if (Math.abs(block.cx + 20) < 125 && block.cz < -80) return 'towers';

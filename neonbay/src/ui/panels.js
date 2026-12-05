@@ -6,6 +6,7 @@ import { MEDALS } from '../story/race.js';
 import { SLOTS } from '../save.js';
 import { CITIES } from '../cities/index.js';
 import { BROKER } from '../jobs.js';
+import { describe, cardsOf, owner, CARDS, ALBUM_REWARD } from '../shops.js';
 
 const h = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
 const button = (txt, fn, cls = '') => { const b = h('button', cls, txt); b.type = 'button'; b.onclick = fn; return b; };
@@ -13,6 +14,33 @@ const button = (txt, fn, cls = '') => { const b = h('button', cls, txt); b.type 
 const sure = (txt, question, fn, cls) => { const b = button(txt, () => { if (b.dataset.sure) return fn(); b.dataset.sure = '1'; b.textContent = question; }, cls); return b; };
 
 // ctx: { state(), replay(id), track(id), abort(), restart(), vehicle(type), paint(id), refresh() }
+// Laden: Waren mit Preis, Kauf per Knopf (ctx: state(), buy(shopId, index), refresh())
+export function shopPanel(ctx) {
+  return (box) => {
+    const st = ctx.state(), shop = ctx.shop(), s = st.story;
+    box.appendChild(h('p', 'lead', shop.name + ' · ' + owner(shop)));
+    box.appendChild(h('p', 'stats', '„' + shop.hello + '“'));
+    box.appendChild(h('p', 'stats', 'Geld ' + s.money + ' · Postkarten ' + cardsOf(s).length + ' von ' + Object.keys(CARDS).length + (s.album ? ' · Album komplett' : '')));
+    if (ctx.said()) box.appendChild(h('p', 'lead', ctx.said()));
+    shop.items.forEach((item, i) => {
+      const d = describe(s, st.car, item), row = h('div', 'row'), label = h('span', '');
+      label.append(h('b', '', d.name), h('small', '', d.note));
+      const b = button(d.can ? d.price + ' Geld' : '–', () => ctx.buy(i)); b.disabled = !d.can || s.money < d.price;
+      row.append(label, b); box.appendChild(row);
+    });
+    box.appendChild(button('Laden verlassen', () => ctx.leave()));
+  };
+}
+// Sammelalbum: alle Postkarten je Stadt
+export function albumPanel(ctx) {
+  return (box) => {
+    const s = ctx.state().story, have = new Set(cardsOf(s));
+    box.appendChild(h('p', 'lead', 'Postkartenalbum · ' + have.size + ' von ' + Object.keys(CARDS).length + (s.album ? ' · komplett' : '')));
+    box.appendChild(h('p', 'stats', 'Postkarten gibt es in den Läden. Das vollständige Album bringt ' + ALBUM_REWARD + ' Geld.'));
+    for (const [id, name] of Object.entries(CARDS)) { const row = h('div', 'row'), label = h('span', ''); label.append(h('b', '', have.has(id) ? name : '???'), h('small', '', { nb: 'Neon Bay', kh: 'Kronhafen', so: 'Sol Seco' }[id.slice(0, 2)])); row.appendChild(label); row.appendChild(h('span', '', have.has(id) ? '✓' : '○')); box.appendChild(row); }
+  };
+}
+
 export function tasksPanel(ctx) {
   return (box) => {
     const st = ctx.state(), s = st.story, city = st.city || 'neonbay', arc = arcOf(city), ch = chapterOf(s, city), m = nextMain(s, city), cityName = CITIES[city] ? CITIES[city].name : city;
@@ -51,6 +79,7 @@ export function tasksPanel(ctx) {
     section('Hauptaufgaben', arcIds(arc).map(questById).filter((q) => q.chapter <= ch), finished ? 'Alle erledigt.' : '');
     section('Nebenaufgaben', mine(SIDE.map((q) => questById(q.id)).concat(QUESTS.filter((q) => q.city && q.city !== 'neonbay' && kindOf(q) === 'side')).filter((q, i, a) => a.indexOf(q) === i)));
     section(city === 'neonbay' ? 'Benefizrennen' : 'Rennen', races);
+    if (ctx.album) { box.appendChild(h('h3', '', 'Sammelalbum')); box.appendChild(h('p', 'stats', 'Postkarten: ' + cardsOf(s).length + ' von ' + Object.keys(CARDS).length)); box.appendChild(button('Postkartenalbum öffnen', () => ctx.album())); }
   };
 }
 

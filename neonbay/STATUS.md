@@ -12,6 +12,7 @@ Vorlagen: `PLAN-NEON-BAY-STORY.md` (Kapitel 1 bis 5), `DREHBUCH-STAEDTE.md` (Kap
 - **Reise-Sequenz** (Fähre oder Bus, 6 s, überspringbar, bei reduzierter Bewegung nur eine Einblendung) und Einblendung in der Zielstadt. Brückenmissionen lösen die Reise selbst aus und das Spiel läuft in der Zielstadt ohne Menü weiter.
 - **Fahrgäste:** Freie Taxiaufträge in Kronhafen zeigen einen wartenden Fahrgast; Dora und Chuy vermitteln Aufträge.
 - Abspann nach m113 mit Rückblick (Hauptmissionen je Stadt, Nebenaufgaben, Medaillen) und **Freie Fahrt Plus**.
+- **Läden (05.12.2026):** 9 Läden in den drei Städten (Eisdiele, Werkstätten, Kiosk, Zeitungsstand, Kantine, Mercado). Tür in der Nähe zeigt „betreten“, solange keine Aufgabe oder kein Auftrag läuft. Waren: Reparatur, Lack, Spende an die Wacht (Vertrauen), 18 Postkarten fürs Sammelalbum (vollständig: 300 Geld und Erinnerungsstück). Tests: shops-test (37), shops-browser-test (21). Grenze: Läden sind Panels, keine begehbaren Innenräume.
 - Spielstand Fassung 5: `story.endings`, `arcTrust`, `unlocked`, `next`; Fassungen 1 bis 4 laden unverändert; neue Felder werden streng geprüft.
 
 ## Prüfstand (02.12.2026, alles auf dem Entwicklungsrechner mit echter Grafikkarte)

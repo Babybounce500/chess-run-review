@@ -16,6 +16,7 @@ import { createPlayer, distanceToCar } from '../player.js';
 import { walkSpot, homeSpot } from '../places.js';
 import { hail } from '../traffic.js';
 import { PLAYER } from '../config.js';
+import { nearestShop } from '../shops.js';
 export { ARCS, arcOf, arcOpen, arcIds, currentArc, passes, stepsFor };
 
 export { MAIN, SIDE, RACES, CHAPTERS, VEHICLES, PAINTS };
@@ -32,7 +33,7 @@ export const kindOf = (q) => (q.race ? 'race' : q.id[0] === 'm' ? 'main' : 'side
 
 export function freshStory() {
   return { done: {}, trust: 50, money: 0, choices: {}, helpers: [], best: {}, vehicle: 'wacht', paint: 'standard', paints: ['standard'], keepsakes: [], map: false, ending: 0, nia: 0, track: null, thanks: 0,
-    endings: {}, arcTrust: {}, unlocked: [], next: null };
+    endings: {}, arcTrust: {}, unlocked: [], next: null, cards: [], donated: 0, album: false };
 }
 // Die nächste Hauptmission eines Bogens (null: Bogen gesperrt oder erledigt)
 export const nextMain = (story, city = 'neonbay') => {
@@ -289,6 +290,8 @@ function freeActions(world, st) {
     if (near) out.secondary = { kind: 'return', label: 'Wagen zurückgeben' };
   }
   if (st.mode !== 'foot') return out;
+  // Ladentür: nur ohne laufende Aufgabe oder Auftrag
+  if (!st.quest && !st.job && !st.talk) { const shop = nearestShop(world, st); if (shop) out.primary = { kind: 'shop', label: shop.name + ' betreten', id: shop.id }; }
   if (st.stash && car.borrowed && !car.borrowed.quest && distanceToCar(st.stash, p.x, p.z) <= PLAYER.enterRange && distanceToCar(st.stash, p.x, p.z) < distanceToCar(car, p.x, p.z)) out.primary = { kind: 'own', label: 'Eigenes Auto nehmen' };
   if (st.life && !st.quest && !car.borrowed) {
     let best = null, bd = 26;
@@ -314,6 +317,7 @@ export function press(world, st, which, events) {
   if (a.kind === 'enter' || a.kind === 'exit') return false;
   const step = stepOf(st), S = step && STEPS[step.type];
   if (S && S.act) { const q = S.actions(makeApi(world, st, []), step, st.quest.vars); if (q && q[which]) { S.act(makeApi(world, st, events), step, st.quest.vars, a.kind, a); return true; } }
+  if (a.kind === 'shop') { events.push({ type: 'shop', id: a.id }); return true; }
   if (a.kind === 'hail') { const c = st.life.cars.find((c) => c.id === a.id); if (c) { hail(st.life, c); events.push({ type: 'hail' }); } return true; }
   if (a.kind === 'borrow') {
     const L = st.life, i = L.cars.findIndex((c) => c.id === a.id); if (i < 0) return true;

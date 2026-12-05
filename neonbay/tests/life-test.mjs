@@ -10,7 +10,7 @@ import { createCar, carOverlap, carPenetration, speedOf } from '../src/vehicles.
 import { isFree } from '../src/world.js';
 import { createRng } from '../src/rng.js';
 import { SEED, DT, specOf } from '../src/config.js';
-import { RESIDENTS } from '../src/content/characters.js';
+import { RESIDENTS, homeOf } from '../src/content/characters.js';
 
 v8.setFlagsFromString('--expose-gc'); const gc = vm.runInNewContext('gc');
 let pass = 0, fail = 0;
@@ -45,7 +45,7 @@ ok('jede Spur hat eine Fortsetzung', net.links.slice(0, net.laneCount).every((l)
 section('Figuren');
 {
   const st = createState(world), list = npcList(world, st);
-  ok('alle Bewohner stehen frei in der Stadt', list.length === RESIDENTS.length && list.every((n) => isFree(world, n.x, n.z, 0.5)), list.filter((n) => !isFree(world, n.x, n.z, 0.5)));
+  ok('alle Bewohner stehen frei in der Stadt', list.length === RESIDENTS.filter((id) => homeOf(id, world.city || 'neonbay')).length && list.every((n) => isFree(world, n.x, n.z, 0.5)), list.filter((n) => !isFree(world, n.x, n.z, 0.5)));
   const n = list[0]; st.player.x = n.x - 1.6; st.player.z = n.z;
   const act = primaryAction(world, st); ok('neben einer Figur: Reden angeboten', act && act.kind === 'talk' && act.id === n.id, act);
   const ev = step(world, st, { use: true }); ok('E löst das Gespräch aus', ev.some((e) => e.type === 'talk' && e.id === n.id), ev);

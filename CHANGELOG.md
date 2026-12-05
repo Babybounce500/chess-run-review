@@ -1,5 +1,8 @@
 # Änderungsprotokoll
 
+## 2026-12-05 (Neon Bay: Läden und Postkartenalbum)
+- Neun Läden in den drei Städten: Reparatur, Lack, Spende an die Hafenwacht und 18 Sammel-Postkarten (Album komplett bringt Belohnung).
+
 ## 2026-12-02 (Neon Bay Basic)
 - Zusätzliche Adresse neonbay-basic mit dem alten Stand (nur Neon Bay, ohne Städte), eigene Speicherstände.
 
