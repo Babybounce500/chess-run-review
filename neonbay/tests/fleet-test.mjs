@@ -9,6 +9,8 @@ import { VEHICLES, isBuyable } from '../src/story/cars.js';
 import { vehiclesOf, chooseVehicle, freshStory } from '../src/story/engine.js';
 import { sanitizeStory } from '../src/story/validate.js';
 import { SHOPS, shopsFor, buy, describe } from '../src/shops.js';
+import { person, seatOnBike } from '../src/figure.js';
+import { CHARACTERS } from '../src/content/characters.js';
 import { carPenetration, forwardSpeed, speedOf } from '../src/vehicles.js';
 import { specOf } from '../src/config.js';
 
@@ -71,7 +73,8 @@ section('Modelle');
   const sigs = [...OLD, ...NEW].map(sig);
   ok('alle Modelle sind verschieden', new Set(sigs).size === sigs.length, sigs);
   const rider = heroCar('bike', '#fff'), noRider = new THREE.Box3().setFromObject(new THREE.Mesh(trafficGeometry('bike')));
-  ok('Motorrad: Fahrer sitzt (Helm höher als die Maschine)', new THREE.Box3().setFromObject(rider.group).max.y > noRider.max.y + 0.3, [new THREE.Box3().setFromObject(rider.group).max.y, noRider.max.y]);
+  ok('Motorrad: Fahrerdaten für die Spielfigur vorhanden, Modell ohne eingebauten Fahrer', !!rider.riderSpec && rider.riderSpec.helmet && new THREE.Box3().setFromObject(rider.group).max.y <= noRider.max.y + 0.05, [rider.riderSpec, new THREE.Box3().setFromObject(rider.group).max.y, noRider.max.y]);
+  ok('Motorrad: Spielfigur sitzt auf der Maschine (Kopf höher als die Maschine)', (() => { const fig = person(CHARACTERS.juno.look); seatOnBike(fig, rider.riderSpec, true, rider.riderSpec.helmet); rider.lean.add(fig.group); rider.group.updateMatrixWorld(true); const y = new THREE.Box3().setFromObject(fig.group).max.y; rider.lean.remove(fig.group); return y > noRider.max.y + 0.3; })());
   ok('Motorrad neigt sich stärker in Kurven', heroCar('bike', '#fff').leanK > 3 && heroCar('wacht', '#fff').leanK === 1);
   ok('E-Autos haben grüne Akzente (Nabe) und kein Auspuff-Merkmal', SHAPES.volt.ev && SHAPES.aero.ev && !SHAPES.hyper.ev);
 }

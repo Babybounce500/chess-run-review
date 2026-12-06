@@ -227,7 +227,7 @@ export function person(look) {
   const k = L.size || 1; root.scale.setScalar(k);
   let phase = 0, last = 0, blend = 0, clock = Math.random() * 20;
   return {
-    group: root,
+    group: root, rig: { pelvis, torso, skull, arms, legs, k },
     animate(p, walked, speed, dt, wave = 0) {
       const step = Math.max(0, walked - last); last = walked; clock += dt;
       const run = Math.max(0, Math.min(1, (speed - 3.6) / 2.8)), stride = (1.5 + run * 1.1) * k;
@@ -248,4 +248,20 @@ export function person(look) {
       skull.rotation.x = -run * 0.14 * blend;
     }
   };
+}
+
+// Figur auf ein Motorrad setzen (Sitzhaltung, Hände am Lenker) und einen offenen Helm in der Farbe des Fahrzeugs aufsetzen.
+// R: Fahrerdaten des Fahrzeugs (hip/shoulder/hand als [Höhe, Länge]), sport: geduckte Haltung.
+export function seatOnBike(fig, R, sport, helmetColor) {
+  const { pelvis, torso, skull, arms, legs, k } = fig.rig, root = fig.group;
+  root.position.set(0, R.hip[0] - BODY.hipY * k, R.hip[1]); root.rotation.set(0, 0, 0);
+  pelvis.position.set(0, BODY.hipY, 0);
+  torso.rotation.set(sport ? 0.62 : 0.2, 0, 0);
+  legs.forEach((l, i) => { l.a.rotation.set(sport ? -1.25 : -1.1, 0, (i ? -1 : 1) * 0.12); l.b.rotation.set(sport ? 1.55 : 1.25, 0, 0); });
+  arms.forEach((a, i) => { a.a.rotation.set(sport ? -1.25 : -0.85, 0, (i ? 1 : -1) * 0.14); a.b.rotation.set(sport ? -0.55 : -0.6, 0, 0); });
+  skull.rotation.set(sport ? -0.45 : -0.12, 0, 0);
+  const B = createBuilder(); B.add(new THREE.SphereGeometry(0.158, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), mat(0, 0.15, -0.012, -0.12, 0, 0), col(helmetColor));
+  B.box(-0.13, 0.124, 0.1, 0.13, 0.148, 0.15, shade(col(helmetColor), 0.8));
+  const helm = new THREE.Mesh(B.build(), new THREE.MeshLambertMaterial({ vertexColors: true })); skull.add(helm);
+  return helm;
 }

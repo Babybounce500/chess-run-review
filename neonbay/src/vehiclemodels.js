@@ -196,7 +196,7 @@ export function heroCar(type, paint) {
   const S = SHAPES[type] || SHAPES.wacht, group = new THREE.Group(), lean = new THREE.Group(); group.add(lean);
   const paintMat = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 70, specular: 0x886655 });
   const lit = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const B = createBuilder(), dark = col('#241c30'); body(B, S, col(paint), dark, true);
+  const B = createBuilder(), dark = col('#241c30'); body(B, S, col(paint), dark, !S.bike);
   const w = S.width, cream = col('#fff2e8');
   if (type === 'wacht' || !SHAPES[type]) {
     // Streifen und Zeichen der Wacht
@@ -224,5 +224,5 @@ export function heroCar(type, paint) {
   const tailMat = new THREE.MeshBasicMaterial({ color: 0x80101e, toneMapped: false }); lean.add(new THREE.Mesh(tail.build(), tailMat));
   const wheelB = createBuilder(); wheel(wheelB, 0, 0, 0, S.r, S); const wheelGeo = wheelB.build();
   const wheels = wheelsOf(S).map(([x, y, z], i) => { const pivot = new THREE.Group(), spin = new THREE.Mesh(wheelGeo, lit); pivot.position.set(x, y + 0.02, z); pivot.add(spin); group.add(pivot); return { pivot, spin, front: z > 0 }; });
-  return { group, lean, wheels, tailMat, radius: S.r, leanK: S.bike ? 6 : 1 };
+  return { group, lean, wheels, tailMat, radius: S.r, leanK: S.bike ? 6 : 1, bike: S.bike || null, riderSpec: S.rider || null };
 }

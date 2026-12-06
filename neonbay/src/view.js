@@ -5,7 +5,7 @@ import { buildCity } from './citymesh.js';
 import { createEnvironment } from './environment.js';
 import { createEffects } from './effects.js';
 import { palmGeometry, lampGeometry, lampGlowGeometry, bollardGeometry, benchGeometry, planterGeometry, treeGeometry, cactusGeometry, waterTowerGeometry } from './models.js';
-import { person } from './figure.js';
+import { person, seatOnBike } from './figure.js';
 import { trafficGeometry, heroCar, CAR_COLORS, PAINT_DEFAULT } from './vehiclemodels.js';
 import { createCrowd, randomLook } from './crowd.js';
 import { CHARACTERS } from './content/characters.js';
@@ -68,6 +68,14 @@ export function createView(container, world, quality = 'high') {
     return h;
   }
   let figureLook = CHARACTERS.juno.look, figure = person(figureLook); scene.add(figure.group);
+  // Auf Motorrädern sitzt Junos Figur selbst (mit ihrem Outfit), gebaut beim ersten Fahren und bei jedem Outfitwechsel neu
+  function seatRider(h, driving) {
+    if (!h || !h.riderSpec) return;
+    if (h.rider && h.riderLook !== CHARACTERS.juno.look) { h.lean.remove(h.rider.group); dropRider(h.rider); h.rider = null; }
+    if (!h.rider && driving) { h.riderLook = CHARACTERS.juno.look; h.rider = person(h.riderLook); seatOnBike(h.rider, h.riderSpec, h.bike === 'sport', h.riderSpec.helmet); h.lean.add(h.rider.group); }
+    if (h.rider) h.rider.group.visible = driving;
+  }
+  const dropRider = (a) => a.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.dispose) o.material.dispose(); });
   // Outfitwechsel: Junos Figur (und ihr Auftritt in Szenen) neu bauen, sobald sich ihr Aussehen ändert
   const dropFigure = (a) => { scene.remove(a.group); if (a.shadow) scene.remove(a.shadow); a.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.dispose) o.material.dispose(); }); };
   function dress() {
@@ -124,6 +132,7 @@ export function createView(container, world, quality = 'high') {
     // Figur
     const p = vs.player, onFoot = vs.mode === 'foot';
     dress();
+    seatRider(hero, vs.mode === 'car');
     figure.group.visible = manShadow.visible = onFoot && Math.hypot(cam.pos[0] - p.x, cam.pos[1] - 1.4 - p.y, cam.pos[2] - p.z) > 0.75;
     figure.group.position.set(p.x, p.y, p.z); figure.group.rotation.y = p.h;
     figure.animate(p, p.walked, Math.hypot(p.vx, p.vz), dt);

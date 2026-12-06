@@ -1,5 +1,8 @@
 # Änderungsprotokoll
 
+## 2026-12-06 (Neon Bay: Fahrer auf Motorrädern)
+- Auf Roller und Sportbike sitzt jetzt deine Spielfigur mit ihrem Outfit statt eines dunklen Platzhalters, mit Helm in der Fahrzeugfarbe
+
 ## 2026-12-06 (Neon Bay: Bestellen im Menü)
 - Fahrzeuge, Outfits und Postkarten lassen sich jetzt direkt im Menü bestellen (Werkstatt, Garderobe, Album), die Läden bleiben
 
