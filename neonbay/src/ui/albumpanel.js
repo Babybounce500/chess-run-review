@@ -87,6 +87,8 @@ export function albumPanel(ctx) {
     const tabs = h('div', 'tabs');
     for (const [id, name] of TABS) { const b = button(name, () => { ui.tab = id; ui.big = null; ctx.refresh(); }, id === ui.tab ? 'on' : ''); b.dataset.tab = id; b.setAttribute('aria-pressed', String(id === ui.tab)); tabs.appendChild(b); }
     box.appendChild(tabs);
+    const kind = { cards: ['card', 'Postkarten'], outfits: ['outfit', 'Outfits'], vehicles: ['vehicle', 'Fahrzeuge'] }[ui.tab];
+    if (kind && ctx.online) { const ob = button(kind[1] + ' bestellen', () => ctx.online(kind[0])); ob.id = 'orderCard'; box.appendChild(ob); }
     ({ cards: cardsTab, outfits: outfitsTab, vehicles: vehiclesTab, donations: donationsTab }[ui.tab] || cardsTab)(box, ctx, s);
   };
 }
@@ -98,6 +100,7 @@ export function wardrobePanel(ctx) {
     box.appendChild(h('p', 'lead', 'Garderobe · du trägst: ' + worn.name));
     box.appendChild(h('p', 'stats', (s.outfits || []).length ? 'Wähle ein Outfit. Kleidung kaufst du in der Boutique, im Streetwear-Laden und in der Wüstenschneiderei.' : 'Noch keine neuen Kleider. Kleiderläden gibt es in jeder Stadt.'));
     outfitGrid(box, ctx, s);
+    if (ctx.online) { const ob = button('Outfits bestellen', () => ctx.online('outfit')); ob.id = 'orderOutfit'; box.appendChild(ob); }
     if (ctx.album) box.appendChild(button('Album öffnen', () => ctx.album()));
   };
 }

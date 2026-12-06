@@ -6,7 +6,7 @@ import { MEDALS } from '../story/race.js';
 import { SLOTS } from '../save.js';
 import { CITIES } from '../cities/index.js';
 import { BROKER } from '../jobs.js';
-import { describe, cardsOf, owner, CARDS, ALBUM_REWARD } from '../shops.js';
+import { describe, cardsOf, owner, CARDS, ALBUM_REWARD, onlineItems, ONLINE_TYPES } from '../shops.js';
 
 const h = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
 const button = (txt, fn, cls = '') => { const b = h('button', cls, txt); b.type = 'button'; b.onclick = fn; return b; };
@@ -36,6 +36,23 @@ export function shopPanel(ctx) {
     });
     if (ctx.album) box.appendChild(button('Album ansehen', () => ctx.album()));
     box.appendChild(button('Laden verlassen', () => ctx.leave()));
+  };
+}
+// Bestellen im Menü (Fahrzeuge, Outfits, Postkarten): ctx: { state(), type, said(), buy(id), wear(id), back() }
+export function onlinePanel(ctx) {
+  return (box) => {
+    const st = ctx.state(), s = st.story;
+    box.appendChild(h('p', 'lead', 'Bestellen: ' + ONLINE_TYPES[ctx.type] + ' · Geld ' + s.money));
+    box.appendChild(h('p', 'stats', 'Gleiche Preise wie im Laden, du musst nicht hinfahren.'));
+    if (ctx.said()) box.appendChild(h('p', 'lead', ctx.said()));
+    for (const item of onlineItems(ctx.type)) {
+      const d = describe(s, st.car, item), row = h('div', 'row'), label = h('span', '');
+      row.dataset.id = item.id; label.append(h('b', '', d.name), h('small', '', d.note));
+      if (d.wear) { row.append(label, button('Anziehen', () => ctx.wear(d.id))); box.appendChild(row); continue; }
+      const b = button(d.can ? d.price + ' Geld' : '–', () => ctx.buy(item.id)); b.disabled = !d.can || s.money < d.price;
+      row.append(label, b); box.appendChild(row);
+    }
+    box.appendChild(button('Zurück', () => ctx.back()));
   };
 }
 // Sammelalbum mit Bildern und Garderobe: siehe albumpanel.js
@@ -135,6 +152,7 @@ export function garagePanel(ctx) {
       if (open.includes(id)) { const b = button(s.vehicle === id ? 'Gewählt' : 'Nehmen', () => { ctx.vehicle(id); ctx.refresh(); }); b.disabled = locked || s.vehicle === id; row.appendChild(b); }
       box.appendChild(row);
     }
+    if (ctx.online) { const ob = button('Fahrzeuge bestellen', () => ctx.online('vehicle')); ob.id = 'orderVehicle'; box.appendChild(ob); }
     box.appendChild(h('h3', '', 'Lack · Geld ' + s.money));
     for (const [id, p] of Object.entries(PAINTS)) {
       const have = s.paints.includes(id), row = h('div', 'row'), label = h('span', '');

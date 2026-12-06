@@ -1,0 +1,22 @@
+// Bestellen im Menü: Fahrzeuge, Outfits, Postkarten ohne Weg zum Laden. node tests/online-test.mjs
+import { createWorld } from '../src/world.js';
+import { createState } from '../src/sim.js';
+import { buyOnline, onlineItems, describe, SHOPS } from '../src/shops.js';
+let pass = 0, fail = 0;
+const ok = (n, c, x) => { if (c) { pass++; console.log('  ok   ' + n); } else { fail++; console.log('  FAIL ' + n + (x !== undefined ? ' -> ' + JSON.stringify(x) : '')); } };
+const world = createWorld(), st = createState(world);
+for (const t of ['vehicle', 'outfit', 'card']) ok('Waren für ' + t, onlineItems(t).length > 0, onlineItems(t).length);
+ok('keine doppelten Waren', ['vehicle', 'outfit', 'card'].every((t) => new Set(onlineItems(t).map((i) => i.id)).size === onlineItems(t).length));
+const s = st.story; s.money = 0;
+const car = onlineItems('vehicle').find((i) => describe(s, st.car, i).can), card = onlineItems('card')[0], outfit = onlineItems('outfit')[0];
+let r = buyOnline(st, 'card', card.id); ok('ohne Geld kein Kauf', !r.ok && /fehlen/.test(r.text), r);
+s.money = 100000; st.player.x = 0; st.player.z = 0; st.mode = 'foot';
+const m0 = s.money; r = buyOnline(st, 'card', card.id);
+ok('Postkarte weit weg vom Laden', r.ok && s.cards.includes(card.id) && s.money === m0 - card.price, r);
+r = buyOnline(st, 'card', card.id); ok('Doppelkauf abgelehnt', !r.ok && s.money === m0 - card.price, r);
+r = buyOnline(st, 'outfit', outfit.id); ok('Outfit gekauft und angezogen', r.ok && s.outfits.includes(outfit.id) && s.outfit === outfit.id && r.event === 'outfit', r);
+r = buyOnline(st, 'vehicle', car.id); ok('Fahrzeug gekauft', r.ok && s.owned.includes(car.id), r);
+ok('unbekannte Ware abgelehnt', !buyOnline(st, 'vehicle', 'gibtsnicht').ok && !buyOnline(st, 'paint', 'x').ok);
+const everyCard = onlineItems('card'); for (const c of everyCard) buyOnline(st, 'card', c.id);
+ok('Album komplett über das Menü', !!s.album || everyCard.length < 1, s.album);
+console.log(`\n${pass} bestanden, ${fail} fehlgeschlagen`); process.exit(fail ? 1 : 0);

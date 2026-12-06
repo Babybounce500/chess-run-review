@@ -69,7 +69,11 @@ export function buy(world, st, shopId, index, amount) {
   if (!shop) return { ok: false, text: 'Diesen Laden gibt es hier nicht.' };
   if (Math.hypot(shop.x - st.player.x, shop.z - st.player.z) > SHOP_RANGE + 6 && st.mode === 'foot') return { ok: false, text: 'Du bist zu weit weg.' };
   const item = shop.items[index]; if (!item) return { ok: false, text: 'Das gibt es nicht.' };
-  const d = describe(s, st.car, item);
+  return purchase(st, item, amount);
+}
+// Gemeinsamer Kaufkern für Läden und Menü
+function purchase(st, item, amount) {
+  const s = st.story, d = describe(s, st.car, item);
   if (!d.can) return { ok: false, text: item.type === 'repair' ? 'Dein Wagen ist in Ordnung.' : item.type === 'outfit' ? 'Dieses Outfit hast du schon.' : 'Das hast du schon.' };
   const price = item.type === 'donate' && AMOUNTS.includes(amount) ? amount : d.price;
   if (s.money < price) return { ok: false, text: 'Dafür fehlen dir ' + (price - s.money) + ' Geld.' };
@@ -87,4 +91,18 @@ export function buy(world, st, shopId, index, amount) {
   const all = Object.keys(CARDS).every((c) => s.cards.includes(c));
   if (all && !s.album) { s.album = true; s.money += ALBUM_REWARD; if (!s.keepsakes.includes('Postkartenalbum')) s.keepsakes.push('Postkartenalbum'); return { ok: true, text: 'Album komplett! Belohnung: ' + ALBUM_REWARD + ' Geld.', event: 'album' }; }
   return { ok: true, text: 'Postkarte im Album (' + s.cards.length + ' von ' + Object.keys(CARDS).length + ').' };
+}
+
+// Bestellen im Menü: Waren aller Läden einer Art (Auto, Outfit, Postkarte), ohne Weg zum Laden. Gleiche Preise.
+export const ONLINE_TYPES = { vehicle: 'Fahrzeuge', outfit: 'Outfits', card: 'Postkarten' };
+export function onlineItems(type) {
+  const seen = new Set(), out = [];
+  for (const sh of SHOPS) for (const it of sh.items) if (it.type === type && !seen.has(it.id)) { seen.add(it.id); out.push(it); }
+  return out;
+}
+export function buyOnline(st, type, id) {
+  if (!ONLINE_TYPES[type]) return { ok: false, text: 'Das gibt es nicht.' };
+  const item = onlineItems(type).find((i) => i.id === id);
+  if (!item) return { ok: false, text: 'Das gibt es nicht.' };
+  return purchase(st, item);
 }

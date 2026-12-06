@@ -1,5 +1,8 @@
 # Änderungsprotokoll
 
+## 2026-12-06 (Neon Bay: Bestellen im Menü)
+- Fahrzeuge, Outfits und Postkarten lassen sich jetzt direkt im Menü bestellen (Werkstatt, Garderobe, Album), die Läden bleiben
+
 ## 2026-12-06 (Neon Bay: Karte, Outfits, Fuhrpark, Wohnung, Aufnahme)
 - Stadtkarte mit Markern, Outfits, mehr Fahrzeuge und Motorräder, Wirtschaft mit Kosten und Spenden, eigene Wohnung, Aufnahme im Spiel (F9, H), schwerere Missionen und Rennen, Fix für Der falsche Funk
 

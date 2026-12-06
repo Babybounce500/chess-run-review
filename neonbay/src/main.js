@@ -17,12 +17,12 @@ import { ENDINGS } from './content/missions.js';
 import { MEDALS } from './story/race.js';
 import { createSaves } from './save.js';
 import { createGameUI } from './ui/gameui.js';
-import { tasksPanel, garagePanel, slotsPanel, citiesPanel, jobsPanel, shopPanel, albumPanel, wardrobePanel } from './ui/panels.js';
+import { tasksPanel, garagePanel, slotsPanel, citiesPanel, jobsPanel, shopPanel, albumPanel, wardrobePanel, onlinePanel } from './ui/panels.js';
 import { recoverPaid, recoverQuote, quoteLabel } from './economy.js';
 import { applyOutfit, wornOutfit, wear as wearOutfit, OUTFITS } from './content/outfits.js';
 import { CITIES, cityOf } from './cities/index.js';
 import { startJob, cancelJob, jobGuide } from './jobs.js';
-import { shopById, shopsFor, buy as buyItem } from './shops.js';
+import { shopById, shopsFor, buy as buyItem, buyOnline } from './shops.js';
 import { homeDoorFor } from './home/door.js';
 import { hasKey, buyKey, buyItem as buyHomeItem, buyLevel, sleep as sleepHome } from './home/state.js';
 import { homeData } from './home/data.js';
@@ -113,6 +113,21 @@ function openShop(id) {
     wear(oid) { if (wearOutfit(state.story, oid)) { applyOutfit(oid); shopSaid = 'Du trägst jetzt: ' + OUTFITS[oid].name; save(); shell.renderPanel(); } },
     album: () => shell.openPanel('Album', albumPanel(tasks)),
     leave() { shell.closePanel(); shell.setPaused(false); }
+  }));
+}
+// Bestellen im Menü: Fahrzeuge (Werkstatt), Outfits (Garderobe), Postkarten (Album)
+const ONLINE_BACK = { vehicle: () => shell.openPanel('Werkstatt', garagePanel(tasks)), outfit: () => shell.openPanel('Garderobe', wardrobePanel(tasks)), card: () => shell.openPanel('Album', albumPanel(tasks)) };
+let onlineSaid = '';
+function openOnline(type) {
+  shell.openPanel('Bestellen', onlinePanel({
+    state: () => state, type, said: () => onlineSaid,
+    buy(id) {
+      const r = buyOnline(state, type, id), s = state.story; onlineSaid = r.text; audio.play(r.ok ? 'good' : 'bad');
+      if (r.ok && r.event === 'outfit') applyOutfit(wornOutfit(s));
+      if (r.ok) save(); shell.renderPanel();
+    },
+    wear(oid) { if (wearOutfit(state.story, oid)) { applyOutfit(oid); onlineSaid = 'Du trägst jetzt: ' + OUTFITS[oid].name; save(); shell.renderPanel(); } },
+    back() { onlineSaid = ''; ONLINE_BACK[type](); }
   }));
 }
 /* ---------- Wohnung ---------- */
@@ -218,7 +233,8 @@ const tasks = {
   vehicle(type) { if (chooseVehicle(world, state, type)) { prev = null; view.reset(); cam = createCamera(state.mode === 'car' ? state.car.h : state.player.h); save(); } },
   paint(id) { if (choosePaint(state, id)) save(); },
   wear(id) { if (wearOutfit(state.story, id)) { applyOutfit(id); save(); } },
-  album() { shell.openPanel('Album', albumPanel(tasks)); }
+  album() { shell.openPanel('Album', albumPanel(tasks)); },
+  online(type) { onlineSaid = ''; openOnline(type); }
 };
 const toGame = () => { shell.closePanel(); if (shell.state.screen !== 'play') shell.show('play'); controls.clear(); };
 const slots = {
