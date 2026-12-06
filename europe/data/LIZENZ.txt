@@ -1,0 +1,3 @@
+Kartendaten: © OpenStreetMap-Mitwirkende, Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright
+Die Dateien koeln.json (und weitere Städte) sind aus OpenStreetMap-Daten abgeleitet und stehen daher ebenfalls unter der ODbL.
+Gebäudehöhen sind dort, wo OpenStreetMap keine Angabe hat, geschätzt.

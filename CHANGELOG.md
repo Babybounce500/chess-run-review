@@ -1,5 +1,8 @@
 # Änderungsprotokoll
 
+## 2026-12-06 (Europe Edition: Köln (Prototyp))
+- Eigenständiges Fahrspiel auf echten OpenStreetMap-Daten, erster Kern um den Kölner Dom
+
 ## 2026-12-06 (Neon Bay: Fahrer auf Motorrädern)
 - Auf Roller und Sportbike sitzt jetzt deine Spielfigur mit ihrem Outfit statt eines dunklen Platzhalters, mit Helm in der Fahrzeugfarbe
 
