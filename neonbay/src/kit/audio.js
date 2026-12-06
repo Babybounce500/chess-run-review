@@ -59,6 +59,7 @@ export function createAudio(id = 'game') {
     toggleEngine() { engineOn = !engineOn; try { localStorage.setItem(id + '_engine', engineOn ? '1' : '0'); } catch (e) { /* ok */ } if (!engineOn) stopEngine(); return engineOn; },
     toggle() { on = !on; try { localStorage.setItem(id + '_sound', on ? '1' : '0'); } catch (e) { /* ok */ } if (!on) stopEngine(); if (ctx) master.gain.value = on ? 0.7 : 0; if (on) ready(); return on; },
     enabled: () => on, log, unlock: ready,
+    tap() { return ready() ? { ctx, node: master } : null; },                   // Abgriff für die Aufnahme
     vibrate(pattern) { if (on && navigator.vibrate) { try { navigator.vibrate(pattern); } catch (e) { /* ok */ } } }
   };
 }

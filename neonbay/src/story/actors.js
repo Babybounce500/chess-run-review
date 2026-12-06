@@ -24,10 +24,10 @@ export function createActor(st, cfg) {
 export function setPath(car, path, s = 0) { car.path = path; car.actor.s = s; car.actor.done = false; const p = pathAt(path, s, pose); car.actor.ox = car.x - p.x; car.actor.oz = car.z - p.z; }
 
 // Enge einer Kurve vor dem Fahrzeug -> Höchsttempo
-function curveLimit(path, s, top) {
+function curveLimit(path, s, top, grip = 1) {
   pathAt(path, s + 1, pose); const h0 = pose.h;
   let limit = top;
-  for (let d = 5; d <= 26; d += 5) { pathAt(path, Math.min(path.len, s + d), ahead); const turn = Math.abs(wrapAngle(ahead.h - h0)); if (turn > 0.5) limit = Math.min(limit, Math.sqrt(36 + 7 * Math.max(0, d - 6))); }
+  for (let d = 5; d <= 26; d += 5) { pathAt(path, Math.min(path.len, s + d), ahead); const turn = Math.abs(wrapAngle(ahead.h - h0)); if (turn > 0.5) limit = Math.min(limit, Math.sqrt(36 + 7 * Math.max(0, d - 6)) * grip); }
   return limit;
 }
 
@@ -49,7 +49,7 @@ export function stepActor(world, st, car, dt, opts = {}) {
   if (Math.abs(car.x - a.px) > 1e-7 || Math.abs(car.z - a.pz) > 1e-7) { a.ox += car.x - a.px; a.oz += car.z - a.pz; const m = Math.hypot(a.ox, a.oz); if (m > 2.2) { a.ox *= 2.2 / m; a.oz *= 2.2 / m; } }
   let want = a.speed;
   if (a.hail > 0) { a.hail -= dt; want = 0; }
-  if (want > 0) want = curveLimit(path, a.s, want);
+  if (want > 0) want = curveLimit(path, a.s, want, opts.grip || 1);   // opts.grip: Rennfahrer nehmen Kurven schneller
   if (!a.loop) want = Math.min(want, Math.sqrt(Math.max(0, 8 * (path.len - a.s - 0.3))));
   // Nicht in die Spielfigur hineinfahren
   if (st.mode === 'foot') { const dx = st.player.x - car.x, dz = st.player.z - car.z, along = dx * Math.sin(car.h) + dz * Math.cos(car.h), side = -dx * Math.cos(car.h) + dz * Math.sin(car.h); if (along > 0 && along < 5 + a.v * 0.7 && Math.abs(side) < 2.1) want = 0; }

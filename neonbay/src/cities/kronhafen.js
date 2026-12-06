@@ -7,7 +7,7 @@ export default {
   kind: 'river',
   map: {
     half: 300, edge: 296, theme: 'overcast', ground: '#a9a5a0',
-    river: { x0: 16, x1: 34, z0: -296, z1: 296 }, waterColor: '#526b79',
+    river: { x0: 16, x1: 34, z0: -296, z1: 296 }, waterColor: '#3e7db0',
     bridgeRows: [2, 6]
   },
   roads: {

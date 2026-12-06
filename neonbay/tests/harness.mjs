@@ -15,6 +15,7 @@ export async function harness(url = process.argv[2] || '') {
   const chrome = process.env.CHROME || (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/repl/tools/bin/chromium');
   const args = ['--no-sandbox', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required', '--disable-features=WebRtcHideLocalIpsWithMdns', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'];
   if (process.platform === 'win32') args.push('--use-angle=d3d11');
+  if (process.env.NOGPU) args.push('--disable-gpu');   // Software-Zeichnen: nötig, damit Headless-Chrome Videos aufnehmen kann (mit Grafikkarte liefert MediaRecorder dort nichts)
   const browser = await puppeteer.launch({ executablePath: chrome, headless: 'new', protocolTimeout: 120000, args });
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const ok = (n, c, x) => { if (c) { pass++; console.log('  ok   ' + n); } else { fail++; console.log('  FAIL ' + n + (x !== undefined ? '  -> ' + JSON.stringify(x).slice(0, 600) : '')); } return !!c; };

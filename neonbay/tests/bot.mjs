@@ -85,13 +85,14 @@ function walkInput(bot, goal, sprint) {
   return { mx: dx / l, mz: dz / l, sprint: sprint && d > 5 };
 }
 // Fahren entlang eines Wegs; top = Höchsttempo, stopAt = Strecke bis zum Halt
-function steerAlong(bot, path, s, top, stopDist) {
+function steerAlong(bot, path, s, top, stopDist, grip = 1, lat = 0) {
   const c = bot.st.car, v = forwardSpeed(c), look = 4.5 + Math.abs(v) * 0.45;
   const q = pathAt(path, Math.min(path.len, s + look));
+  if (lat) { q.x -= Math.cos(q.h) * lat; q.z += Math.sin(q.h) * lat; }      // seitlich versetzt zielen (Überholen)
   const diff = wrapAngle(Math.atan2(q.x - c.x, q.z - c.z) - c.h);
   let limit = top;
   const h0 = pathAt(path, Math.min(path.len, s + 1)).h;
-  for (let d = 4; d < 45; d += 4) { const h = pathAt(path, Math.min(path.len, s + d + 3)).h, turn = Math.abs(wrapAngle(h - h0)); if (turn > 0.35) { const corner = turn > 1.1 ? 6.5 : turn > 0.7 ? 8.5 : 12; limit = Math.min(limit, Math.sqrt(corner * corner + 2 * 9 * Math.max(0, d - 5))); } }
+  for (let d = 4; d < 45; d += 4) { const h = pathAt(path, Math.min(path.len, s + d + 3)).h, turn = Math.abs(wrapAngle(h - h0)); if (turn > 0.35) { const corner = (turn > 1.1 ? 6.5 : turn > 0.7 ? 8.5 : 12) * grip; limit = Math.min(limit, Math.sqrt(corner * corner + 2 * 9 * Math.max(0, d - 5))); } }
   if (Math.abs(diff) > 0.6) limit = Math.min(limit, 7);
   if (stopDist !== undefined) limit = Math.min(limit, Math.sqrt(2 * 7 * Math.max(0, stopDist)));
   const input = { steer: Math.max(-1, Math.min(1, -diff * 2.2)), gas: 0, brake: 0 };
@@ -102,6 +103,22 @@ function steerAlong(bot, path, s, top, stopDist) {
   if (bot.stuck > 1.4) { bot.back = 1.1; bot.stuck = 0; bot.side = Math.abs(diff) > 0.2 ? Math.sign(diff) : -(bot.side || 1); bot.backs = (bot.backs || 0) + 1; }
   if (bot.back > 0) { bot.back -= DT; if (bot.back <= 0 && bot.nav) bot.nav.age = 99; return { steer: bot.side, gas: 0, brake: 1 }; }
   return input;
+}
+// Überholen im Rennen: ein Gegner voraus auf meiner Linie -> seitlich versetzt am Gegner vorbeizielen (Versatz zur Wegmitte in m)
+function overtake(bot, path) {
+  const me = bot.st.car, S = Math.sin(me.h), C = Math.cos(me.h);
+  let best = null;
+  for (const r of bot.st.actors) {
+    if (!r.actor || r.actor.role !== 'rival') continue;
+    const dx = r.x - me.x, dz = r.z - me.z, along = dx * S + dz * C, side = -dx * C + dz * S;
+    if (along > 1 && along < 26 + Math.max(0, forwardSpeed(me)) * 0.5 && Math.abs(side) < 3.4 && (!best || along < best.along)) best = { r, along, side };
+  }
+  if (!best) { bot.pass = 0; return bot.lat = (bot.lat || 0) * 0.96; }
+  const pr = pathProject(path, best.r.x, best.r.z), pp = pathAt(path, pr.s), rl = -(best.r.x - pp.x) * Math.cos(pp.h) + (best.r.z - pp.z) * Math.sin(pp.h);
+  if (!bot.pass) bot.pass = best.side >= 0 ? -1 : 1;                                  // Seite einmal wählen und beibehalten
+  const want = Math.max(-5.2, Math.min(5.2, rl + bot.pass * 3.6));
+  bot.lat = (bot.lat || 0) + (want - (bot.lat || 0)) * 0.15;
+  return bot.lat;
 }
 function driveInput(bot, goal, { top = 24, stop = false, near = 0 } = {}) {
   const c = bot.st.car, d = Math.hypot(goal.x - c.x, goal.z - c.z);
@@ -223,12 +240,30 @@ function decide(bot) {
       const wob = Math.floor(dr.t / 0.55) % 2 ? -1 : 1;
       return { steer: wob, hand: dr.t % 0.55 < 0.3, gas: 1 };
     }
+    // Minispiele
+    case 'slalom': { if (st.mode === 'foot') return walkToCarAndEnter(bot); if (v.count > 0) return {}; const g = v.gates[v.k]; return g ? driveInput(bot, g, { top: bot.slalomTop || 13 }) : {}; }
+    case 'timing': { if (st.mode === 'foot') return walkToCarAndEnter(bot); return v.phase === 0 ? driveInput(bot, v.from, { top: 14 }) : driveInput(bot, v.to, { top: (s.band[0] + s.band[1]) / 2 }); }
+    case 'collect': { const open = v.done.map((d, i) => i).filter((i) => !v.done[i]).slice(0, s.window || 99).map((i) => ({ ...v.list[i], i })); const goal = nearest(open); if (!goal) return {}; return travel(bot, goal, { foot: s.mode === 'foot', r: s.r || 3, stop: false, needCar: s.mode === 'car', top: 16 }); }
+    case 'photo': {
+      if (st.mode === 'car') return leaveCar(bot);
+      if (actions(world, st).primary && actions(world, st).primary.kind === 'photo') return bot.ticks % 12 === 0 ? { use: true } : {};
+      const open = v.list.map((p, i) => ({ ...p, i })).filter((p) => !v.done[p.i]), goal = nearest(open); if (!goal) return {};
+      const [lo, hi] = s.range || [6, 24], d = Math.hypot(goal.x - me.x, goal.z - me.z);
+      if (d < lo + 1) return walkInput(bot, { x: me.x - (goal.x - me.x), z: me.z - (goal.z - me.z) }, false);   // zu nah: zurück
+      return walkInput(bot, goal, d > hi);
+    }
+    case 'memory': {
+      if (st.mode === 'car') return leaveCar(bot);
+      bot.pick = () => s.codes[v.round][st.talk.picked.length]; bot.memPick = true;
+      const a = actions(world, st).primary; if (a && a.kind === 'memory') return bot.ticks % 20 === 0 ? { use: true } : {};
+      return walkInput(bot, v.at, true);
+    }
     case 'race': {
       const { path, gates } = v.course; if (v.count > 0) return {};
       const pr = pathProject(path, st.car.x, st.car.z, v.s - 10, v.s + 30);
       const g = gates[v.gate];
       if (pr.d > 10 && g) return driveInput(bot, g, { top: 18 });
-      return steerAlong(bot, path, pr.s, bot.raceTop || 25);
+      return steerAlong(bot, path, pr.s, bot.raceTop || 32, undefined, bot.raceGrip || 1.3, overtake(bot, path));
     }
     default: return {};
   }
@@ -241,7 +276,7 @@ export function tickBot(bot) {
   const input = st.quest && !st.quest.failed ? decide(bot) : {};
   if (process.env.BOTLOG && bot.ticks % Number(process.env.BOTLOG) === 0) console.log("in", JSON.stringify(input), "pl", st.player.x.toFixed(2), st.player.z.toFixed(2), st.mode, bot.nav && [bot.nav.s.toFixed(1), bot.nav.path.len.toFixed(1)]);
   const events = step(bot.world, st, input);
-  for (const e of events) { if (e.type === 'fail') bot.fails.push(st.quest.id + ' Ziel ' + st.quest.step + ': ' + e.reason); if (e.type === 'step' || e.type === 'moved') { bot.nav = null; bot.stuck = 0; bot.back = 0; bot.flee = null; bot.drift = null; } }
+  for (const e of events) { if (e.type === 'fail') bot.fails.push(st.quest.id + ' Ziel ' + st.quest.step + ': ' + e.reason); if (e.type === 'step' || e.type === 'moved') { bot.nav = null; bot.stuck = 0; bot.back = 0; bot.flee = null; bot.drift = null; if (e.type === 'step' && bot.memPick) { bot.pick = null; bot.memPick = false; } } }
   bot.events.push(...events);
   return events;
 }

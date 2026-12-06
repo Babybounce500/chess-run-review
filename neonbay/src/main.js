@@ -17,11 +17,21 @@ import { ENDINGS } from './content/missions.js';
 import { MEDALS } from './story/race.js';
 import { createSaves } from './save.js';
 import { createGameUI } from './ui/gameui.js';
-import { tasksPanel, garagePanel, slotsPanel, citiesPanel, jobsPanel, shopPanel, albumPanel } from './ui/panels.js';
+import { tasksPanel, garagePanel, slotsPanel, citiesPanel, jobsPanel, shopPanel, albumPanel, wardrobePanel } from './ui/panels.js';
+import { recoverPaid, recoverQuote, quoteLabel } from './economy.js';
+import { applyOutfit, wornOutfit, wear as wearOutfit, OUTFITS } from './content/outfits.js';
 import { CITIES, cityOf } from './cities/index.js';
 import { startJob, cancelJob, jobGuide } from './jobs.js';
 import { shopById, shopsFor, buy as buyItem } from './shops.js';
+import { homeDoorFor } from './home/door.js';
+import { hasKey, buyKey, buyItem as buyHomeItem, buyLevel, sleep as sleepHome } from './home/state.js';
+import { homeData } from './home/data.js';
+import { keyPanel, homePanel } from './home/panel.js';
+import { createHomeScene } from './home/scene.js';
 import { playTravel, playArrival, kindOfTrip } from './ui/travel.js';
+import { createFullMap, createPinBadge } from './ui/fullmap.js';
+import { createRecorder, createCleanMode, clock } from './recorder.js';
+import { pinTargets, reached, activePin, PIN_COLORS } from './pins.js';
 
 const qs = new URLSearchParams(location.search);
 const TEST = qs.has('test');
@@ -38,6 +48,7 @@ const saves = createSaves(world, { get: (k) => localStorage.getItem(k), set: (k,
 let state = createState(world), prev = null, acc = 0, playing = false, saveT = 0, hintShown = false, saveWarned = -1e9;
 let cam = createCamera(state.player.h);
 let intro = null, lastRace = null;
+let home = null, homeSaid = '', homeSlot = 'plan';   // Wohnung: Innenszene läuft statt der Stadt
 const pending = { use: false, alt: false, jump: false, horn: false };
 
 function save() {
@@ -48,9 +59,10 @@ function save() {
 }
 const counts = () => QUALITY[view.quality()];
 function place(next) {
+  leaveHome(true);
   state = next; prev = null; acc = 0; intro = null; lastRace = null;
   cam = createCamera(state.mode === 'car' ? state.car.h : state.player.h);
-  view.reset(); ui.clear(); createLife(world, state, counts());
+  view.reset(); ui.clear(); createLife(world, state, counts()); applyOutfit(wornOutfit(state.story));
   if (state.quest) state.life.closed = stepsOf(state)[state.quest.step].type === 'race';
   if (state.life.closed) state.life.cars.length = 0;
 }
@@ -92,8 +104,56 @@ function openShop(id) {
   shell.setPaused(true);
   shell.openPanel(shop.name, shopPanel({
     state: () => state, shop: () => shop, said: () => shopSaid,
-    buy(i) { const r = buyItem(world, state, id, i); shopSaid = r.text; audio.play(r.ok ? 'good' : 'bad'); if (r.ok) save(); shell.renderPanel(); },
+    buy(i, amount) {
+      const r = buyItem(world, state, id, i, amount), s = state.story; shopSaid = r.text; audio.play(r.ok ? 'good' : 'bad');
+      if (r.ok && r.event === 'outfit') applyOutfit(wornOutfit(s));
+      if (r.ok && (s.cards.length + s.outfits.length) === 1 && (r.event === 'outfit' || /^Postkarte/.test(r.text))) shopSaid += ' Tipp: Alles Gekaufte findest du im Album (Pause, Album).';
+      if (r.ok) save(); shell.renderPanel();
+    },
+    wear(oid) { if (wearOutfit(state.story, oid)) { applyOutfit(oid); shopSaid = 'Du trägst jetzt: ' + OUTFITS[oid].name; save(); shell.renderPanel(); } },
+    album: () => shell.openPanel('Album', albumPanel(tasks)),
     leave() { shell.closePanel(); shell.setPaused(false); }
+  }));
+}
+/* ---------- Wohnung ---------- */
+function homeStyle() {
+  if (document.getElementById('homeStyle')) return;
+  const s = document.createElement('style'); s.id = 'homeStyle';
+  s.textContent = 'body[data-home] #mapBox,body[data-home] #gauge,body[data-home] #objective,body[data-home] #bubble,body[data-home] #pinBadge{display:none!important}';
+  document.head.appendChild(s);
+}
+function enterHome() {
+  if (home) return;
+  controls.clear(); audio.engine(null);
+  try { homeStyle(); home = createHomeScene({
+    story: () => state.story, city: city.id, name: (homeDoorFor(world) || {}).name, data: () => homeData(state.story),
+    say: (t) => shell.toast(t), onLeave: () => leaveHome(), onPanel: (slot) => openHomePanel(slot),
+    onComputer: () => shell.openPanel('Aufgaben am Computer', tasksPanel({ ...tasks, replay(id) { leaveHome(); tasks.replay(id); } })),
+    onSleep() { const r = sleepHome(state); save(); audio.play('good'); return 'Gut geschlafen. Spielstand gesichert' + (r.healed ? ', dein Wagen ist ' + r.healed + ' Punkte heiler.' : '.'); }
+  }); } catch (e) { home = null; shell.toast('Die Wohnung lässt sich auf diesem Gerät nicht laden.'); return; }
+  document.body.dataset.home = '1'; audio.play('door'); save();
+}
+function leaveHome(quiet) {
+  if (!home) return;
+  home.dispose(); home = null; delete document.body.dataset.home; controls.clear(); controls.showButton('jump', true); prev = null; acc = 0;
+  if (!quiet) audio.play('door');
+}
+function openHome(id) {
+  const door = homeDoorFor(world); if (!door || door.id !== id || home) return;
+  if (hasKey(state.story, city.id)) { enterHome(); return; }
+  homeSaid = ''; audio.play('door'); controls.clear(); shell.setPaused(true);
+  shell.openPanel(door.name, keyPanel({
+    state: () => state, house: door.house, said: () => homeSaid,
+    buy() { const r = buyKey(state.story, city.id); homeSaid = r.text; audio.play(r.ok ? 'good' : 'bad'); if (r.ok) { save(); shell.closePanel(); shell.setPaused(false); enterHome(); } else shell.renderPanel(); },
+    leave() { shell.closePanel(); shell.setPaused(false); }
+  }));
+}
+function openHomePanel(slot) {
+  homeSlot = slot; homeSaid = ''; controls.clear();
+  shell.openPanel(slot === 'plan' ? 'Wohnungsmappe' : 'Möbel', homePanel({
+    state: () => state, slot: () => homeSlot, said: () => homeSaid, close: () => shell.closePanel(),
+    open(s) { homeSlot = s; homeSaid = ''; shell.renderPanel(); },
+    buy(what) { const r = what === 'level' ? buyLevel(state.story) : buyHomeItem(state.story, what); homeSaid = r.text; audio.play(r.ok ? 'good' : 'bad'); if (r.ok) { save(); if (home) home.refresh(); } shell.renderPanel(); }
   }));
 }
 function openJobs() {
@@ -135,13 +195,16 @@ const shell = createShell({
     }
     if (!saves.works()) shell.toast('Speichern ist auf diesem Gerät gesperrt oder voll.');
   },
-  onPause(p) { if (p) { save(); audio.engine(null); } controls.clear(); },
+  onPause(p) { if (p) { save(); audio.engine(null); const q = recoverQuote(state); shell.$('btnRecover').textContent = 'Auto herholen und reparieren (' + quoteLabel(q) + ')'; } controls.clear(); },
   onMenu() { save(); playing = false; audio.engine(null); },
-  onRecover() { if (recover(world, state)) { prev = null; if (state.mode === 'car') cam = createCamera(state.car.h); view.reset(); shell.toast('Dein Auto steht repariert auf der nächsten Straße.'); save(); } },
+  onRecover() { const r = recoverPaid(world, state); if (r.ok) { prev = null; if (state.mode === 'car') cam = createCamera(state.car.h); view.reset(); save(); } shell.toast(r.text); audio.play(r.ok ? 'good' : 'bad'); },
   onQuality(q) { auto.reset(); view.setQuality(q === 'auto' ? auto.level : q); setCounts(state, counts()); },
   onSave: () => save(),
-  onTasks: () => shell.openPanel('Aufgaben', tasksPanel(tasks)),
+  onMap: () => toggleMap(), onTasks: () => shell.openPanel('Aufgaben', tasksPanel(tasks)),
   onGarage: () => shell.openPanel('Werkstatt', garagePanel(tasks)),
+  onAlbum: () => shell.openPanel('Album', albumPanel(tasks)),
+  onWardrobe: () => shell.openPanel('Garderobe', wardrobePanel(tasks)),
+  onRecord: () => openRecord(),
   onSlots: () => shell.openPanel('Spielstände', slotsPanel(slots))
 });
 
@@ -154,7 +217,8 @@ const tasks = {
   restart() { resume(); const ev = []; retryQuest(world, state, ev); handle(ev); },
   vehicle(type) { if (chooseVehicle(world, state, type)) { prev = null; view.reset(); cam = createCamera(state.mode === 'car' ? state.car.h : state.player.h); save(); } },
   paint(id) { if (choosePaint(state, id)) save(); },
-  album() { shell.openPanel('Postkartenalbum', albumPanel(tasks)); }
+  wear(id) { if (wearOutfit(state.story, id)) { applyOutfit(id); save(); } },
+  album() { shell.openPanel('Album', albumPanel(tasks)); }
 };
 const toGame = () => { shell.closePanel(); if (shell.state.screen !== 'play') shell.show('play'); controls.clear(); };
 const slots = {
@@ -189,6 +253,43 @@ ui = createGameUI({
 });
 createLife(world, state, counts());
 const minimap = createMinimap(shell.$('mini'), world);
+// Vollbild-Karte: Klick auf die Minikarte oder Taste M; das Spiel pausiert, Wegmarker liegen im Spielstand der Stadt
+let lastBlips = [], mapOpen = false;
+const fullmap = createFullMap({
+  world, minimap, story: () => state.story, shops: () => shopsFor(world), blips: () => lastBlips, route: () => (lastNav ? lastNav.pts : null), changed: () => save(),
+  me: () => { const p = state.mode === 'car' ? state.car : state.player; return { x: p.x, z: p.z, yaw: cam.yaw + cam.orbit, onFoot: state.mode !== 'car', car: state.car }; }
+});
+const pinBadge = createPinBadge();
+function toggleMap() {
+  if (mapOpen) { mapOpen = false; shell.closePanel(); shell.setPaused(false); return; }
+  if (!playing || shell.state.screen !== 'play' || shell.panelOpen() || state.talk || intro || ui.busy()) return;
+  controls.clear(); mapOpen = true; shell.setPaused(true); shell.openPanel('Stadtkarte', fullmap.build, 'fullmap');
+}
+// Aufnahme im Spiel (F9) und saubere Ansicht ohne Anzeigen (H)
+const recBadge = document.createElement('div'); recBadge.id = 'recBadge'; recBadge.hidden = true; document.body.appendChild(recBadge);
+const recorder = createRecorder({ canvas: () => (home ? home.canvas : document.querySelector('#stage canvas')), audio, toast: (t) => shell.toast(t), onChange: (s) => { recBadge.hidden = !s.on || clean.on; recBadge.textContent = '● REC ' + clock(s.seconds); if (shell.panelOpen() && recPanelOpen) shell.renderPanel(); } });
+const clean = createCleanMode({ set: (k, v) => localStorage.setItem('neonbay_' + k, v) });
+if (qs.get('clean') === '1' || (() => { try { return localStorage.getItem('neonbay_clean') === '1'; } catch (e) { return false; } })()) clean.set(true);
+let recPanelOpen = false;
+function openRecord() {
+  recPanelOpen = true;
+  shell.openPanel('Aufnahme', (box) => {
+    const s = recorder.state(), why = recorder.support(), mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; n.textContent = text; return n; };
+    box.appendChild(mk('p', 'lead', s.on ? 'Aufnahme läuft: ' + clock(s.seconds) + ' (' + (s.bytes / 1048576).toFixed(1) + ' MB)' : 'Nimmt das Spielbild direkt auf, ohne Bildschirmübertragung. Ton aus dem Spiel ist dabei.'));
+    if (why) box.appendChild(mk('p', 'stats', why));
+    const go = mk('button', 'primary', s.on ? 'Aufnahme beenden und speichern' : 'Aufnahme starten'); go.type = 'button'; go.disabled = !!why;
+    go.onclick = () => { if (s.on) { recorder.stop(); shell.renderPanel(); } else { const r = recorder.start(); shell.toast(r.text); if (r.ok) { recPanelOpen = false; shell.closePanel(); shell.setPaused(false); } } };
+    box.appendChild(go);
+    const cl = mk('button', '', 'Saubere Ansicht: ' + (clean.on ? 'an' : 'aus')); cl.type = 'button'; cl.onclick = () => { clean.toggle(); shell.renderPanel(); }; box.appendChild(cl);
+    box.appendChild(mk('p', 'stats', 'Tasten: F9 startet und beendet die Aufnahme, H blendet alle Anzeigen aus oder ein. Das Video wird als WebM-Datei gespeichert; Tipp: Grafik auf „Hoch“ stellen. Die Aufnahme zeigt nur das Spielbild, keine Anzeigen. Fürs Streamen: saubere Ansicht an und das Fenster in OBS aufnehmen.'));
+  });
+}
+addEventListener('keydown', (e) => {
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || !playing) return;
+  if (e.code === 'F9') { e.preventDefault(); const r = recorder.toggle(); if (!r.ok) shell.toast(r.text); else shell.toast(recorder.isOn() ? 'Aufnahme läuft (F9 beendet)' : 'Aufnahme beendet'); }
+  if (e.code === 'KeyH') { clean.toggle(); recBadge.hidden = !recorder.isOn() || clean.on; }
+});
+document.addEventListener('keydown', (e) => { if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) toggleMap(); });
 controls.onTouchChange(() => view.resize());
 addEventListener('resize', () => view.resize());
 if (window.visualViewport) visualViewport.addEventListener('resize', () => view.resize());
@@ -220,8 +321,15 @@ function blend(k) {
 // Ladentüren in der Nähe als sanft pulsierende Ringe (nur ohne laufende Aufgabe)
 function shopMarks(list) {
   if (state.quest || state.job || state.mode !== 'foot') return list;
-  const near = shopsFor(world).filter((s) => Math.hypot(s.x - state.player.x, s.z - state.player.z) < 45).map((s) => ({ x: s.x, z: s.z, spark: true, shop: true }));
+  const near = shopsFor(world).concat(homeDoorFor(world) || []).filter((s) => Math.hypot(s.x - state.player.x, s.z - state.player.z) < 45).map((s) => ({ x: s.x, z: s.z, spark: true, shop: true }));
   return near.length ? list.concat(near) : list;
+}
+// Ziele der Aufgabe plus Wegmarker der Stadt; mit laufender Aufgabe oder Auftrag bleibt die Aufgabe vorn
+function withPins(g, vs) {
+  const base = g ? g.targets : [], busy = !!(state.quest || state.job);
+  const pins = pinTargets(state.story, city.id, vs.mode === 'car' ? vs.car : vs.player, busy);
+  if (!pins.length) return base;
+  return busy ? base.concat(pins) : pins.sort((a, b) => (b.active ? 1 : 0) - (a.active ? 1 : 0)).concat(base);
 }
 function scene(vs, g) {
   const L = state.life, offers = state.quest ? {} : givers(state.story);
@@ -229,7 +337,7 @@ function scene(vs, g) {
   const step_ = state.quest && stepsOf(state)[state.quest.step];
   return Object.assign(vs, {
     cars: L ? L.cars.concat(state.actors) : state.actors, peds: L ? L.peds : [], npcs, stash: state.stash,
-    targets: shopMarks(g ? g.targets : []), fire: g && g.fire, theme: state.weather,
+    targets: shopMarks(vs.tl || (g ? g.targets : [])), fire: g && g.fire, theme: state.weather,
     switches: step_ && step_.type === 'switches' ? { list: state.quest.vars.list, pos: state.quest.vars.pos, order: step_.order } : null,
     bag: step_ && step_.type === 'catch' ? state.quest.vars.bird : null
   });
@@ -270,7 +378,7 @@ function onEvent(e, silent) {
     case 'jobFail': ui.banner('Zeit abgelaufen', 'Der Auftrag wurde nicht abgeschlossen.', 2.5, 'bad'); save(); break;
     case 'step': prev = null; break;
     case 'moved': prev = null; cam = createCamera(state.mode === 'car' ? state.car.h : state.player.h); view.reset(); break;
-    case 'goal': case 'point': case 'found': case 'board': case 'follow': audio.play('ping'); if (e.of) shell.toast(e.n + ' von ' + e.of); break;
+    case 'goal': case 'point': case 'found': case 'board': case 'follow': case 'photo': audio.play('ping'); if (e.of) shell.toast(e.n + ' von ' + e.of); break;
     case 'delivered': audio.play('ping'); shell.toast('Abgeliefert: ' + e.n + ' von ' + e.of); break;
     case 'hail': audio.play('huh'); shell.toast('Der Wagen hält an.'); break;
     case 'borrowed': audio.play('door'); prev = null; cam = createCamera(state.car.h); break;
@@ -283,6 +391,8 @@ function onEvent(e, silent) {
     case 'go': audio.play('go'); break;
     case 'gate': audio.play('ping'); if (e.bonus) shell.toast('Saubere Durchfahrt: Zeitbonus'); break;
     case 'raceDone': lastRace = e; break;
+    case 'miss': audio.play('bad'); shell.toast('Tor ausgelassen: Strafsekunden'); break;
+    case 'miniDone': shell.toast((e.medal ? MEDALS[e.medal] + ' · ' : '') + e.time.toFixed(1) + ' s' + (e.record ? ' · neue Bestzeit!' : '')); break;
     case 'fail': audio.play('bad'); ui.banner('Nicht geschafft', e.reason + ' · Gleich geht es von vorn los.', 3, 'bad'); break;
     case 'abort': ui.banner('Aufgabe abgebrochen', '', 1.6); break;
     case 'questDone': {
@@ -291,6 +401,7 @@ function onEvent(e, silent) {
       lastRace = null; break;
     }
     case 'shop': openShop(e.id); break;
+    case 'home': openHome(e.id); break;
     case 'depart': setTimeout(() => { if (!state.quest && !state.job) chooseCity(e.to, { go: true }); }, 2200); break;
     case 'chapter': {
       const done = CHAPTERS[e.done];
@@ -317,11 +428,18 @@ function onEvent(e, silent) {
 let hudT = 0, mapT = 0;
 function hud(vs, dt, g, blocked) {
   const driving = state.mode === 'car', $ = shell.$;
+  if (home) {
+    const hp = shell.panelOpen() || shell.state.screen !== 'play' ? null : home.prompt(), pad = controls.source() === 'pad';
+    controls.setMode('foot'); document.body.dataset.mode = 'foot';
+    controls.showButton('enter', !!(hp && hp.use), 'BENUT­ZEN'); controls.showButton('talk', false); controls.showButton('exit', false); controls.showButton('jump', false); controls.showButton('alt', !!(hp && hp.alt) || !!(hp && hp.slot), 'UM­BAUEN');
+    shell.prompt(controls.isTouch() ? '' : hp && hp.use ? (pad ? 'Y' : 'E') + ' · ' + hp.use + (hp.slot ? '    ' + (pad ? 'X' : 'Q') + ' · Umbauen' : '') : '');
+    return;
+  }
   controls.setMode(state.mode);
   document.body.dataset.mode = state.mode;
   const a = blocked ? { primary: null, secondary: null } : actions(world, state), p = a.primary, s = a.secondary;
   const enterLike = p && !['talk', 'exit'].includes(p.kind);
-  controls.showButton('enter', !!enterLike, enterLike ? (p.kind === 'borrow' ? 'LEIHEN' : p.kind === 'switch' ? 'SCHAL­TEN' : p.kind === 'shop' ? 'BETRETEN' : 'EIN­STEIGEN') : undefined);
+  controls.showButton('enter', !!enterLike, enterLike ? (p.kind === 'borrow' ? 'LEIHEN' : p.kind === 'switch' ? 'SCHAL­TEN' : p.kind === 'shop' || p.kind === 'home' ? 'BETRETEN' : 'EIN­STEIGEN') : undefined);
   controls.showButton('talk', !!p && p.kind === 'talk'); controls.showButton('exit', driving && canExit(state));
   controls.showButton('alt', !!s, s ? (s.kind === 'hail' ? 'WINKEN' : 'ZURÜCK­GEBEN') : undefined);
   const pad = controls.source() === 'pad', parts = [];
@@ -334,6 +452,8 @@ function hud(vs, dt, g, blocked) {
     if (driving) { const v = String(Math.round(speedOf(state.car) * 3.6)); if ($('kmh').textContent !== v) $('kmh').textContent = v; const h = Math.round(100 - state.car.damage); $('health').style.width = h + '%'; $('health').dataset.s = h > 60 ? 'good' : h > 25 ? 'warn' : 'bad'; $('health').parentElement.setAttribute('aria-label', 'Zustand ' + h + ' Prozent'); }
     const me = driving ? vs.car : vs.player;
     ui.objective(g, me, cam.yaw + cam.orbit);
+    { const act = playing ? activePin(state.story, city.id, me) : null; pinBadge.update(act, me, cam.yaw + cam.orbit, !!(state.quest || state.job));
+      if (act && shell.state.screen === 'play' && !mapOpen) { const hit = reached(state.story, city.id, me); if (hit.length) { audio.play('ping'); shell.toast('Marker erreicht'); save(); } } }
     const v = state.quest && state.quest.vars;
     ui.countdown(v && v.count !== undefined && v.count > 0 ? (v.count > 0.6 ? String(Math.ceil(v.count - 0.6)) : 'LOS!') : null);
   }
@@ -343,6 +463,8 @@ function hud(vs, dt, g, blocked) {
     const blips = [];
     if (!state.quest) for (const n of npcList(world, state)) { const kind = givers(state.story)[n.who]; if (kind && (kind === 'main' || state.story.map || Math.hypot(n.x - state.player.x, n.z - state.player.z) < 140)) blips.push({ x: n.x, z: n.z, color: kind === 'main' ? '#ffd34d' : kind === 'side' ? '#37e6e0' : '#c58bff', edge: kind === 'main' || state.story.map }); }
     if (g) for (const t of g.targets) blips.push({ x: t.x, z: t.z, color: t.tag === 'cyan' ? '#37e6e0' : '#ffd34d', area: t.area, edge: !t.noArrow, big: true, dim: t.next });
+    for (const t of vs.tl || []) if (t.pin) blips.push({ x: t.x, z: t.z, color: PIN_COLORS[t.pinColor], pin: true, active: t.active });
+    lastBlips = blips;
     const route = vs.nav ? vs.nav.pts : null;
     minimap.draw(vs.mode === 'car' ? vs.car : vs.player, vs.car, cam.yaw + cam.orbit, !driving, $('mapBox').classList.contains('big') ? 190 : driving ? 105 : 72, blips, route);
   }
@@ -365,14 +487,17 @@ function loop(now) {
   requestAnimationFrame(loop);
   const raw = Math.max(0, (now - last) / 1000), dt = Math.min(0.1, raw); last = now;
   if (TEST) { frames.push(raw * 1000); if (frames.length > 4000) frames.shift(); }
+  if (mapOpen && !shell.panelOpen()) { mapOpen = false; shell.setPaused(false); }
   const screen = shell.state.screen, inPlay = screen === 'play' && !shell.panelOpen();
   const talking = inPlay && !intro && ui.dialog(state, true); if (!talking) ui.dialog(state, false);
   ui.tick(dt, inPlay && !talking && !intro);
   ui.intro(inPlay && intro ? intro.info : null);
-  const blocked = !inPlay || !!state.talk || ui.busy() || !!intro;
+  if (home && screen === 'menu') leaveHome();
+  const homeOn = !!home && inPlay, blocked = !inPlay || !!state.talk || ui.busy() || !!intro || !!home;
   if (!blocked) blockedSince = now;
-  controls.setEnabled(inPlay && !blocked);
+  controls.setEnabled(inPlay && (!blocked || homeOn));
   const input = controls.read(dt); if (inPlay && !blocked) lastInput = input;
+  if (homeOn) home.update(input, dt);
   guideT -= dt; if (guideT <= 0 || !g) { guideT = 0.08; g = playing ? (state.job ? jobGuide(state) : guide(world, state) || jobGuide(state)) : null; }
   let vs;
   if (screen === 'play') {
@@ -407,9 +532,11 @@ function loop(now) {
     }
   }
   // Weg zum Ziel: gilt für Pfeile auf der Straße und für die Karte
-  vs.nav = playing && screen !== 'menu' && g ? nav.update(vs.mode === 'car' ? vs.car : vs.player, g.targets, dt) : null;
+  vs.tl = playing && screen !== 'menu' ? withPins(g, vs) : [];
+  vs.nav = vs.tl.length ? nav.update(vs.mode === 'car' ? vs.car : vs.player, vs.tl, dt) : null;
   lastNav = vs.nav;
-  view.render(scene(vs, g), cam, screen === 'pause' ? 0 : dt);
+  if (home) home.render(screen === 'pause' ? 0 : dt); else view.render(scene(vs, g), cam, screen === 'pause' ? 0 : dt);
+  recorder.frame();
   if (screen !== 'menu') hud(vs, dt, g, blocked);
 }
 requestAnimationFrame(loop);
@@ -431,12 +558,14 @@ window.__game = {
   nav: () => lastNav,
   view: () => ({ ...view.stats(), camera: { pos: cam.pos.slice(), look: cam.look.slice(), yaw: cam.yaw, clipped: cam.clipped } }),
   guide: () => JSON.parse(JSON.stringify(guide(world, state))),
-  intro: () => !!intro
+  intro: () => !!intro, map: () => mapOpen
 };
 // Nur für Tests (?test): Lagen setzen, Messwerte lesen
 if (TEST) {
   window.__test = {
     world: () => world,
+    recorder, clean,
+    home: () => (home ? home.debug() : null), homeScene: () => home, homeDoor: () => homeDoorFor(world),
     shops: () => shopsFor(world).map((s) => ({ id: s.id, x: s.x, z: s.z, n: s.items.length })),
     state: () => state,
     frames: () => frames.splice(0),
@@ -446,7 +575,7 @@ if (TEST) {
     story(patch) { Object.assign(state.story, patch); },
     start(id, quiet = true) { const ev = []; startQuest(world, state, id, { events: ev }); handle(ev, quiet); },
     counts: () => ({ cars: state.life.cars.length, peds: state.life.peds.length, actors: state.actors.length }),
-    card: (c) => ui.card(c),
+    card: (c) => ui.card(c), map: fullmap, pins: () => state.story.pins,
     advance(i) { handle(testJump(world, state, i), true); },
     fail() { handle(testFail(world, state)); }
   };

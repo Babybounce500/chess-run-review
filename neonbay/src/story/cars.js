@@ -9,9 +9,21 @@ export const VEHICLES = {
   van: { name: 'Transporter „Lastesel“', chapter: 2, note: 'Schwer, träge, stabil' },
   sport: { name: 'Sportwagen „Brandung GT“', chapter: 3, note: 'Schnell, driftfreudig' },
   kompakt: { name: 'Kleinwagen „Pfiffikus“', chapter: 4, note: 'Wendig, empfindlich' },
-  limo: { name: 'Taxi „Kontor 300“', chapter: 6, note: 'Komfortabel, schwer' },
-  buggy: { name: 'Buggy „Strandfloh“', chapter: 9, note: 'Leicht, rutscht im Sand' }
+  limo: { name: 'Limousine „Kontor 300“', chapter: 6, note: 'Komfortabel, schwer' },
+  buggy: { name: 'Buggy „Strandfloh“', chapter: 9, note: 'Leicht, rutscht im Sand' },
+  // Zum Kaufen im Autohaus (buy: true, price in Geld); Besitz liegt in story.owned
+  roller: { name: 'Roller „Flitzer 50“', buy: true, price: 2000, note: 'Motorrad: langsam, wendig, fragil' },
+  taxi: { name: 'Taxi „Kronhafen“', buy: true, price: 2800, note: 'Gelb, Dachschild, ausdauernd' },
+  oldie: { name: 'Oldtimer „Veteran Brummer“', buy: true, price: 4500, note: 'Gemächlich mit Chrom und Charakter' },
+  suv: { name: 'Geländewagen „Dünenbulle“', buy: true, price: 6500, note: 'Hoch, robust, sicher im Sand' },
+  roadster: { name: 'Cabrio „Sonnenkind“', buy: true, price: 9000, note: 'Offen, leicht, flott' },
+  volt: { name: 'E-Auto „Voltix Strom“', buy: true, price: 12000, note: 'Elektrisch: sofort voller Schub' },
+  bike: { name: 'Sportmotorrad „Sturmreiter SR“', buy: true, price: 14000, note: 'Motorrad: sehr schnell und kippelig' },
+  aero: { name: 'E-Limousine „Elektra Aero“', buy: true, price: 22000, note: 'Elektrisch: lang, glatt, kräftig' },
+  super: { name: 'Supersportwagen „Nachtfalke R“', buy: true, price: 32000, note: 'Sehr schnell, wenig Spielraum' },
+  hyper: { name: 'Hypersportwagen „Aurum Vandal“', buy: true, price: 50000, note: 'Das Schnellste der Stadt' }
 };
+export const isBuyable = (id) => !!(VEHICLES[id] && VEHICLES[id].buy);
 export const PAINTS = {
   standard: { name: 'Werkslack', hex: null, price: 0 },
   gold: { name: 'Dünengold', hex: '#e8b83c', price: 0 },

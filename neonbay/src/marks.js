@@ -31,7 +31,7 @@ export function createMarks(scene) {
     B.box(-0.17, 0.52, 0.5, 0.17, 0.74, 0.74, col('#c9935a'));
   });
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-  const C = { gold: new THREE.Color('#ffd34d'), cyan: new THREE.Color('#37e6e0'), dim: new THREE.Color('#8a6a9c'), sw: [new THREE.Color('#ff4a5e'), new THREE.Color('#ffd34d'), new THREE.Color('#3f8dff')], done: new THREE.Color('#2ee59d') };
+  const C = { gold: new THREE.Color('#ffd34d'), cyan: new THREE.Color('#37e6e0'), dim: new THREE.Color('#8a6a9c'), sw: [new THREE.Color('#ff4a5e'), new THREE.Color('#ffd34d'), new THREE.Color('#3f8dff')], done: new THREE.Color('#2ee59d'), pins: ['#ff2f7e', '#37e6e0', '#9dff5e'].map((c) => new THREE.Color(c)) };
   const put = (m, i, x, y, z, sx, sy, sz, color, rot = 0) => { m4.compose(v.set(x, y, z), q.setFromAxisAngle(up, rot), s.set(sx, sy, sz)); m.setMatrixAt(i, m4); m.setColorAt(i, color); };
   const done = (m, n) => { m.count = n; m.visible = n > 0; if (n) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } };
   return {
@@ -39,7 +39,7 @@ export function createMarks(scene) {
       let b = 0, r = 0, w = 0;
       for (const t of vs.targets || []) {
         if (t.area) { if (r < 10) put(rings, r++, t.x, 0.12, t.z, t.area, 1, t.area, C.cyan); continue; }
-        if (t.beam) { const c = t.next ? C.dim : t.goal ? C.cyan : C.gold, radius = t.gate ? t.r : Math.min(t.r, 4); if (b < 8) put(beams, b++, t.x, 0, t.z, radius, t.next ? 5 : 9, radius, c); if (r < 10) put(rings, r++, t.x, 0.1, t.z, t.r, 1, t.r, c); }
+        if (t.beam) { const c = t.pin ? C.pins[t.pinColor] || C.gold : t.next ? C.dim : t.goal ? C.cyan : C.gold, radius = t.gate ? t.r : Math.min(t.r, 4); if (b < 8) put(beams, b++, t.x, 0, t.z, radius, t.next ? 5 : 9, radius, c); if (r < 10) put(rings, r++, t.x, 0.1, t.z, t.r, 1, t.r, c); }
         else if (t.spark && r < 10) { const k = 0.7 + Math.sin(time * 6) * 0.25; put(rings, r++, t.x, 0.12, t.z, k, 1, k, C.cyan); }
       }
       if (vs.switches) vs.switches.list.forEach((p, i) => { const lit = vs.switches.order.slice(0, vs.switches.pos).includes(i); put(switches, w++, p.x, 0, p.z - 0.9, 1, 1, 1, lit ? C.done : C.sw[i]); });

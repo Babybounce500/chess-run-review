@@ -6,7 +6,7 @@ import { initRace, updateRace, raceById, recordRace } from './race.js';
 import { roadNet, routeBetween, pathAt, pathProject } from '../roadnet.js';
 import { walkSpot, roadSpot, anchorPoint, homeSpot } from '../places.js';
 import { clearFraction, roadPoses } from '../world.js';
-import { createCar, carFree, speedOf, sideSpeed } from '../vehicles.js';
+import { createCar, carFree, speedOf, sideSpeed, wrapAngle } from '../vehicles.js';
 import { distanceToCar, createPlayer } from '../player.js';
 import KRON from '../content/kronhafen.js';
 import SOL from '../content/solseco.js';
@@ -48,6 +48,50 @@ function parkedActor(world, st, at, type, color, role) {
 }
 const actorByRole = (st, role) => st.actors.find((c) => c.actor && c.actor.role === role);
 
+/* ---------- Hilfen für die Minispiele ---------- */
+// Minispiel geschafft: Bestzeit und Medaille im Spielstand merken (Gold/Silber bis zu den Zeiten in step.medals [gold, silber], sonst Bronze)
+function finishMini(api, step, seconds) {
+  const id = api.st.quest.id;
+  if (!step.medals) { api.events.push({ type: 'miniDone', id, time: seconds, medal: 0, record: false }); return api.complete(); }
+  const s = api.st.story, old = s.best[id], medal = seconds <= step.medals[0] ? 1 : seconds <= step.medals[1] ? 2 : 3, better = !old || seconds < old.time;
+  s.best[id] = { time: Math.max(1.01, Math.round((better ? seconds : old.time) * 100) / 100), place: 1, medal: old && old.medal ? Math.min(old.medal, medal) : medal };
+  api.events.push({ type: 'miniDone', id, time: seconds, medal, record: better && !!old });
+  api.complete();
+}
+// Startzählung wie beim Rennen (3, 2, 1, Los); solange sie läuft, steht der Wagen (engine.frozen)
+function countdown(vars, dt, events) {
+  if (!(vars.count > 0)) return false;
+  const before = Math.ceil(vars.count - 0.6); vars.count = Math.max(0, vars.count - dt); const after = Math.ceil(vars.count - 0.6);
+  if (after !== before && after > 0) events.push({ type: 'count', n: after });
+  if (vars.count === 0) events.push({ type: 'go' });
+  return true;
+}
+// Den eigenen Wagen an eine Stelle des Wegs setzen (Blick in Fahrtrichtung) und einsteigen
+function placeAt(api, path, s) {
+  const st = api.st, q = pathAt(path, s, {});
+  if (placeOnRoad(api.world, st, st.car, q.x, q.z)) st.car.h = q.h;
+  st.mode = 'car'; st.player.x = st.car.x; st.player.z = st.car.z; st.player.h = st.car.h; api.events.push({ type: 'moved' });
+}
+// Noch nicht eingesammelte Dinge, von denen höchstens "window" gleichzeitig offen sind (in Listenreihenfolge)
+const openItems = (vars, window) => vars.done.map((d, i) => i).filter((i) => !vars.done[i]).slice(0, window || 99);
+// Welches Foto-Motiv ist gerade im Bild (Abstand, Blickrichtung, freie Sicht)? -1: keins
+function photoAim(api, step, vars) {
+  const st = api.st; if (st.mode !== 'foot') return -1;
+  const p = st.player, [lo, hi] = step.range || [6, 24], cone = step.cone || 0.45; let best = -1, bd = Infinity;
+  vars.list.forEach((q, i) => {
+    if (vars.done[i]) return; const d = dist(p, q); if (d < lo || d > hi || d >= bd) return;
+    if (Math.abs(wrapAngle(Math.atan2(q.x - p.x, q.z - p.z) - p.h)) > cone) return;
+    if (clearFraction(api.world, p.x, 1.4, p.z, q.x, 1.4, q.z, 0) < 0.97) return;
+    best = i; bd = d;
+  });
+  return best;
+}
+// Memory-Hackerzugang: Folge zeigen, dann Symbol für Symbol abfragen (als Gespräch mit Auswahl; die Wahlen kommen als "picked" zurück)
+function memoryLines(step, vars) {
+  const code = step.codes[vars.round], names = step.names || ['Rot', 'Gelb', 'Blau', 'Grün'];
+  return [['juno', 'Runde ' + (vars.round + 1) + ' von ' + step.codes.length + '. Merk dir die Folge: ' + code.map((i) => names[i]).join(' – ')], ...code.map((c, k) => ({ choice: names.map((text) => ({ text, reply: [] })) }))];
+}
+
 export const STEPS = {
   talk: {
     init(api, step) { const home = CHARACTERS[step.who].home; if (step.at) api.cast(step.who, resolve(api.world, step.at, undefined, Object.values(api.st.cast))); else if (!home) api.cast(step.who, where(api.st)); },
@@ -77,8 +121,10 @@ export const STEPS = {
     targets(api, step, vars) { const open = vars.list.map((q, i) => ({ ...q, r: step.r || 6, beam: true, i })).filter((q) => !vars.done[q.i]); return step.ordered ? open.slice(0, 1) : open; }
   },
   search: {
-    init(api, step, vars) { vars.list = resolveGroup(api.world, step.spots); vars.done = vars.list.map(() => false); },
+    init(api, step, vars) { vars.list = resolveGroup(api.world, step.spots); vars.done = vars.list.map(() => false); vars.sig = JSON.stringify(step.spots); },
     update(api, step, vars) {
+      // Alte Spielstände mit anderer Fundstellen-Liste (nach einer Korrektur) beginnen die Suche neu, mit voller Zeit
+      if (vars.sig !== JSON.stringify(step.spots)) { vars.list = resolveGroup(api.world, step.spots); vars.done = vars.list.map(() => false); vars.sig = JSON.stringify(step.spots); if (step.time) vars.left = step.time; }
       if (vars.done.every(Boolean)) return api.complete();
       if (api.st.mode !== 'foot') return;
       for (let i = 0; i < vars.list.length; i++) {
@@ -95,7 +141,7 @@ export const STEPS = {
     // Fundstellen werden erst aus der Nähe sichtbar; vorher zeigt die Karte nur den Suchkreis
     targets(api, step, vars) {
       const p = api.st.player, open = vars.list.map((q, i) => ({ ...q, i })).filter((q) => !vars.done[q.i]), list = step.ordered ? open.slice(0, 1) : open;
-      const near = list.filter((q) => dist(p, q) < 15).map((q) => ({ x: q.x, z: q.z, tag: 'cyan', spark: true }));
+      const near = list.filter((q) => dist(p, q) < (step.sight || 15)).map((q) => ({ x: q.x, z: q.z, tag: 'cyan', spark: true }));
       return near.length ? near : [{ x: step.center[1], z: step.center[2], area: step.radius }];
     }
   },
@@ -180,7 +226,7 @@ export const STEPS = {
       const car = createActor(st, { path, s: step.start, speed: vars.speed, type: step.carType, paint: step.paint, loop: step.loop, role: 'target' });
       car.actor.v = vars.speed * 0.5;
       // Rennt das Ziel weit weg, beginnt man in Sichtweite hinter ihm
-      if (dist(where(st), car) > 70) { const back = pathAt(path, Math.max(1, step.start - 32), {}); const own = st.car; if (placeOnRoad(api.world, st, own, back.x, back.z, [car])) { own.h = Math.cos(own.h - back.h) < 0 ? back.h : own.h; st.mode = 'car'; st.player.x = own.x; st.player.z = own.z; api.events.push({ type: 'moved' }); } }
+      if (dist(where(st), car) > 70 || (st.mode === 'foot' && dist(st.car, car) > 70)) { const back = pathAt(path, Math.max(1, step.start - 32), {}); const own = st.car; if (placeOnRoad(api.world, st, own, back.x, back.z, [car])) { own.h = Math.cos(own.h - back.h) < 0 ? back.h : own.h; st.mode = 'car'; st.player.x = own.x; st.player.z = own.z; api.events.push({ type: 'moved' }); } }
       else if (st.mode === 'foot' && step.goal) { st.mode = 'car'; st.player.x = st.car.x; st.player.z = st.car.z; }
       if (respect) api.events.push({ type: 'say', who: 'rasko', text: 'Meine Jungs machen ihm die Straße eng. Hol ihn dir!' });
       if (mocked) {
@@ -306,7 +352,7 @@ export const STEPS = {
   shake: {
     init(api, step, vars) {
       const st = api.st, me = where(st);
-      Object.assign(vars, { caught: 0, hidden: [], repath: 0, grace: 5 });
+      Object.assign(vars, { caught: 0, hidden: [], repath: 0, grace: 5, total: step.count });
       const spots = roadPoses(api.world, me.x, me.z).filter((p) => p.d > 34 && p.d < 70 && carFree(api.world, p.x, p.z, p.h, specOf({ type: step.carType })));
       for (let i = 0; i < step.count; i++) {
         const p = spots[Math.min(spots.length - 1, i * 7)] || { x: me.x + 30 + i * 8, z: me.z };
@@ -322,7 +368,7 @@ export const STEPS = {
       for (const c of hunters) {
         const a = c.actor, d = dist(c, me);
         if (again) setPath(c, routeBetween(api.world, c, me), 0);
-        a.speed = vars.grace > 2.5 ? 0 : d < 6 ? 2 : 9.5 + a.n * 0.6;
+        a.speed = vars.grace > 2.5 ? 0 : d < 6 ? 2 : (9.5 + a.n * 0.6) * (step.hunt || 1);   // hunt: Tempofaktor der Verfolger (Kronhafen, Sol Seco schneller)
         stepActor(api.world, st, c, dt, { accel: 4, solid: hunters });
         const unseen = d > 70 || (d > 14 && clearFraction(api.world, c.x, 1.4, c.z, me.x, 1.4, me.z, 0) < 0.97);
         vars.hidden[a.n] = unseen ? vars.hidden[a.n] + dt : Math.max(0, vars.hidden[a.n] - dt);
@@ -335,7 +381,7 @@ export const STEPS = {
       if (vars.caught >= step.caught) return api.fail('Sie haben dich eingeholt');
       if (!vars.left) api.complete();
     },
-    count: (vars) => [3 - (vars.left === undefined ? 3 : vars.left), 3],
+    count: (vars) => [(vars.total || 3) - (vars.left === undefined ? (vars.total || 3) : vars.left), vars.total || 3],
     bar: (vars, step) => (vars.caught > 0.3 ? { name: 'Gefahr', value: 100 * vars.caught / step.caught, warn: true } : { name: 'Außer Sicht', value: 100 * Math.min(1, (vars.best || 0) / step.hidden) }),
     targets(api) { return api.st.actors.filter((c) => c.actor.role === 'hunter').map((c) => ({ x: c.x, z: c.z, tag: 'gold', y: 3, car: true, noArrow: true })); }
   },
@@ -404,12 +450,121 @@ export const STEPS = {
       if (result.timeout) return api.fail('Zeit abgelaufen');
       const rec = recordRace(api.st.story, def.id, result);
       if (api.st.car.borrowed && api.st.car.borrowed.race) release(api.world, api.st, { x: api.st.car.x + 6, z: api.st.car.z + 6 });   // Rennwagen zurück, der eigene Wagen steht bereit
-      api.events.push({ type: 'raceDone', id: def.id, title: def.title, time: result.time, place: result.place, medal: rec.medal, record: rec.record });
+      api.events.push({ type: 'raceDone', id: def.id, title: def.title, time: result.time, place: result.place, medal: rec.medal, record: rec.record, rivals: vars.rivalTimes.slice().sort((a, b) => a - b) });
       if (result.place > need) return api.fail('Nur Platz ' + result.place + '. Du brauchst mindestens Platz ' + need);
       api.complete();
     },
     detail: (vars) => 'Platz ' + vars.place + ' · Tor ' + vars.gate + '/' + vars.total + ' · ' + vars.time.toFixed(1) + ' s' + (vars.bonus ? ' (−' + vars.bonus + ' s)' : ''),
     targets(api, step, vars) { const g = vars.course.gates.slice(vars.gate, vars.gate + 2); return g.map((q, i) => ({ x: q.x, z: q.z, r: q.r, beam: true, gate: true, next: i > 0 })); }
+  },
+  // ---------- Minispiele: kurz, in sich geschlossen, ohne Veränderung der Welt, wiederholbar ----------
+  // Pylonen-Slalom: Tore im Wechsel links und rechts der Fahrspur, in Reihenfolge, auf Zeit (ausgelassenes Tor: Strafsekunden)
+  slalom: {
+    init(api, step, vars) {
+      const path = pathFromNodes(api.world, step.route), n = step.gates, gap = step.gap || 17, lat = step.lateral || 3.6, s0 = step.start || 24;
+      vars.gates = [];
+      for (let k = 0; k < n; k++) { const s = Math.min(path.len - 3, s0 + k * gap), p = pathAt(path, s, {}), side = k % 2 ? -1 : 1; vars.gates.push({ x: p.x - Math.cos(p.h) * side * lat, z: p.z + Math.sin(p.h) * side * lat, s, r: step.r || 3.3 }); }
+      Object.defineProperty(vars, 'path', { value: path, writable: true, enumerable: false });
+      Object.assign(vars, { k: 0, t: 0, miss: 0, count: 3.6 });
+      if (vars.left !== undefined) vars.left += vars.count;
+      if (api.st.life) { api.st.life.closed = true; api.st.life.cars.length = 0; }
+      placeAt(api, path, Math.max(3, s0 - 22));
+    },
+    update(api, step, vars, dt) {
+      if (countdown(vars, dt, api.events)) return;
+      const st = api.st; if (st.mode !== 'car') return;
+      vars.t += dt;
+      const g = vars.gates[vars.k], me = st.car;
+      if (g) {
+        if (dist(me, g) < g.r) { vars.k++; api.events.push({ type: 'gate', n: vars.k, of: vars.gates.length }); }
+        else { const pr = pathProject(vars.path, me.x, me.z, Math.max(0, g.s - 30), g.s + 40); if (pr.s > g.s + 9 && pr.d < 20) { vars.k++; vars.miss++; api.events.push({ type: 'miss', n: vars.miss }); } }
+      }
+      if (vars.k >= vars.gates.length) finishMini(api, step, vars.t + vars.miss * (step.penalty || 2));
+    },
+    count: (vars) => [vars.k, vars.gates.length],
+    detail: (vars, step) => (vars.count > 0 ? 'Gleich geht es los' : vars.t.toFixed(1) + ' s' + (vars.miss ? ' · ' + vars.miss + ' Tor' + (vars.miss > 1 ? 'e' : '') + ' ausgelassen: +' + vars.miss * (step.penalty || 2) + ' s' : '')),
+    targets(api, step, vars) { return vars.gates.slice(vars.k, vars.k + 2).map((q, i) => ({ x: q.x, z: q.z, r: q.r, beam: true, gate: true, next: i > 0 })); }
+  },
+  // Gleichmäßig fahren (Lieferung ohne Rütteln): zwischen Startlinie und Ziel das Tempo im Band halten
+  timing: {
+    init(api, step, vars) { vars.from = resolve(api.world, step.from); vars.to = resolve(api.world, step.to); Object.assign(vars, { phase: 0, total: 0, inside: 0, v: 0 }); },
+    update(api, step, vars, dt) {
+      const st = api.st; if (st.mode !== 'car') return;
+      const me = st.car, v = speedOf(me); vars.v = v;
+      if (vars.phase === 0) { if (dist(me, vars.from) < (step.r || 9)) { vars.phase = 1; api.events.push({ type: 'gate', n: 1, of: 2 }); } return; }
+      vars.total += dt; if (v >= step.band[0] && v <= step.band[1]) vars.inside += dt;
+      if (dist(me, vars.to) < (step.r || 9)) {
+        const share = vars.inside / Math.max(vars.total, 0.1);
+        if (share >= step.need) finishMini(api, step, vars.total);
+        else api.fail('Zu unruhig: nur ' + Math.round(share * 100) + ' % im Tempobereich, nötig ' + Math.round(step.need * 100) + ' %');
+      }
+    },
+    detail: (vars, step) => (vars.phase === 0 ? 'Fahr zur Startlinie' : 'Halte ' + Math.round(step.band[0] * 3.6) + ' bis ' + Math.round(step.band[1] * 3.6) + ' km/h (jetzt ' + Math.round(vars.v * 3.6) + ')'),
+    bar: (vars, step) => (vars.phase ? { name: 'Im Tempobereich', value: 100 * vars.inside / Math.max(vars.total, 0.1), warn: vars.v < step.band[0] || vars.v > step.band[1] } : null),
+    targets(api, step, vars) { return vars.phase ? [{ ...vars.to, r: step.r || 9, beam: true, goal: true }] : [{ ...vars.from, r: step.r || 9, beam: true }]; }
+  },
+  // Fotojagd: Motive aus der richtigen Entfernung ansehen (Blick auf das Motiv, freie Sicht) und "Foto aufnehmen" drücken
+  photo: {
+    init(api, step, vars) {
+      vars.list = step.subjects.map((s) => resolve(api.world, s.at)); vars.done = vars.list.map(() => false); vars.t = 0;
+      step.subjects.forEach((s, i) => { api.st.cast['p' + i] = { who: s.who, x: vars.list[i].x, z: vars.list[i].z, silent: true, wave: true }; });
+    },
+    update(api, step, vars, dt) { vars.t += dt; },
+    actions(api, step, vars) { return photoAim(api, step, vars) >= 0 ? { primary: { kind: 'photo', label: 'Foto aufnehmen' } } : null; },
+    act(api, step, vars, kind) {
+      if (kind !== 'photo') return; const i = photoAim(api, step, vars); if (i < 0) return;
+      vars.done[i] = true; api.events.push({ type: 'photo', n: vars.done.filter(Boolean).length, of: vars.done.length });
+      if (vars.done.every(Boolean)) finishMini(api, step, vars.t);
+    },
+    count: (vars) => [vars.done.filter(Boolean).length, vars.done.length],
+    detail: (vars, step) => {
+      if (vars.car) return 'Steig aus: Fotos gelingen zu Fuß';
+      const p = vars.p, [lo, hi] = step.range || [6, 24], open = vars.list.map((q, i) => ({ q, i })).filter((o) => !vars.done[o.i]);
+      if (!p || !open.length) return '';
+      const d = Math.min(...open.map((o) => dist(p, o.q)));
+      return d < lo ? 'Zu nah dran: geh ein paar Schritte zurück' : d > hi ? 'Noch zu weit weg' : 'Motiv ins Bild nehmen, dann Foto';
+    },
+    targets(api, step, vars) { vars.p = api.st.mode === 'foot' ? api.st.player : null; vars.car = api.st.mode === 'car'; return vars.list.map((q, i) => ({ x: q.x, z: q.z, tag: 'gold', y: 1.9, i })).filter((q) => !vars.done[q.i]); }
+  },
+  // Paketjagd: Dinge einsammeln, höchstens "window" liegen gleichzeitig offen; jedes gibt Zeit dazu (bonus), auf Zeit (Bestzeit)
+  collect: {
+    init(api, step, vars) { vars.list = resolveGroup(api.world, step.spots); vars.done = vars.list.map(() => false); vars.t = 0; vars.got = 0; },
+    update(api, step, vars, dt) {
+      const st = api.st, me = where(st);
+      // Die Uhr läuft erst ab dem ersten Fund: Anfahrt und Aussteigen kosten keine Zeit
+      if (!vars.got) { if (vars.left !== undefined) vars.left += dt; } else vars.t += dt;
+      if (step.mode && st.mode !== step.mode) return;
+      const r = step.r || (st.mode === 'car' ? 4.4 : 2.4);
+      for (const i of openItems(vars, step.window)) {
+        if (dist(me, vars.list[i]) >= r) continue;
+        vars.done[i] = true; vars.got++; if (vars.left !== undefined && step.bonus) vars.left += step.bonus;
+        api.events.push({ type: 'found', n: vars.got, of: vars.list.length });
+      }
+      if (vars.done.every(Boolean)) finishMini(api, step, vars.t);
+    },
+    count: (vars) => [vars.got, vars.list.length],
+    detail: (vars, step) => (step.bonus ? '+' + step.bonus + ' s für jedes' : ''),
+    targets(api, step, vars) { return openItems(vars, step.window).map((i) => ({ x: vars.list[i].x, z: vars.list[i].z, r: step.r || 3, beam: true, tag: 'cyan', spark: true, i })); }
+  },
+  // Hackerzugang: Terminal bedienen, Folge merken und nachklicken (Runden werden länger), wenige Fehlversuche
+  memory: {
+    init(api, step, vars) { vars.at = resolve(api.world, step.at); Object.assign(vars, { round: 0, of: step.codes.length, lives: step.lives || 3, mistakes: 0 }); },
+    actions(api, step, vars) { const st = api.st; return st.mode === 'foot' && dist(st.player, vars.at) < 2.6 ? { primary: { kind: 'memory', label: step.label || 'Zugang knacken' } } : null; },
+    act(api, step, vars, kind) { if (kind === 'memory') api.open(memoryLines(step, vars), { type: 'memory' }); },
+    answered(api, step, vars, picked) {
+      const code = step.codes[vars.round];
+      if ((picked || []).length >= code.length && code.every((c, k) => picked[k] === c)) {
+        vars.round++; api.events.push({ type: 'found', n: vars.round, of: step.codes.length });
+        if (vars.round >= step.codes.length) return api.open([['juno', step.win || 'Zugang offen.']], { type: 'next' });
+        return api.open([['juno', 'Richtig. Nächste Sicherung, die Folge wird länger.'], ...memoryLines(step, vars)], { type: 'memory' });
+      }
+      vars.lives--; vars.mistakes++;
+      if (vars.lives <= 0) return api.fail('Der Zugang ist gesperrt');
+      api.open([['juno', 'Falsch. Die Sicherung zickt. Noch ' + vars.lives + (vars.lives === 1 ? ' Versuch.' : ' Versuche.')], ...memoryLines(step, vars)], { type: 'memory' });
+    },
+    count: (vars) => [vars.round, vars.of],
+    detail: (vars) => 'Versuche übrig: ' + vars.lives,
+    targets(api, step, vars) { return [{ x: vars.at.x, z: vars.at.z, r: 2.6, beam: true }]; }
   },
   dialog: { init(api, step) { api.open(step.lines, { type: 'next' }); } },
   // Ankunft per Fähre oder Bus: zu Fuß am Anker, der eigene Wagen daneben, dann das Gespräch

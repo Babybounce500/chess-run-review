@@ -142,9 +142,9 @@ try {
     await until(async () => !(await shown(m, '#objText')), 25000, 'Auftrag ausgeblendet');
     ok(name + ': nach ein paar Sekunden ausgeblendet, Karte bleibt', !(await shown(m, '#objective')) && (await shown(m, '#mapBox')), await text(m, '#objective'));
     await shot(m, 'H-' + name + '-ohne-ziel');
-    await m.tap('#mapBox'); await sleep(300);
+    await m.tap('#mapBox'); await sleep(300); await m.tap('#panelClose'); await sleep(300);
     ok(name + ': Karte antippen zeigt den Auftrag wieder', await shown(m, '#objText'));
-    await m.tap('#mapBox'); await sleep(200);
+    await sleep(200);
     await talkNear(m, 'greta', false); await sleep(200);
     ok(name + ': Knopf REDEN', await shown(m, '[data-act=talk]'));
     await m.tap('[data-act=talk]'); await sleep(350);
@@ -197,7 +197,7 @@ try {
   for (let i = 0; i < 12 && (await sim(g)).talk; i++) await tap(0);
   ok('A blättert bis zum Ende', !(await sim(g)).talk && (await sim(g)).quest.step === 1);
   await tap(9);
-  for (let i = 0; i < 14 && (await g.evaluate(() => document.activeElement && document.activeElement.id)) !== 'btnQuit'; i++) await tap(13);
+  for (let i = 0; i < 40 && (await g.evaluate(() => document.activeElement && document.activeElement.id)) !== 'btnQuit'; i++) await tap(13);
   await tap(0); ok('Gamepad führt ins Menü', (await T.shell(g)).screen === 'menu');
   await tap(9); ok('Start im Menü spielt weiter', (await T.shell(g)).screen === 'play');
   ok('Gamepad: fehlerfrei', !g.errors.length, g.errors);

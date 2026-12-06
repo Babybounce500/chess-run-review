@@ -49,12 +49,13 @@ export function createEnvironment(scene, world = null) {
   }));
   sky.renderOrder = 10; sky.frustumCulled = false; scene.add(sky);            // zuletzt zeichnen: spart Füllrate
 
-  const uniforms = { time: { value: 0 }, sun: { value: sunDir }, near: { value: 80 }, far: { value: 300 }, fogColor: { value: new THREE.Vector3((FOG >> 16 & 255) / 255, (FOG >> 8 & 255) / 255, (FOG & 255) / 255) } };   // Bildschirmfarbe, ohne Umrechnung
+  const river = !!(world && world.city && world.city !== 'neonbay');   // Flüsse und Seen anderer Städte: blau statt rosa
+  const uniforms = { cDeep: { value: new THREE.Vector3(...(river ? [0.04, 0.27, 0.50] : [0.07, 0.24, 0.36])) }, cEdge: { value: new THREE.Vector3(...(river ? [0.46, 0.68, 0.86] : [0.80, 0.45, 0.55])) }, glint: { value: river ? 0.5 : 1.2 }, time: { value: 0 }, sun: { value: sunDir }, near: { value: 80 }, far: { value: 300 }, fogColor: { value: new THREE.Vector3((FOG >> 16 & 255) / 255, (FOG >> 8 & 255) / 255, (FOG & 255) / 255) } };   // Bildschirmfarbe, ohne Umrechnung
   const waterMat = new THREE.ShaderMaterial({
     uniforms,
     vertexShader: 'varying vec3 w; void main(){ vec4 p = modelMatrix * vec4(position, 1.0); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
     fragmentShader: /* glsl */`
-      uniform float time, near, far; uniform vec3 sun, fogColor; varying vec3 w;
+      uniform float time, near, far; uniform vec3 sun, fogColor, cDeep, cEdge; uniform float glint; varying vec3 w;
       void main() {
         vec2 p = w.xz;
         float a = sin(p.x * 0.31 + time * 0.9) + sin(p.y * 0.47 - time * 1.1) + sin((p.x + p.y) * 0.17 + time * 0.6);
@@ -63,8 +64,8 @@ export function createEnvironment(scene, world = null) {
         vec3 n = normalize(vec3(0.05 * b + 0.03 * a, 1.0, 0.04 * b - 0.02 * a));
         vec3 r = reflect(view, n);
         float f = pow(1.0 - max(-view.y, 0.0), 3.0);
-        vec3 c = mix(vec3(0.07, 0.24, 0.36), vec3(0.80, 0.45, 0.55), f);
-        c += vec3(1.0, 0.62, 0.30) * pow(max(dot(r, normalize(sun)), 0.0), 60.0) * 1.2;
+        vec3 c = mix(cDeep, cEdge, f);
+        c += vec3(1.0, 0.62, 0.30) * pow(max(dot(r, normalize(sun)), 0.0), 60.0) * glint;
         c += vec3(0.10, 0.07, 0.09) * smoothstep(0.55, 1.0, b);
         float d = length(w - cameraPosition);
         gl_FragColor = vec4(mix(c, fogColor, smoothstep(near * 1.5, far * 1.5, d)), 1.0);

@@ -173,8 +173,8 @@ try {
   ok('Aussteigen per Knopf', !!(await when(m, (s) => s.mode === 'foot', 'aussteigen')));
   await sleep(400); const j = await center('[data-act=jump]'); await touches('touchStart', [{ ...j, id: 5 }]); const air = await when(m, (s) => s.player.y > 0.3, 'Sprung', 3000); await touches('touchEnd', []);
   ok('Sprung-Knopf', !!air);
-  await m.tap('#mapBox'); await sleep(250); ok('Minikarte vergrößerbar', await m.$eval('#mapBox', (e) => e.getBoundingClientRect().width > 200)); await shot(m, '08-handy-karte');
-  ok('große Karte schließt sich von selbst', !!(await until(() => m.$eval('#mapBox', (e) => !e.classList.contains('big')), 12000, 'Karte')));
+  await m.tap('#mapBox'); await sleep(450); ok('Minikarte öffnet die Stadtkarte (Spiel pausiert)', await m.evaluate(() => !!document.querySelector('#fullmapCanvas') && document.querySelector('#panel').offsetWidth > 300 && window.__game.shell().screen === 'pause')); await shot(m, '08-handy-karte');
+  await m.tap('#panelClose'); ok('Stadtkarte schließt, Spiel läuft weiter', !!(await until(async () => (await T.shell(m)).screen === 'play', 5000, 'Karte zu')));
   ok('Handy: fehlerfrei', !m.errors.length, m.errors);
   await m.browserContext().close();
 

@@ -322,6 +322,28 @@ function profileStructures(world, builders) {
       slab(B, x - 0.1, 4.6, bridge.z - edge - 1.45, x + 1, 5.2, bridge.z + edge + 1.45, stone);
       slab(B, x + 0.9, 4.8, bridge.z - edge - 1.45, x + 1.15, 5.5, bridge.z + edge + 1.45, dark);
     }
+    // Hängebrücke im Stil der großen Stahlseilbrücken: Steintürme mit Spitzbogen, Hauptkabel und Hänger (nur Optik, keine Kollision)
+    const tx = [bridge.x0 + 0.85, bridge.x1 - 0.35], H = 21, cable = col('#4a5660'), glow = col('#ffd9a0');
+    for (const x of tx) {
+      for (const side of [-1, 1]) {
+        const zc = bridge.z + side * (edge + 2.2);
+        slab(B, x - 0.85, 0, zc - 0.8, x + 0.85, H, zc + 0.8, stone);
+        slab(B, x - 1.0, H, zc - 0.95, x + 1.0, H + 0.6, zc + 0.95, dark);
+        slab(B, x - 0.35, H + 0.6, zc - 0.35, x + 0.35, H + 1.6, zc + 0.35, stone);
+      }
+      for (const y of [H - 3, H - 8]) slab(B, x - 0.6, y, bridge.z - edge - 2.2, x + 0.6, y + 1.2, bridge.z + edge + 2.2, stone);
+      for (const side of [-1, 1]) slab(B, x - 0.2, H - 2.4, bridge.z + side * (edge + 2.2) - 0.25, x + 0.2, H - 2.0, bridge.z + side * (edge + 2.2) + 0.25, glow);
+    }
+    const a = tx[0], b = tx[1], sag = 12, hOf = (x) => { const u = (x - a) / (b - a); return H + 0.3 - 4 * sag * u * (1 - u); };
+    for (const side of [-1, 1]) {
+      const zc = bridge.z + side * (edge + 2.2);
+      for (let x = a; x < b; x += 0.6) { const h0 = hOf(x), h1 = hOf(Math.min(b, x + 0.6)); slab(B, x, Math.min(h0, h1) - 0.1, zc - 0.12, x + 0.6, Math.max(h0, h1) + 0.15, zc + 0.12, cable); }
+      for (let x = a + 1.4; x < b - 0.5; x += 2.2) slab(B, x, 1.0, zc - 0.04, x + 0.08, hOf(x), zc + 0.04, cable);
+      for (const [from, dir] of [[a, -1], [b, 1]]) {
+        const len = 16;
+        for (let s = 0; s < len; s += 0.8) { const h = (H + 0.3) * (1 - s / len) + 2.2; const x = from + dir * s; slab(B, Math.min(x, x + dir * 0.8), h - 0.1, zc - 0.1, Math.max(x, x + dir * 0.8), h + 0.35, zc + 0.1, cable); }
+      }
+    }
   }
   for (const park of world.parks || []) if (park.lake) {
     const B = builders[chunkOf((park.lake.x0 + park.lake.x1) / 2, (park.lake.z0 + park.lake.z1) / 2)].facade, c = col('#c4b49b');

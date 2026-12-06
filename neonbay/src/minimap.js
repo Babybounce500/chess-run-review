@@ -27,6 +27,7 @@ export function createMinimap(canvas, world) {
 
   const ctx = canvas.getContext('2d');
   return {
+    base, half: HALF, px: PX,
     draw(me, car, yaw, onFoot, range, blips = [], route = null) {
       const css = canvas.clientWidth || 140, ratio = Math.min(2, window.devicePixelRatio || 1), size = Math.round(css * ratio);
       if (canvas.width !== size) canvas.width = canvas.height = size;
@@ -49,6 +50,17 @@ export function createMinimap(canvas, world) {
       for (const b of blips) {
         let [x, y] = to(b.x, b.z); const l = Math.hypot(x, y), max = r - 9 * ratio;
         if (b.area) { ctx.beginPath(); ctx.arc(x, y, b.area * s, 0, 7); ctx.fillStyle = 'rgba(55,230,224,.22)'; ctx.fill(); ctx.lineWidth = 2 * ratio; ctx.strokeStyle = '#37e6e0'; ctx.stroke(); if (l - b.area * s < max) continue; }
+        if (b.pin) {
+          // Wegmarker: Tropfen im Ausschnitt, am Rand ein Pfeil nach außen
+          const out = l > max, k = (b.active ? 7 : 5.5) * ratio;
+          if (out) { x *= max / l; y *= max / l; }
+          ctx.save(); ctx.translate(x, y);
+          if (out) { ctx.rotate(Math.atan2(y, x) + Math.PI / 2); ctx.beginPath(); ctx.moveTo(0, -k * 1.4); ctx.lineTo(k * 1.1, k * 0.8); ctx.lineTo(-k * 1.1, k * 0.8); ctx.closePath(); }
+          else { ctx.beginPath(); ctx.arc(0, 0, k, 0, Math.PI * 2); }
+          ctx.fillStyle = b.color; ctx.fill(); ctx.lineWidth = 2 * ratio; ctx.strokeStyle = '#fff'; ctx.stroke();
+          if (!out && b.active) { ctx.beginPath(); ctx.arc(0, 0, k + 4 * ratio, 0, Math.PI * 2); ctx.lineWidth = 1.5 * ratio; ctx.strokeStyle = b.color; ctx.stroke(); }
+          ctx.restore(); continue;
+        }
         if (l > max) { if (!b.edge) continue; x *= max / l; y *= max / l; }
         const k = (b.big ? 5.5 : 4) * ratio * (b.dim ? 0.7 : 1);
         ctx.beginPath(); ctx.moveTo(x, y - k * 1.3); ctx.lineTo(x + k, y); ctx.lineTo(x, y + k * 1.3); ctx.lineTo(x - k, y); ctx.closePath();

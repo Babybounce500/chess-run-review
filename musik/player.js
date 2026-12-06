@@ -62,5 +62,6 @@
   const place = () => { if (!busy()) return; for (let i = 0; i < SPOTS.length; i++) { put(SPOTS[i]); if (!busy()) { spot = i; return; } } put(SPOTS[spot]); };
   place(); setInterval(() => { if (!document.hidden) place(); }, 700); addEventListener('resize', place);
   window.__musik = () => ({ on, paused: audio.paused, time: audio.currentTime, nr, file: LISTE[nr][0], length: audio.duration, error: audio.error && audio.error.code });
+  window.__musikStream = () => (audio.captureStream ? audio.captureStream() : null);   // für Aufnahmen im Spiel
   window.__musikSpringe = (restSekunden) => { audio.currentTime = audio.duration - restSekunden; };   // für den Test
 })();

@@ -25,21 +25,21 @@ export function shopPanel(ctx) {
     shop.items.forEach((item, i) => {
       const d = describe(s, st.car, item), row = h('div', 'row'), label = h('span', '');
       label.append(h('b', '', d.name), h('small', '', d.note));
+      if (d.amounts) {
+        const bar = h('div', 'rowbar');
+        for (const a of d.amounts) { const b = button(a + ' Geld', () => ctx.buy(i, a)); b.disabled = s.money < a; b.dataset.amount = a; bar.appendChild(b); }
+        row.classList.add('donate'); row.append(label, bar); box.appendChild(row); return;
+      }
+      if (d.wear) { row.append(label, button('Anziehen', () => ctx.wear(d.id))); box.appendChild(row); return; }
       const b = button(d.can ? d.price + ' Geld' : '–', () => ctx.buy(i)); b.disabled = !d.can || s.money < d.price;
       row.append(label, b); box.appendChild(row);
     });
+    if (ctx.album) box.appendChild(button('Album ansehen', () => ctx.album()));
     box.appendChild(button('Laden verlassen', () => ctx.leave()));
   };
 }
-// Sammelalbum: alle Postkarten je Stadt
-export function albumPanel(ctx) {
-  return (box) => {
-    const s = ctx.state().story, have = new Set(cardsOf(s));
-    box.appendChild(h('p', 'lead', 'Postkartenalbum · ' + have.size + ' von ' + Object.keys(CARDS).length + (s.album ? ' · komplett' : '')));
-    box.appendChild(h('p', 'stats', 'Postkarten gibt es in den Läden. Das vollständige Album bringt ' + ALBUM_REWARD + ' Geld.'));
-    for (const [id, name] of Object.entries(CARDS)) { const row = h('div', 'row'), label = h('span', ''); label.append(h('b', '', have.has(id) ? name : '???'), h('small', '', { nb: 'Neon Bay', kh: 'Kronhafen', so: 'Sol Seco' }[id.slice(0, 2)])); row.appendChild(label); row.appendChild(h('span', '', have.has(id) ? '✓' : '○')); box.appendChild(row); }
-  };
-}
+// Sammelalbum mit Bildern und Garderobe: siehe albumpanel.js
+export { albumPanel, wardrobePanel } from './albumpanel.js';
 
 export function tasksPanel(ctx) {
   return (box) => {
@@ -130,7 +130,7 @@ export function garagePanel(ctx) {
     box.appendChild(h('h3', '', 'Fahrzeug'));
     const open = vehiclesOf(s);
     for (const [id, v] of Object.entries(VEHICLES)) {
-      const row = h('div', 'row'), label = h('span', ''); label.append(h('b', '', open.includes(id) ? v.name : '???'), h('small', '', open.includes(id) ? v.note : 'ab Kapitel ' + v.chapter));
+      const row = h('div', 'row'), label = h('span', ''); label.append(h('b', '', open.includes(id) || v.buy ? v.name : '???'), h('small', '', open.includes(id) ? v.note : v.buy ? 'Im Autohaus: ' + v.price + ' Geld · ' + v.note : 'ab Kapitel ' + v.chapter));
       row.appendChild(label); row.dataset.id = id;
       if (open.includes(id)) { const b = button(s.vehicle === id ? 'Gewählt' : 'Nehmen', () => { ctx.vehicle(id); ctx.refresh(); }); b.disabled = locked || s.vehicle === id; row.appendChild(b); }
       box.appendChild(row);

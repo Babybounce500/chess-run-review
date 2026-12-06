@@ -44,7 +44,7 @@ r = buy(world, st, 'nb-werkstatt', 1); ok('Lack kaufen und gleich auftragen', r.
 r = buy(world, st, 'nb-werkstatt', 1); ok('Lack nicht doppelt', !r.ok && s.money === 720);
 at(kiosk); s.trust = 50; s.money = 1000;
 for (let i = 0; i < 5; i++) buy(world, st, 'nb-kiosk', 2);
-ok('Spende gibt Vertrauen, höchstens dreimal', s.donated === 3 && s.trust === 50 + 3 * DONATE.trust && s.money === 1000 - 3 * DONATE.price, [s.donated, s.trust, s.money]);
+ok('Spende gibt Vertrauen und ist mehrfach möglich (seit Fassung 6 ohne Grenze)', s.donated === 5 && s.trust === 50 + 5 * DONATE.trust && s.money === 1000 - 5 * DONATE.price && s.donatedTotal === 500, [s.donated, s.trust, s.money]);
 at(eis); const far = { ...st.player }; st.player.x += 50; r = buy(world, st, 'nb-eis', 1); ok('aus der Ferne kaufen geht nicht', !r.ok, r); Object.assign(st.player, far);
 ok('unbekannter Laden und unbekannte Ware werden abgewiesen', !buy(world, st, 'gibtsnicht', 0).ok && !buy(world, st, 'nb-eis', 99).ok);
 // Album komplett
@@ -58,9 +58,9 @@ ok('alle 18 Karten sind in Läden zu haben', ids.every((c) => SHOPS.some((x) => 
 ok('jede Ware hat Preis, Name und eine bekannte Figur als Verkäufer', SHOPS.every((x) => x.owner && x.items.every((i) => describe(s, st.car, i).price > 0)));
 // Speichern
 const back = restore(world, JSON.parse(JSON.stringify(serialize(st))));
-ok('Postkarten, Spenden und Album überleben Speichern und Laden', back && JSON.stringify(back.story.cards) === JSON.stringify(st.story.cards) && back.story.donated === 3, back && back.story.cards);
+ok('Postkarten, Spenden und Album überleben Speichern und Laden', back && JSON.stringify(back.story.cards) === JSON.stringify(st.story.cards) && back.story.donated === 5, back && back.story.cards);
 const dirty = sanitizeStory({ cards: ['nb-1', 'evil', 'nb-1'], donated: 99, album: true });
-ok('Speicher: nur bekannte Karten, Spenden begrenzt, Album nur bei vollständigen Karten', dirty.cards.length === 1 && dirty.donated === 3 && dirty.album === false, dirty);
+ok('Speicher: nur bekannte Karten, alte Spenden werden zur Wacht-Summe, Album nur bei vollständigen Karten', dirty.cards.length === 1 && dirty.donated === 99 && dirty.donations.wacht === 9900 && dirty.album === false, dirty);
 ok('alte Stände ohne Karten laden', (() => { const x = sanitizeStory({ done: { m11: true } }); return Array.isArray(x.cards) && x.donated === 0 && x.album === false; })());
 console.log(`\n${pass} bestanden, ${fail} fehlgeschlagen`);
 process.exit(fail ? 1 : 0);

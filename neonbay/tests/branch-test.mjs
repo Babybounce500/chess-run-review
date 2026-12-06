@@ -11,7 +11,7 @@ let combos = 0;
 for (const ending of [1, 2, 3]) for (const m31 of ['spott', 'respekt']) for (const m41 of ['hilft', 'yusuf']) for (const nia of [1, 6]) {
   combos++; const s = story(ending, m31, m41, nia), tag = `Ende ${ending}/${m31}/${m41}/Nia ${nia}`;
   const m71 = steps('m71', s).find((x) => x.type === 'shake');
-  ok(tag + ': m71 Verfolger je nach Rasko', m71.count === (m31 === 'spott' ? 3 : 2), m71.count);
+  ok(tag + ': m71 Verfolger je nach Rasko', m71.count === (m31 === 'spott' ? 4 : 2), m71.count);
   const m82 = steps('m82', s);
   ok(tag + ': m82 prüft mit ' + (m41 === 'hilft' ? 'Hendrik' : 'Yusuf'), m82[0].who === (m41 === 'hilft' ? 'hendrik' : 'yusuf'), m82[0].who);
   ok(tag + ': m82 Veil ' + (ending === 1 ? 'auf der Flucht' : 'per Video'), ending === 1 ? m82.some((x) => x.type === 'chase') && !m82.some((x) => x.type === 'dialog') : m82.some((x) => x.type === 'dialog') && !m82.some((x) => x.type === 'chase'), m82.map((x) => x.type));

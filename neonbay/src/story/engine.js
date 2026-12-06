@@ -17,13 +17,15 @@ import { walkSpot, homeSpot } from '../places.js';
 import { hail } from '../traffic.js';
 import { PLAYER } from '../config.js';
 import { nearestShop } from '../shops.js';
+import { nearestHomeDoor } from '../home/door.js';
+import { freshHome, hasKey, keyPrice } from '../home/state.js';
 export { ARCS, arcOf, arcOpen, arcIds, currentArc, passes, stepsFor };
 
 export { MAIN, SIDE, RACES, CHAPTERS, VEHICLES, PAINTS };
 const tag = (list, city) => list.map((q) => (q.city ? q : { ...q, city }));
 // Rennen: Veranstalter (giver) und Stadt je Rennen; mit Wagenwahl (rental) beginnt die Aufgabe mit einem Gespräch
 const RACE_QUESTS = RACES.filter((r) => !r.hidden).map((r) => ({
-  id: r.id, no: r.no, chapter: r.chapter, title: r.title, giver: r.giver || 'lotte', city: r.city || 'neonbay', note: r.note, race: true, reward: r.reward || { money: 0 },
+  id: r.id, no: r.no, chapter: r.chapter, title: r.title, giver: r.giver || 'lotte', city: r.city || 'neonbay', note: r.note, race: true, prize: r.prize || 1, reward: r.reward || { money: 0 },
   steps: [...(r.pre ? [{ type: 'dialog', lines: r.pre }] : []), { type: 'race', race: r.id, text: r.title, rental: r.rental }]
 }));
 export const QUESTS = [...tag(MAIN, 'neonbay'), ...tag(SIDE, 'neonbay'), ...RACE_QUESTS, ...tag(KRON.main, 'kronhafen'), ...tag(KRON.side, 'kronhafen'), ...tag(SOL.main, 'solseco'), ...tag(SOL.side, 'solseco')];
@@ -33,7 +35,7 @@ export const kindOf = (q) => (q.race ? 'race' : q.id[0] === 'm' ? 'main' : 'side
 
 export function freshStory() {
   return { done: {}, trust: 50, money: 0, choices: {}, helpers: [], best: {}, vehicle: 'wacht', paint: 'standard', paints: ['standard'], keepsakes: [], map: false, ending: 0, nia: 0, track: null, thanks: 0,
-    endings: {}, arcTrust: {}, unlocked: [], next: null, cards: [], donated: 0, album: false };
+    endings: {}, arcTrust: {}, unlocked: [], owned: [], next: null, cards: [], donated: 0, album: false, outfits: [], outfit: 'standard', donatedTotal: 0, donations: {}, pins: {}, home: freshHome() };
 }
 // Die nächste Hauptmission eines Bogens (null: Bogen gesperrt oder erledigt)
 export const nextMain = (story, city = 'neonbay') => {
@@ -49,7 +51,7 @@ export const isOpen = (story, q) => {
 };
 // Höchstes erreichtes Kapitel über alle Städte (schaltet Fahrzeuge frei)
 const reached = (story) => Math.max(...ARCS.filter((a) => arcOpen(story, a)).map((a) => chapterOf(story, a.city)));
-export const vehiclesOf = (story) => Object.keys(VEHICLES).filter((k) => (VEHICLES[k].chapter || 99) <= reached(story) || (story.unlocked || []).includes(k));
+export const vehiclesOf = (story) => Object.keys(VEHICLES).filter((k) => (VEHICLES[k].chapter || 99) <= reached(story) || (story.unlocked || []).includes(k) || (VEHICLES[k].buy && (story.owned || []).includes(k)));
 // Wirksame Schritte der laufenden Aufgabe (Bedingungen und Varianten aus dem Spielstand), einmal je Aufgabe berechnet
 export function stepsOf(st) {
   const Q = st.quest; if (!Q) return [];
@@ -140,7 +142,7 @@ function finishQuest(world, st, events) {
     if (r.color && !s.paints.includes(r.color)) { s.paints.push(r.color); reward.color = PAINTS[r.color].name; }
     if (r.map) { s.map = true; reward.map = true; }
     if (r.keepsake && !s.keepsakes.includes(r.keepsake)) { s.keepsakes.push(r.keepsake); reward.keepsake = r.keepsake; }
-    if (q.race && raceMedal) { const m = [0, 150, 90, 50][raceMedal]; s.money += m; reward.money = m; }
+    if (q.race && raceMedal) { const m = Math.round([0, 150, 90, 50][raceMedal] * (q.prize || 1)); s.money += m; reward.money = m; }
     // Brücken zwischen den Bögen: Vertrauen weitergeben
     if (q.carry) { s.arcTrust[city] = s.trust; s.trust = Math.max(q.carry.min || 0, Math.min(100, (q.carry.byEnding ? q.carry.byEnding[s.ending || 1] : s.trust))); }
     if (q.depart) { s.next = { city: q.depart.to, quest: q.depart.quest }; events.push({ type: 'depart', to: q.depart.to }); }
@@ -178,7 +180,7 @@ export function abortQuest(world, st, events = []) {
 }
 // Ziele mit fahrenden Beteiligten beginnen nach dem Laden am Zielanfang neu; alle anderen laufen am
 // gespeicherten Standort mit ihrem Teilfortschritt weiter.
-export const MOVING = new Set(['chase', 'follow', 'escort', 'shake', 'race', 'borrow', 'recover']);
+export const MOVING = new Set(['chase', 'follow', 'escort', 'shake', 'race', 'borrow', 'recover', 'slalom', 'timing', 'photo', 'collect', 'memory']);
 const KEEP = ['done', 'yes', 'pos', 'load', 'left', 'score', 'people', 'hits', 'k'];
 export function progressOf(st) {
   const Q = st.quest, step = stepOf(st), out = {};
@@ -234,10 +236,11 @@ function applyChoice(st, c) {
   }
   if (c.rental !== undefined) st.rental = c.rental;
 }
-function endTalk(world, st, end, events) {
+function endTalk(world, st, end, events, picked) {
   if (!end) return;
   if (end.type === 'next') completeStep(world, st, events);
   else if (end.type === 'stay') { /* weiter im selben Ziel */ }
+  else if (end.type === 'memory') { const step = stepOf(st); if (step && step.type === 'memory') STEPS.memory.answered(makeApi(world, st, events), step, st.quest.vars, picked); }
   else if (end.type === 'gather') { const step = stepOf(st); if (step && step.type === 'gather') STEPS.gather.gathered(makeApi(world, st, events), step, st.quest.vars, end); }
   else if (end.type === 'offer') { if (end.accept) startQuest(world, st, end.quest, { events }); }
   else if (end.type === 'menu' && end.pick) offer(world, st, questById(end.pick), events);
@@ -246,7 +249,7 @@ function endTalk(world, st, end, events) {
 export function answer(world, st, choice, events = []) {
   const r = advanceTalk(st, choice, (c) => applyChoice(st, c));
   if (!r) return events;
-  if (r.done) endTalk(world, st, r.end, events); else events.push({ type: 'line' });
+  if (r.done) endTalk(world, st, r.end, events, r.picked); else events.push({ type: 'line' });
   return events;
 }
 export function skip(world, st, events = []) {
@@ -260,7 +263,7 @@ function offer(world, st, q, events) {
   say(st, lines, { type: 'offer', quest: q.id }, events);
 }
 export function offersOf(story, who) {
-  return QUESTS.filter((q) => q.giver === who && isOpen(story, q) && (q.race || !story.done[q.id]));
+  return QUESTS.filter((q) => q.giver === who && isOpen(story, q) && (q.race || q.mini || !story.done[q.id]));   // Rennen und Minispiele darf man wiederholen
 }
 export function talkTo(world, st, who, events = []) {
   const step = stepOf(st);
@@ -292,6 +295,8 @@ function freeActions(world, st) {
   if (st.mode !== 'foot') return out;
   // Ladentür: nur ohne laufende Aufgabe oder Auftrag
   if (!st.quest && !st.job && !st.talk) { const shop = nearestShop(world, st); if (shop) out.primary = { kind: 'shop', label: shop.name + ' betreten', id: shop.id }; }
+  // Wohnungstür (nur ohne Aufgabe/Auftrag, nie vor einer Ladentür)
+  if (!st.quest && !st.job && !st.talk && !out.primary) { const door = nearestHomeDoor(world, st); if (door) out.primary = { kind: 'home', label: hasKey(st.story, door.city) ? 'Wohnung betreten' : 'Wohnung ansehen (Schlüssel ' + keyPrice(st.story) + ' Geld)', id: door.id }; }
   if (st.stash && car.borrowed && !car.borrowed.quest && distanceToCar(st.stash, p.x, p.z) <= PLAYER.enterRange && distanceToCar(st.stash, p.x, p.z) < distanceToCar(car, p.x, p.z)) out.primary = { kind: 'own', label: 'Eigenes Auto nehmen' };
   if (st.life && !st.quest && !car.borrowed) {
     let best = null, bd = 26;
@@ -318,6 +323,7 @@ export function press(world, st, which, events) {
   const step = stepOf(st), S = step && STEPS[step.type];
   if (S && S.act) { const q = S.actions(makeApi(world, st, []), step, st.quest.vars); if (q && q[which]) { S.act(makeApi(world, st, events), step, st.quest.vars, a.kind, a); return true; } }
   if (a.kind === 'shop') { events.push({ type: 'shop', id: a.id }); return true; }
+  if (a.kind === 'home') { events.push({ type: 'home', id: a.id }); return true; }
   if (a.kind === 'hail') { const c = st.life.cars.find((c) => c.id === a.id); if (c) { hail(st.life, c); events.push({ type: 'hail' }); } return true; }
   if (a.kind === 'borrow') {
     const L = st.life, i = L.cars.findIndex((c) => c.id === a.id); if (i < 0) return true;

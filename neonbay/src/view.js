@@ -1,12 +1,12 @@
 // 3D-Szene: Stadt, Fahrzeuge, Figur, Kamera-Anwendung, Qualitätsstufen, Messwerte.
 import * as THREE from '../vendor/three.module.js';
-import { QUALITY } from './config.js';
+import { QUALITY, SPECS } from './config.js';
 import { buildCity } from './citymesh.js';
 import { createEnvironment } from './environment.js';
 import { createEffects } from './effects.js';
 import { palmGeometry, lampGeometry, lampGlowGeometry, bollardGeometry, benchGeometry, planterGeometry, treeGeometry, cactusGeometry, waterTowerGeometry } from './models.js';
 import { person } from './figure.js';
-import { trafficGeometry, heroCar, CAR_COLORS } from './vehiclemodels.js';
+import { trafficGeometry, heroCar, CAR_COLORS, PAINT_DEFAULT } from './vehiclemodels.js';
 import { createCrowd, randomLook } from './crowd.js';
 import { CHARACTERS } from './content/characters.js';
 import { createMarks } from './marks.js';
@@ -55,17 +55,26 @@ export function createView(container, world, quality = 'high') {
   // Fahrzeuge: je Typ ein Instanz-Netz (Parker, Verkehr, abgestellte Wagen)
   const carMat = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 50, specular: 0x665044 });
   const fleet = {};
-  for (const type of ['sport', 'wacht', 'limo', 'taxi', 'van', 'kompakt', 'buggy']) { const m = new THREE.InstancedMesh(trafficGeometry(type), carMat, 64); m.frustumCulled = false; m.count = 0; m.visible = false; m.setColorAt(0, new THREE.Color(1, 1, 1)); scene.add(m); fleet[type] = m; }
+  const addFleet = (type) => { const m = new THREE.InstancedMesh(trafficGeometry(type), carMat, 64); m.frustumCulled = false; m.count = 0; m.visible = false; m.setColorAt(0, new THREE.Color(1, 1, 1)); scene.add(m); fleet[type] = m; return m; };
+  for (const type of ['sport', 'wacht', 'limo', 'taxi', 'van', 'kompakt', 'buggy']) addFleet(type);
+  const fleetOf = (type) => fleet[type] || (SPECS[type] ? addFleet(type) : null);   // gekaufte Typen erst bei Bedarf bauen
   const colors = CAR_COLORS.map((c) => new THREE.Color(c)), WACHT = new THREE.Color('#ff7a2d'), TAXI = new THREE.Color('#ffd34d');
   const heroes = new Map();
   let hero = null;
   function heroFor(car) {
-    const type = car.type || 'wacht', paint = car.paint || (type === 'wacht' ? '#ff7a2d' : type === 'sport' && car.own ? '#ff2f7e' : CAR_COLORS[car.color % CAR_COLORS.length]), key = type + paint;
+    const type = car.type || 'wacht', paint = car.paint || (type === 'wacht' ? '#ff7a2d' : type === 'sport' && car.own ? '#ff2f7e' : car.own && PAINT_DEFAULT[type] ? PAINT_DEFAULT[type] : type === 'taxi' ? PAINT_DEFAULT.taxi : CAR_COLORS[car.color % CAR_COLORS.length]), key = type + paint;
     let h = heroes.get(key); if (!h) { h = heroCar(type, paint); heroes.set(key, h); scene.add(h.group); }
     if (h !== hero) { if (hero) hero.group.visible = false; h.group.visible = true; hero = h; }
     return h;
   }
-  const figure = person(CHARACTERS.juno.look); scene.add(figure.group);
+  let figureLook = CHARACTERS.juno.look, figure = person(figureLook); scene.add(figure.group);
+  // Outfitwechsel: Junos Figur (und ihr Auftritt in Szenen) neu bauen, sobald sich ihr Aussehen ändert
+  const dropFigure = (a) => { scene.remove(a.group); if (a.shadow) scene.remove(a.shadow); a.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.dispose) o.material.dispose(); }); };
+  function dress() {
+    if (CHARACTERS.juno.look === figureLook) return;
+    dropFigure(figure); figureLook = CHARACTERS.juno.look; figure = person(figureLook); scene.add(figure.group);
+    const j = cast.get('juno'); if (j) { dropFigure(j); cast.delete('juno'); }
+  }
   // Die nächsten Story-Figuren werden fein ausgearbeitet gezeigt, alle anderen aus der Menge
   const cast = new Map(), NEAR = 2, REACH = 22;
   const actorFor = (who) => { let a = cast.get(who); if (!a) { a = person(CHARACTERS[who].look); a.shadow = fx.shadow(1.0, 1.0); scene.add(a.group); cast.set(who, a); } return a; };
@@ -107,13 +116,14 @@ export function createView(container, world, quality = 'high') {
     carShadow.scale.set(specOf(car).width / 2, 1, specOf(car).length / 4.5);
     hero.group.position.set(car.x, 0, car.z); hero.group.rotation.y = car.h;
     const u = forwardSpeed(car), side = sideSpeed(car);
-    hero.lean.rotation.z += ((reduced ? 0 : Math.max(-0.07, Math.min(0.07, -car.w * u * 0.0026))) - hero.lean.rotation.z) * Math.min(1, dt * 8);
+    hero.lean.rotation.z += ((reduced ? 0 : Math.max(-0.07 * hero.leanK, Math.min(0.07 * hero.leanK, -car.w * u * 0.0026 * hero.leanK))) - hero.lean.rotation.z) * Math.min(1, dt * 8);
     hero.lean.rotation.x += (((car.braking ? 0.025 : 0) - (vs.gas && u > 0 && u < 20 ? 0.018 : 0)) - hero.lean.rotation.x) * Math.min(1, dt * 6);
     for (const w of hero.wheels) { w.spin.rotation.x += u * dt / hero.radius; if (w.front) w.pivot.rotation.y = -car.steer * 0.5; }
     hero.tailMat.color.setHex(car.braking ? 0xff2a3c : car.reversing ? 0xffd9c0 : 0x8a1424);
     carShadow.position.set(car.x, 0.05, car.z); carShadow.rotation.y = car.h;
     // Figur
     const p = vs.player, onFoot = vs.mode === 'foot';
+    dress();
     figure.group.visible = manShadow.visible = onFoot && Math.hypot(cam.pos[0] - p.x, cam.pos[1] - 1.4 - p.y, cam.pos[2] - p.z) > 0.75;
     figure.group.position.set(p.x, p.y, p.z); figure.group.rotation.y = p.h;
     figure.animate(p, p.walked, Math.hypot(p.vx, p.vz), dt);
@@ -147,7 +157,7 @@ export function createView(container, world, quality = 'high') {
     const put = (o, back) => {
       const x = o.x - (back ? o.vx * back : 0), z = o.z - (back ? o.vz * back : 0);
       if (!seen(x, z, 0.75)) return;
-      const type = fleet[o.type] ? o.type : 'sport', m = fleet[type], i = counts[type] || 0; if (i >= 64 || shadows >= 96) return;
+      const type = fleetOf(o.type) ? o.type : 'sport', m = fleet[type], i = counts[type] || 0; if (i >= 64 || shadows >= 96) return;
       m4.compose(v3.set(x, 0, z), q4.setFromAxisAngle(up, o.h), one); m.setMatrixAt(i, m4); m.setColorAt(i, type === 'wacht' ? WACHT : type === 'taxi' ? TAXI : colors[o.color % colors.length]); counts[type] = i + 1;
       const S = specOf(o); m4.compose(v3.set(x, 0.048, z), q4, scl.set(S.width / 2, 1, S.length / 4.5)); parkedShadows.setMatrixAt(shadows++, m4);
     };
