@@ -1,6 +1,7 @@
 // Europe Edition (Prototyp): echte Städte auf OpenStreetMap- und Landesdaten, fahrbares Auto, Züge und Straßenbahnen.
 // Kartendaten © OpenStreetMap-Mitwirkende (ODbL). Gebäudemodelle (Köln, Düsseldorf): Geobasis NRW, Datenlizenz Deutschland – Zero 2.0.
 import * as THREE from '../vendor/three.module.js';
+import { createNavi } from './navi.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search), TEST = params.has('test');
@@ -90,12 +91,35 @@ let seed = 7; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4
 const pairs = (f) => { const o = []; for (let i = 0; i + 1 < f.length; i += 2) o.push([f[i], f[i + 1]]); return o; };
 
 /* ---------- Boden, Wasser, Grün ---------- */
-const PLAZA = hex(0xc4bba8), GROUND = hex(0x9b9588), WATER = hex(0x3f7fae), PARK = hex(0x6f9a55), FOREST = hex(0x4f7a46), PITCH = hex(0x7fae64);
+const PLAZA = hex(0xc4bba8), GROUND = hex(0x9b9588), WATER = hex(0x3f7fae), PARK = hex(0x86b062), FOREST = hex(0x6f9a58), PITCH = hex(0x8fbd6c);
 const ground = new Soup(); { const s = HALF + 600; ground.quad([-s, 0, -s], [s, 0, -s], [s, 0, s], [-s, 0, s], GROUND); }
-scene.add(ground.mesh());
+{ const gm = ground.mesh(); gm.renderOrder = -2; scene.add(gm); }
+// Rasen: feine Halm- und Fleckenstruktur in Weltkoordinaten (keine Streifen, keine harten Kanten zwischen Flächen)
+const GRASS = canvasTex(128, 128, (x) => {
+  x.fillStyle = '#fff'; x.fillRect(0, 0, 128, 128); let s = 3; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 26; i++) { const cx = r() * 128, cy = r() * 128, rad = 10 + r() * 22, g = x.createRadialGradient(cx, cy, 0, cx, cy, rad), d = r() < 0.5; g.addColorStop(0, d ? 'rgba(40,60,10,.10)' : 'rgba(255,250,200,.10)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; for (const ox of [-128, 0, 128]) for (const oy of [-128, 0, 128]) { x.save(); x.translate(ox, oy); x.fillRect(cx - rad, cy - rad, rad * 2, rad * 2); x.restore(); } }
+  for (let i = 0; i < 2600; i++) { const px = r() * 128, py = r() * 128, k = r(); x.fillStyle = k < 0.5 ? `rgba(30,55,15,${0.08 + r() * 0.1})` : `rgba(255,255,215,${0.06 + r() * 0.08})`; x.fillRect(px, py, 0.7, 1.6 + r() * 1.4); }
+});
 const flats = new Soup();
-for (const g of D.green) flat(flats, g.p, null, g.k === 3 ? 0.06 : 0.04, g.k === 1 ? FOREST : g.k === 2 ? PITCH : g.k === 3 ? PLAZA : PARK);
-scene.add(flats.mesh(PLAIN, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+{ // Große Flächen zuerst, kleine darüber (Lichtungen, Sportplätze, Plätze zuletzt): gleiche Höhe, ohne Tiefenschreiben -> kein Flimmern
+  const area = (p) => Math.abs(signedArea(p)), list = D.green.filter((g) => g.p && g.p.length > 2).map((g) => ({ g, a: area(g.p), pr: g.k === 3 ? 3 : g.k === 2 ? 2 : 0 })).sort((a, b) => a.pr - b.pr || b.a - a.a);
+  const flatUV = (outer, col) => { const V = outer.map((p) => new THREE.Vector2(p[0], p[1])); let tris; try { tris = THREE.ShapeUtils.triangulateShape(V, []); } catch (e) { return; } for (const t of tris) { const P = t.map((i) => V[i]); flats.tri([P[0].x, 0.04, P[0].y], [P[1].x, 0.04, P[1].y], [P[2].x, 0.04, P[2].y], col, [P[0].x / 9, P[0].y / 9, P[1].x / 9, P[1].y / 9, P[2].x / 9, P[2].y / 9]); } };
+  for (const { g } of list) flatUV(g.p, g.k === 1 ? FOREST : g.k === 2 ? PITCH : g.k === 3 ? PLAZA : PARK);
+}
+{ const m = flats.mesh(GRASS, { depthWrite: false }); m.renderOrder = -1; scene.add(m); }
+// Wald: Bäume in die Waldflächen streuen (statt dunkler Teppiche)
+{
+  const pts = [], inP = (p, x, z) => { let ins = false; for (let a = 0, c = p.length - 1; a < p.length; c = a++) if ((p[a][1] > z) !== (p[c][1] > z) && x < (p[c][0] - p[a][0]) * (z - p[a][1]) / (p[c][1] - p[a][1]) + p[a][0]) ins = !ins; return ins; };
+  let s = 11; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (const g of D.green) { if (g.k !== 1 || !g.p || g.p.length < 3) continue; let bb = [1e9, 1e9, -1e9, -1e9]; for (const q of g.p) bb = [Math.min(bb[0], q[0]), Math.min(bb[1], q[1]), Math.max(bb[2], q[0]), Math.max(bb[3], q[1])]; const A = Math.abs(signedArea(g.p)), n = Math.min(4000, Math.round(A / 180));
+    for (let i = 0, tries = 0; i < n && tries < n * 3; tries++) { const x = bb[0] + r() * (bb[2] - bb[0]), z = bb[1] + r() * (bb[3] - bb[1]); if (!inP(g.p, x, z)) continue; pts.push([x, z, 0.8 + r() * 0.8, r()]); i++; if (pts.length >= 25000) break; } if (pts.length >= 25000) break; }
+  if (pts.length) {
+    const cg = new THREE.IcosahedronGeometry(2.4, 0), cm = new THREE.MeshLambertMaterial({ color: 0xffffff });
+    const crowns = new THREE.InstancedMesh(cg, cm, pts.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), col = new THREE.Color();
+    pts.forEach(([x, z, k, h], i) => { M.compose(new THREE.Vector3(x, 3.6 * k, z), Q, new THREE.Vector3(k * 1.2, k * 1.7, k * 1.2)); crowns.setMatrixAt(i, M); crowns.setColorAt(i, col.setHSL(0.24 + h * 0.08, 0.4, 0.24 + h * 0.1)); });
+    crowns.computeBoundingSphere(); scene.add(crowns);   // im Wald ohne Stämme: Kronen bis zum Boden sparen Dreiecke
+  }
+}
 const waters = new Soup(); for (const w of D.water) flat(waters, w.p, null, 0.06, WATER);
 const waterMesh = waters.mesh(PLAIN, {}, false, { shininess: 120, specular: 0x9fb6cc }); waterMesh.receiveShadow = false; scene.add(waterMesh);
 
@@ -358,7 +382,9 @@ function churchSpire(t, i) {
     if (t.cross !== 0) { const cs = Math.min(1.8, 0.8 + top / 70); s.box(t.x - 0.13 * cs, top - 0.3, t.z - 0.13 * cs, t.x + 0.13 * cs, top + 2.8 * cs, t.z + 0.13 * cs, GOLD); s.box(t.x - 0.85 * cs, top + 1.7 * cs, t.z - 0.1 * cs, t.x + 0.85 * cs, top + 1.95 * cs, t.z + 0.1 * cs, GOLD); } }
   const m = s.mesh(PLAIN, {}, true); m.frustumCulled = false; scene.add(m);
 }
-if (D.towers) try { (await (await fetch(CHUNKED ? `data/${city}/towers.json` : `data/${city}.towers.json`)).json()).forEach(churchSpire); } catch (e) { console.warn('Türme', e); }
+const PLACES = [];
+if (D.towers) try { const T = await (await fetch(CHUNKED ? `data/${city}/towers.json` : `data/${city}.towers.json`)).json(); T.forEach(churchSpire); for (const t of T) if (t.n) PLACES.push({ name: t.n, x: t.x, z: t.z, kind: 'church' }); } catch (e) { console.warn('Türme', e); }
+for (const t of TOWERS) PLACES.push({ name: city.startsWith('duesseldorf') ? 'Rheinturm' : 'Fernsehturm', x: t[0], z: t[1], kind: 'tower' });
 
 /* ---------- Züge und Straßenbahnen (auf dem echten Gleisnetz) ---------- */
 const nodeMap = [new Map(), new Map()], RK = (p) => Math.round(p[0] * 2) + ',' + Math.round(p[1] * 2), grpOf = (r) => (r.k === 0 ? 0 : 1);
@@ -461,6 +487,7 @@ spawn();
 /* ---------- Eingabe ---------- */
 const keys = new Set(); let stick = { x: 0, y: 0 }, view = 'follow', orbit = { yaw: 0.6, pitch: 0.9, dist: 230 };
 addEventListener('keydown', (e) => {
+  if (e.target && e.target.tagName === 'INPUT') return;
   keys.add(e.code);
   if (e.code === 'KeyV') view = view === 'follow' ? 'air' : 'follow';
   if (e.code === 'KeyR') spawn();
@@ -470,10 +497,10 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
 let drag = null;
-addEventListener('pointerdown', (e) => { if (e.target.closest('#touch') || e.target.closest('#cities')) return; drag = { x: e.clientX, y: e.clientY }; });
+addEventListener('pointerdown', (e) => { if (e.target.closest('#touch') || e.target.closest('#cities') || e.target.closest('#navpanel') || e.target.closest('#navbtn') || e.target.closest('#navcard')) return; drag = { x: e.clientX, y: e.clientY }; });
 addEventListener('pointerup', () => { drag = null; });
 addEventListener('pointermove', (e) => { if (!drag || view !== 'air') return; orbit.yaw -= (e.clientX - drag.x) * 0.006; orbit.pitch = Math.max(0.25, Math.min(1.5, orbit.pitch + (e.clientY - drag.y) * 0.005)); drag = { x: e.clientX, y: e.clientY }; });
-addEventListener('wheel', (e) => { orbit.dist = Math.max(40, Math.min(1400, orbit.dist * (1 + e.deltaY * 0.001))); }, { passive: true });
+addEventListener('wheel', (e) => { if (e.target.closest && e.target.closest('#navpanel')) return; orbit.dist = Math.max(40, Math.min(1400, orbit.dist * (1 + e.deltaY * 0.001))); }, { passive: true });
 { const st = $('stick'); let id = null; const upd = (e) => { const r = st.getBoundingClientRect(); stick = { x: Math.max(-1, Math.min(1, (e.clientX - r.left - r.width / 2) / (r.width / 2))), y: Math.max(-1, Math.min(1, (e.clientY - r.top - r.height / 2) / (r.height / 2))) }; st.firstElementChild.style.transform = `translate(${stick.x * 40}px,${stick.y * 40}px)`; };
   st.addEventListener('pointerdown', (e) => { id = e.pointerId; st.setPointerCapture(id); upd(e); }); st.addEventListener('pointermove', (e) => { if (e.pointerId === id) upd(e); }); st.addEventListener('pointerup', () => { id = null; stick = { x: 0, y: 0 }; st.firstElementChild.style.transform = ''; });
   $('brake').addEventListener('pointerdown', () => keys.add('Space')); $('brake').addEventListener('pointerup', () => keys.delete('Space')); $('cam').addEventListener('click', () => { view = view === 'follow' ? 'air' : 'follow'; }); }
@@ -519,10 +546,11 @@ function place(dt) {
 let last = performance.now(), frames = 0, fpsT = 0, fps = 0;
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  drive(dt); moveTrains(dt); place(dt); stream(); renderer.render(scene, camera);
+  drive(dt); moveTrains(dt); place(dt); navi.update(dt); stream(); renderer.render(scene, camera);
   frames++; fpsT += dt; if (fpsT > 1) { fps = frames / fpsT; frames = 0; fpsT = 0; }
   hudT += dt; if (hudT > 0.2) { hudT = 0; $('kmh').textContent = Math.round(Math.abs(car.v) * 3.6); const s = streetAt(car.x, car.z); if (s) $('street').textContent = s; }
   requestAnimationFrame(frame);
 }
+const navi = await createNavi({ THREE, scene, D, city, CHUNKED, car, view: () => ({ view, orbit }), places: PLACES });
 $('boot').remove(); requestAnimationFrame(frame);
-window.__eu = { roadsLoaded: () => [...loaded.values()].flatMap((ch) => ch.data.roads), blocked, chunked: CHUNKED, loaded: () => loaded.size, idle: () => !busy && missing().length === 0, stats: () => { let b = 0, r = 0, s = 0; for (const ch of loaded.values()) { b += (ch.data.buildings || []).length + (ch.data.lod2 || []).length; r += ch.data.roads.length; } for (const a of solidGrid.m.values()) s += a.length; return { b, r, solids: s }; }, surfaceAt, car, THREE, scene, camera, renderer, data: D, trains, setView: (v) => { view = v; }, orbit, spawn, fps: () => fps, calls: () => renderer.info.render.calls, tris: () => renderer.info.render.triangles, streetAt, keys, lod: LOD };
+window.__eu = { roadsLoaded: () => [...loaded.values()].flatMap((ch) => ch.data.roads), blocked, chunked: CHUNKED, loaded: () => loaded.size, idle: () => !busy && missing().length === 0, stats: () => { let b = 0, r = 0, s = 0; for (const ch of loaded.values()) { b += (ch.data.buildings || []).length + (ch.data.lod2 || []).length; r += ch.data.roads.length; } for (const a of solidGrid.m.values()) s += a.length; return { b, r, solids: s }; }, surfaceAt, car, THREE, scene, camera, renderer, data: D, trains, setView: (v) => { view = v; }, orbit, spawn, fps: () => fps, calls: () => renderer.info.render.calls, tris: () => renderer.info.render.triangles, streetAt, keys, lod: LOD, navi };

@@ -50,5 +50,6 @@ for (const e of data.elements) {
 // Doppelte (Turm als man_made + building:part) zusammenfassen: höchster gewinnt
 out.sort((a, b) => b.h - a.h); const keep = []; for (const t of out) if (!keep.some((k) => Math.hypot(k.x - t.x, k.z - t.z) < 8)) keep.push(t);
 const target = fs.existsSync(`data/${id}/meta.json`) ? `data/${id}/towers.json` : `data/${id}.towers.json`;
+if (fs.existsSync(`data/${id}/meta.json`)) { const mf = `data/${id}/meta.json`, M = JSON.parse(fs.readFileSync(mf, "utf8")); if (!M.towers) { M.towers = 1; fs.writeFileSync(mf, JSON.stringify(M)); } }
 fs.writeFileSync(target, JSON.stringify(keep));
 console.log(id, data.elements.length, 'OSM-Elemente,', keep.length, 'Türme ->', target); for (const t of keep.slice(0, 40)) console.log('  ', t.n || '(ohne Namen)', t.h, 'm, LoD2', t.base, t.s);
