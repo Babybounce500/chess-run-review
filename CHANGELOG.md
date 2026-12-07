@@ -1,5 +1,8 @@
 # Änderungsprotokoll
 
+## 2026-12-07 (Europe Edition: echte 3D-Gebäude, Düsseldorf, Züge)
+- Köln und Düsseldorf mit Landesdaten-Gebäuden (echter Dom), Straßenbahnen und Zügen auf dem echten Gleisnetz, Bäume, Fahrbahnmarkierungen
+
 ## 2026-12-06 (Europe Edition: Köln (Prototyp))
 - Eigenständiges Fahrspiel auf echten OpenStreetMap-Daten, erster Kern um den Kölner Dom
 

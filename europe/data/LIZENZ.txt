@@ -1,3 +1,4 @@
-Kartendaten: © OpenStreetMap-Mitwirkende, Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright
-Die Dateien koeln.json (und weitere Städte) sind aus OpenStreetMap-Daten abgeleitet und stehen daher ebenfalls unter der ODbL.
-Gebäudehöhen sind dort, wo OpenStreetMap keine Angabe hat, geschätzt.
+Kartendaten (Straßen, Gleise, Wasser, Grün, Bäume): © OpenStreetMap-Mitwirkende, Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright
+Gebäudemodelle (Köln, Düsseldorf): © Land NRW (Geobasis NRW), 3D-Gebäudemodell LoD2, Datenlizenz Deutschland – Zero – Version 2.0, https://www.govdata.de/dl-de/zero-2-0
+Die Dateien koeln.json und duesseldorf.json sind aus diesen Daten abgeleitet. Der OpenStreetMap-Anteil bleibt unter der ODbL.
+Fehlende Gebäudehöhen (nur OpenStreetMap-Gebäude ohne Landesmodell) sind geschätzt.

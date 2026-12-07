@@ -3,20 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Europe Edition · Köln (Prototyp)</title>
+<title>Europe Edition (Prototyp)</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <canvas id="gl"></canvas>
+<nav id="cities"><a data-city="koeln" href="?city=koeln">Köln</a><a data-city="duesseldorf" href="?city=duesseldorf">Düsseldorf</a></nav>
 <div id="hud">
   <div id="street">Köln</div>
   <div id="speed"><b id="kmh">0</b> km/h</div>
 </div>
-<div id="help">W A S D / Pfeile: fahren · Leertaste: Handbremse · V: Kamera (Folgen / Luftbild) · R: zurück zum Dom · P: Foto-Ansicht</div>
+<div id="help">W A S D / Pfeile: fahren · Leertaste: Handbremse · V: Kamera (Folgen / Luftbild) · R: zurück zum Start · P: Foto-Ansicht</div>
 <div id="touch"><div id="stick"><i></i></div><button id="brake">Bremse</button><button id="cam">Kamera</button></div>
-<div id="attr">Kartendaten © OpenStreetMap-Mitwirkende (ODbL) · Prototyp</div>
-<p id="boot">Köln wird gebaut …</p>
+<div id="attr">Kartendaten © OpenStreetMap-Mitwirkende (ODbL) · Gebäudemodelle Geobasis NRW (dl-de/zero-2.0) · Prototyp</div>
+<p id="boot">Die Stadt wird gebaut …</p>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>
