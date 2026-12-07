@@ -145,6 +145,8 @@ const BALLAST = hex(0x8a847b), STEEL = hex(0x2e2a33), SLEEP = hex(0x6a5b4d);
 const WALLS = [0xece0c8, 0xdccdaa, 0xcdb08f, 0xc29274, 0xb4826a, 0xd3ccc2, 0xc3beb4, 0xeadabb, 0xb9b5ac].map(hex);
 const TILE = [0xa8553f, 0x9a4a38, 0xb4624a, 0x8f4a3c].map(hex), SLATE = [0x4a4854, 0x57535c, 0x433f4a].map(hex), FLATC = [0x8a8a90, 0x7d7d84, 0x95949a].map(hex);
 const STONE = hex(0xd2cab9), STONEDARK = hex(0xb0a898);
+// Gotteshäuser: Backstein, Sandstein, heller Putz, Tuff; Schieferdach, Kupfer-Patina an Turmhelmen, goldenes Kreuz
+const SACRED_WALLS = [hex(0xa35f49), hex(0x8e5242), hex(0xcbbb9c), hex(0xe2dbcc), hex(0xb2aa9b), hex(0xd8cdb5)], SACRED_ROOF = hex(0x4b4d58), PATINA = hex(0x5e9784), GOLD = hex(0xd8b356);
 const OFFSET = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
 const trunkGeo = new THREE.CylinderGeometry(0.14, 0.22, 2.8, 6), crownGeo = new THREE.IcosahedronGeometry(2.1, 1), trunkMat = new THREE.MeshLambertMaterial({ color: 0x5b4636 }), crownMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
 
@@ -249,11 +251,12 @@ function buildChunk(C, key) {
     flat(bflat, o, holes, h, roof);
   }
   function addLod2(b) {
+    const fcode = +(b.f || '').slice(6), sacred = (b.f || '').startsWith('31001_30') && ((fcode >= 3041 && fcode <= 3048 && fcode !== 3044) || (fcode === 3040 && b.h >= 10)), church = sacred && fcode !== 3042 && fcode !== 3046 && fcode !== 3047, copper = church && rnd() < 0.4;
     { const fp0 = pairs(b.p), tw = slimTower(fp0, b.h); if (tw) { tvTower(tw[0], tw[1], b.h); return; } }
     const near = D.landmark && b.p.length ? pairs(b.p).some((q) => Math.hypot(q[0] - D.landmark[0], q[1] - D.landmark[1]) < 35) : false, cathedral = near && b.h > 35;
-    const wall = cathedral ? STONE : shade(pick(WALLS), 0.92 + rnd() * 0.16), steep = rnd() < 0.55, roofCol = cathedral ? STONEDARK : steep ? (rnd() < 0.6 ? pick(TILE) : pick(SLATE)) : pick(FLATC);
+    const wall = cathedral ? STONE : sacred ? shade(pick(SACRED_WALLS), 0.95 + rnd() * 0.1) : shade(pick(WALLS), 0.92 + rnd() * 0.16), steep = rnd() < 0.55, roofCol = cathedral ? STONEDARK : sacred ? SACRED_ROOF : steep ? (rnd() < 0.6 ? pick(TILE) : pick(SLATE)) : pick(FLATC);
     const fp = pairs(b.p), pylon = b.c && b.h > 30 && fp.length, pcx = pylon ? fp.reduce((s, q) => s + q[0], 0) / fp.length : 0, pcz = pylon ? fp.reduce((s, q) => s + q[1], 0) / fp.length : 0, PS = 0.4;
-    const W = b.w, R = b.r, v = pylon ? (a, k) => [pcx + (a[k] / 10 - pcx) * PS, a[k + 1] / 10, pcz + (a[k + 2] / 10 - pcz) * PS] : (a, k) => [a[k] / 10, a[k + 1] / 10, a[k + 2] / 10], target = pylon ? bflat : cathedral ? bstone : (!steep && b.h > 16) ? bmodern : steep && rnd() < 0.5 ? bold : bwalls, cellW = cathedral ? 5.5 : target === bold ? 4.4 : target === bmodern ? 6 : 3.6, flH = cathedral ? 17 : target === bold ? 3.8 : 3.3;
+    const W = b.w, R = b.r, v = pylon ? (a, k) => [pcx + (a[k] / 10 - pcx) * PS, a[k + 1] / 10, pcz + (a[k + 2] / 10 - pcz) * PS] : (a, k) => [a[k] / 10, a[k + 1] / 10, a[k + 2] / 10], target = pylon ? bflat : (cathedral || sacred) ? bstone : (!steep && b.h > 16) ? bmodern : steep && rnd() < 0.5 ? bold : bwalls, cellW = (cathedral || sacred) ? 5.5 : target === bold ? 4.4 : target === bmodern ? 6 : 3.6, flH = cathedral ? 17 : sacred ? Math.max(8, Math.min(17, b.h * 0.55)) : target === bold ? 3.8 : 3.3;
     for (let k = 0; k + 8 < W.length; k += 9) {
       const p0 = v(W, k), p1 = v(W, k + 3), p2 = v(W, k + 6);
       const ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2], vx = p2[0] - p0[0], vy = p2[1] - p0[1], vz = p2[2] - p0[2];
@@ -266,8 +269,10 @@ function buildChunk(C, key) {
       const p0 = v(R, k), p1 = v(R, k + 3), p2 = v(R, k + 6);
       const ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2], vx = p2[0] - p0[0], vy = p2[1] - p0[1], vz = p2[2] - p0[2];
       const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz) || 1;
-      if (Math.abs(ny) / l > 0.94) bflat.tri(p0, p1, p2, roofCol); else { const hl = Math.hypot(nx, nz) || 1, tx = -nz / hl, tz = nx / hl; broofs.tri(p0, p1, p2, roofCol, [(p0[0] * tx + p0[2] * tz) / 1.1, p0[1] / 0.9, (p1[0] * tx + p1[2] * tz) / 1.1, p1[1] / 0.9, (p2[0] * tx + p2[2] * tz) / 1.1, p2[1] / 0.9]); }
+      const rc = copper && Math.abs(ny) / l < 0.8 && Math.min(p0[1], p1[1], p2[1]) > b.h * 0.5 ? PATINA : roofCol;
+      if (Math.abs(ny) / l > 0.94) bflat.tri(p0, p1, p2, rc); else { const hl = Math.hypot(nx, nz) || 1, tx = -nz / hl, tz = nx / hl; broofs.tri(p0, p1, p2, rc, [(p0[0] * tx + p0[2] * tz) / 1.1, p0[1] / 0.9, (p1[0] * tx + p1[2] * tz) / 1.1, p1[1] / 0.9, (p2[0] * tx + p2[2] * tz) / 1.1, p2[1] / 0.9]); }
     }
+    if (church && R.length && b.h > 14) { let top = -1, tx = 0, tz = 0; for (let k = 0; k < R.length; k += 3) if (R[k + 1] > top) { top = R[k + 1]; tx = R[k] / 10; tz = R[k + 2] / 10; } top /= 10; let spread = 0; for (let k = 0; k < R.length; k += 3) if (R[k + 1] / 10 > top - 2) spread = Math.max(spread, Math.hypot(R[k] / 10 - tx, R[k + 2] / 10 - tz)); if (spread < 1.6) { const cs = Math.min(1.6, 0.7 + top / 60); bflat.box(tx - 0.12 * cs, top, tz - 0.12 * cs, tx + 0.12 * cs, top + 2.6 * cs, tz + 0.12 * cs, GOLD); bflat.box(tx - 0.8 * cs, top + 1.6 * cs, tz - 0.1 * cs, tx + 0.8 * cs, top + 1.85 * cs, tz + 0.1 * cs, GOLD); } }
     const foot = pairs(b.p), f = b.f || '', minor = f.startsWith('51009'); if (foot.length >= 3) { if (!b.c && !(minor && b.h < 2.5)) addSolid(foot, bboxOf(foot), b.h); if (!cathedral && !minor && (!f || f.startsWith('31001_1') || f.startsWith('31001_2'))) groundFloor(foot, b.h); }
   }
   for (const b of C.lod2 || NONE) addLod2(b);
@@ -339,6 +344,21 @@ if (CHUNKED) {
   }
   focus = [D.spawn[0], D.spawn[1], 750]; for (const k of missing()) await loadChunk(k);   // Start: Kacheln um den Startpunkt sofort
 } else loaded.set('all', buildChunk(D, 'all'));
+
+/* ---------- Kirchturmhelme aus OSM (LoD2 schneidet sie ab): Schaft bis zur LoD2-Höhe, achteckiger Helm aus Schiefer oder Kupfer, goldenes Kreuz ---------- */
+function churchSpire(t, i) {
+  const s = new Soup(), copper = t.cu !== undefined ? !!t.cu : (i * 7919 % 10) < 4, HELM = copper ? PATINA : SACRED_ROOF, SHAFT = hex(0xb7ae9e), fp = t.p.map((q) => [t.x + q[0], t.z + q[1]]);
+  let r = 0; for (const q of t.p) r = Math.max(r, Math.hypot(q[0], q[1])); const rs = r * 0.62, b0 = Math.max(0, t.base - 0.3);
+  for (let k = 0; k < fp.length; k++) { const a = fp[k], c = fp[(k + 1) % fp.length]; s.quad([a[0], 0, a[1]], [c[0], 0, c[1]], [c[0], b0, c[1]], [a[0], b0, a[1]], SHAFT); }
+  if (t.s === 'flat') { for (let k = 1; k < fp.length - 1; k++) s.tri([fp[0][0], b0, fp[0][1]], [fp[k][0], b0, fp[k][1]], [fp[k + 1][0], b0, fp[k + 1][1]], SACRED_ROOF); }
+  else { const top = t.h, N = 8, ring = (y, rr) => Array.from({ length: N }, (_, k) => { const a = (k + 0.5) / N * Math.PI * 2; return [t.x + Math.cos(a) * rr, y, t.z + Math.sin(a) * rr]; });
+    const r0 = ring(b0, rs * 1.08), r1 = ring(b0 + 1.2, rs), apex = [t.x, top, t.z];
+    for (let k = 1; k < fp.length - 1; k++) s.tri([fp[0][0], b0, fp[0][1]], [fp[k][0], b0, fp[k][1]], [fp[k + 1][0], b0, fp[k + 1][1]], SACRED_ROOF);
+    for (let k = 0; k < N; k++) { const n = (k + 1) % N; s.quad(r0[k], r0[n], r1[n], r1[k], SHAFT); s.tri(r1[k], r1[n], apex, HELM); }
+    if (t.cross !== 0) { const cs = Math.min(1.8, 0.8 + top / 70); s.box(t.x - 0.13 * cs, top - 0.3, t.z - 0.13 * cs, t.x + 0.13 * cs, top + 2.8 * cs, t.z + 0.13 * cs, GOLD); s.box(t.x - 0.85 * cs, top + 1.7 * cs, t.z - 0.1 * cs, t.x + 0.85 * cs, top + 1.95 * cs, t.z + 0.1 * cs, GOLD); } }
+  const m = s.mesh(PLAIN, {}, true); m.frustumCulled = false; scene.add(m);
+}
+if (D.towers) try { (await (await fetch(CHUNKED ? `data/${city}/towers.json` : `data/${city}.towers.json`)).json()).forEach(churchSpire); } catch (e) { console.warn('Türme', e); }
 
 /* ---------- Züge und Straßenbahnen (auf dem echten Gleisnetz) ---------- */
 const nodeMap = [new Map(), new Map()], RK = (p) => Math.round(p[0] * 2) + ',' + Math.round(p[1] * 2), grpOf = (r) => (r.k === 0 ? 0 : 1);
