@@ -154,6 +154,25 @@ const railPieces = new Map();
   for (const r of D.rails) { let cur = null, curK = null; for (let k = 0; k < r.p.length - 1; k++) { const a = r.p[k], b = r.p[k + 1], K = CHUNKED ? ci((a[0] + b[0]) / 2) + '_' + ci((a[1] + b[1]) / 2) : 'all'; if (K !== curK) { cur = { ...r, p: [a] }; (railPieces.get(K) || railPieces.set(K, []).get(K)).push(cur); curK = K; } cur.p.push(b); } } }
 
 /* ---------- Eine Kachel bauen: Straßen, Brücken, Gleise, Gebäude, Bäume, Kollision ---------- */
+/* ---------- Fernsehturm (schlanker LoD2-Zylinder über 150 m): Schaft, Kanzel mit Glasbändern, Antenne, Lichtzeitpegel ---------- */
+const TOWERS = [];
+function slimTower(pts, h) { if (h < 150 || pts.length < 3) return null; let cx = 0, cz = 0; for (const q of pts) { cx += q[0]; cz += q[1]; } cx /= pts.length; cz /= pts.length; let r = 0; for (const q of pts) r = Math.max(r, Math.hypot(q[0] - cx, q[1] - cz)); return r < 20 ? [cx, cz] : null; }
+function tvTower(cx, cz, top) {
+  if (TOWERS.some((t) => Math.hypot(t[0] - cx, t[1] - cz) < 60)) return; TOWERS.push([cx, cz]);
+  const s = new Soup(), S = top / 196, CON = hex(0xc9c6bf), CON2 = hex(0xa8a59f), GL = hex(0x2a3d55), GL2 = hex(0x3d5a78), RED = hex(0xd23a2e), WHITE = hex(0xf2f0ea), LAMP = hex(0xffd37a), SEG = 48;
+  const ring = (y0, r0, y1, r1, col) => { for (let i = 0; i < SEG; i++) { const a = i / SEG * Math.PI * 2, b = (i + 1) / SEG * Math.PI * 2, P = (y, r, t) => [cx + Math.cos(t) * r, y * S, cz + Math.sin(t) * r]; s.quad(P(y0, r0, a), P(y0, r0, b), P(y1, r1, b), P(y1, r1, a), col); } };
+  // [Höhe, Radius, Farbe des Abschnitts darüber]
+  const prof = [[0, 9, CON], [8, 8.2, CON], [150, 5.4, CON], [158, 5.2, CON2], [162, 8.5, CON2], [166.5, 13.6, CON], [167.5, 14.2, GL], [170.5, 14.6, CON], [171.5, 14.6, GL2], [175, 14.1, CON], [176.5, 14, CON2], [179, 11.5, CON2], [181.5, 6.5, CON], [183, 4.6, CON], [196, 3.8, null]];
+  for (let i = 0; i < prof.length - 1; i++) ring(prof[i][0], prof[i][1], prof[i + 1][0], prof[i + 1][1], prof[i][2]);
+  ring(196, 3.8, 196.4, 0, CON2);
+  // Antenne bis 240 m, rot-weiß gestreift, mit Flugwarnlicht
+  for (let y = 196.4, k = 0; y < 238; y += 6, k++) ring(y, 1.7 - (y - 196) * 0.025, Math.min(238, y + 6), 1.7 - (Math.min(238, y + 6) - 196) * 0.025, k % 2 ? WHITE : RED);
+  ring(238, 0.65, 240.5, 0, RED);
+  // Lichtzeitpegel: Leuchtpunkte am Schaft zur Rheinseite (Westen)
+  for (let i = 0; i < 39; i++) { const y = 40 + i * 3, r = 9 - (y - 8) / 142 * 2.8 + 0.08, a = Math.PI, w = 0.55; if (i === 6 || i === 13 || i === 20 || i === 27 || i === 34) continue; s.quad([cx + Math.cos(a) * r, (y - w) * S, cz - w], [cx + Math.cos(a) * r, (y - w) * S, cz + w], [cx + Math.cos(a) * r, (y + w) * S, cz + w], [cx + Math.cos(a) * r, (y + w) * S, cz - w], LAMP); }
+  const m = s.mesh(PLAIN, {}, true); m.frustumCulled = false; scene.add(m);
+}
+
 function buildChunk(C, key) {
   const owner = { key, keys: new Set(), group: new THREE.Group(), data: C };
   seed = 7; for (const ch of key) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;   // gleiche Farben bei jedem Laden
@@ -230,6 +249,7 @@ function buildChunk(C, key) {
     flat(bflat, o, holes, h, roof);
   }
   function addLod2(b) {
+    { const fp0 = pairs(b.p), tw = slimTower(fp0, b.h); if (tw) { tvTower(tw[0], tw[1], b.h); return; } }
     const near = D.landmark && b.p.length ? pairs(b.p).some((q) => Math.hypot(q[0] - D.landmark[0], q[1] - D.landmark[1]) < 35) : false, cathedral = near && b.h > 35;
     const wall = cathedral ? STONE : shade(pick(WALLS), 0.92 + rnd() * 0.16), steep = rnd() < 0.55, roofCol = cathedral ? STONEDARK : steep ? (rnd() < 0.6 ? pick(TILE) : pick(SLATE)) : pick(FLATC);
     const fp = pairs(b.p), pylon = b.c && b.h > 30 && fp.length, pcx = pylon ? fp.reduce((s, q) => s + q[0], 0) / fp.length : 0, pcz = pylon ? fp.reduce((s, q) => s + q[1], 0) / fp.length : 0, PS = 0.4;
@@ -312,6 +332,7 @@ if (CHUNKED) {
   for (const [k, arr] of Object.entries(L)) {
     const s = new Soup(); seed = 99; for (const ch of k) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
     for (let i = 0; i < arr.length;) { const h = arr[i], n = arr[i + 1], pts = []; for (let j = 0; j < n; j++) pts.push([arr[i + 2 + j * 2], arr[i + 3 + j * 2]]); i += 2 + n * 2;
+      { const tw = slimTower(pts, h); if (tw) { tvTower(tw[0], tw[1], h); continue; } }
       const wc = shade(pick(WALLS), 0.85), rc = pick(FLATC); for (let j = 0; j < n; j++) { const a = pts[j], b = pts[(j + 1) % n]; s.quad([a[0], 0, a[1]], [b[0], 0, b[1]], [b[0], h, b[1]], [a[0], h, a[1]], wc); } for (let j = 1; j < n - 1; j++) s.tri([pts[0][0], h, pts[0][1]], [pts[j][0], h, pts[j][1]], [pts[j + 1][0], h, pts[j + 1][1]], rc); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(s.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(s.c, 3)); g.computeVertexNormals();
     const m = new THREE.Mesh(g, mat); m.material.side = THREE.DoubleSide; scene.add(m); lite.set(k, m);
