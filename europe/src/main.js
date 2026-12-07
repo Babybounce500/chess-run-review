@@ -379,7 +379,8 @@ function moveTrains(dt) {
 }
 
 /* ---------- Auto ---------- */
-const car = { x: 0, z: 0, y: 0, pitch: 0, h: 0, v: 0, steer: 0 }, carGroup = new THREE.Group();
+let SOLID = params.has('solid');   // Kollision mit Gebäuden: standardmäßig aus (Taste K schaltet um)
+const car = { x: 0, z: 0, y: 0, vy: 0, pitch: 0, h: 0, v: 0, steer: 0 }, carGroup = new THREE.Group();
 {
   // Kompakter Kombi: Unterbau, abgeschrägte Haube und Heck, schmalere Kabine mit Scheiben, runde Räder, Lichter
   const s = new Soup(), g = new Soup(), body = hex(0xc8323f), trim = hex(0x1d1a22), glass = hex(0x22324a), W = 0.88, Wt = 0.72;
@@ -402,6 +403,7 @@ const car = { x: 0, z: 0, y: 0, pitch: 0, h: 0, v: 0, steer: 0 }, carGroup = new
 }
 const shadow = new THREE.Mesh(new THREE.CircleGeometry(1.7, 16), new THREE.MeshBasicMaterial({ color: 0x000000, opacity: 0.28, transparent: true })); shadow.rotation.x = -Math.PI / 2; shadow.scale.set(0.62, 1.25, 1); scene.add(shadow);
 function hits(x, z, h) {
+  if (!SOLID) return false;
   const s = Math.sin(h), c = Math.cos(h);
   for (const [lx, lz] of [[-0.9, -2.1], [0.9, -2.1], [-0.9, 2.1], [0.9, 2.1], [0, 2.2], [0, -2.2]]) { const px = x + c * lx + s * lz, pz = z - s * lx + c * lz; if (blocked(px, pz, car.y) || (car.y >= 1.6 && surfaceAt(px, pz, car.y) === null)) return true; }
   return false;
@@ -421,6 +423,7 @@ addEventListener('keydown', (e) => {
   keys.add(e.code);
   if (e.code === 'KeyV') view = view === 'follow' ? 'air' : 'follow';
   if (e.code === 'KeyR') spawn();
+  if (e.code === 'KeyK') { SOLID = !SOLID; $('street').textContent = SOLID ? 'Kollision an' : 'Freie Fahrt (Kollision aus)'; hudT = -1.5; }
   if (e.code === 'KeyP') document.documentElement.classList.toggle('clean');
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
 });
@@ -449,7 +452,8 @@ function drive(dt) {
   else if (!hits(nx, car.z, nh)) { car.x = nx; car.h = nh; car.v *= 0.82; }
   else if (!hits(car.x, nz, nh)) { car.z = nz; car.h = nh; car.v *= 0.82; }
   else car.v *= -0.25;
-  { const sy = surfaceAt(car.x, car.z, car.y); car.y = sy === null ? car.y : car.y + (sy - car.y) * Math.min(1, dt * 12);
+  { const sy = surfaceAt(car.x, car.z, car.y), floor = sy === null ? 0 : sy;   // neben dem Deck: runterfallen
+    if (floor < car.y - 0.6 || car.vy < 0) { car.vy -= 24 * dt; car.y = Math.max(floor, car.y + car.vy * dt); if (car.y <= floor + 0.01) car.vy = 0; } else { car.vy = 0; car.y += (floor - car.y) * Math.min(1, dt * 12); }
     const fx = Math.sin(car.h) * 1.8, fz = Math.cos(car.h) * 1.8, yf = surfaceAt(car.x + fx, car.z + fz, car.y), yb = surfaceAt(car.x - fx, car.z - fz, car.y);
     const want = yf === null || yb === null ? 0 : Math.atan2(yf - yb, 3.6); car.pitch += (want - car.pitch) * Math.min(1, dt * 8); }
   const lim = HALF - 6; car.x = Math.max(-lim, Math.min(lim, car.x)); car.z = Math.max(-lim, Math.min(lim, car.z));
@@ -480,4 +484,4 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 $('boot').remove(); requestAnimationFrame(frame);
-window.__eu = { chunked: CHUNKED, loaded: () => loaded.size, idle: () => !busy && missing().length === 0, stats: () => { let b = 0, r = 0, s = 0; for (const ch of loaded.values()) { b += (ch.data.buildings || []).length + (ch.data.lod2 || []).length; r += ch.data.roads.length; } for (const a of solidGrid.m.values()) s += a.length; return { b, r, solids: s }; }, surfaceAt, car, THREE, scene, camera, renderer, data: D, trains, setView: (v) => { view = v; }, orbit, spawn, fps: () => fps, calls: () => renderer.info.render.calls, tris: () => renderer.info.render.triangles, streetAt, keys, lod: LOD };
+window.__eu = { blocked, chunked: CHUNKED, loaded: () => loaded.size, idle: () => !busy && missing().length === 0, stats: () => { let b = 0, r = 0, s = 0; for (const ch of loaded.values()) { b += (ch.data.buildings || []).length + (ch.data.lod2 || []).length; r += ch.data.roads.length; } for (const a of solidGrid.m.values()) s += a.length; return { b, r, solids: s }; }, surfaceAt, car, THREE, scene, camera, renderer, data: D, trains, setView: (v) => { view = v; }, orbit, spawn, fps: () => fps, calls: () => renderer.info.render.calls, tris: () => renderer.info.render.triangles, streetAt, keys, lod: LOD };
