@@ -90,11 +90,11 @@ let seed = 7; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4
 const pairs = (f) => { const o = []; for (let i = 0; i + 1 < f.length; i += 2) o.push([f[i], f[i + 1]]); return o; };
 
 /* ---------- Boden, Wasser, Grün ---------- */
-const GROUND = hex(0x9b9588), WATER = hex(0x3f7fae), PARK = hex(0x6f9a55), FOREST = hex(0x4f7a46), PITCH = hex(0x7fae64);
+const PLAZA = hex(0xc4bba8), GROUND = hex(0x9b9588), WATER = hex(0x3f7fae), PARK = hex(0x6f9a55), FOREST = hex(0x4f7a46), PITCH = hex(0x7fae64);
 const ground = new Soup(); { const s = HALF + 600; ground.quad([-s, 0, -s], [s, 0, -s], [s, 0, s], [-s, 0, s], GROUND); }
 scene.add(ground.mesh());
 const flats = new Soup();
-for (const g of D.green) flat(flats, g.p, null, 0.04, g.k === 1 ? FOREST : g.k === 2 ? PITCH : PARK);
+for (const g of D.green) flat(flats, g.p, null, g.k === 3 ? 0.06 : 0.04, g.k === 1 ? FOREST : g.k === 2 ? PITCH : g.k === 3 ? PLAZA : PARK);
 scene.add(flats.mesh(PLAIN, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
 const waters = new Soup(); for (const w of D.water) flat(waters, w.p, null, 0.06, WATER);
 const waterMesh = waters.mesh(PLAIN, {}, false, { shininess: 120, specular: 0x9fb6cc }); waterMesh.receiveShadow = false; scene.add(waterMesh);
