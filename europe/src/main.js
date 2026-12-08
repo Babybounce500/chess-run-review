@@ -4,6 +4,7 @@ import * as THREE from '../vendor/three.module.js';
 import { createNavi } from './navi.js';
 import { createDayNight } from './daynight.js';
 import { createTours } from './tours.js';
+import { createAirport } from './airport.js';
 import { createLandmarks, replaceList } from './landmarks.js';
 
 const $ = (id) => document.getElementById(id);
@@ -725,7 +726,7 @@ function place(dt) {
 let last = performance.now(), frames = 0, fpsT = 0, fps = 0;
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  dn.update(dt); LM.update(performance.now() / 1000); updateClocks(dn.st.hours, dn.st.night); { const on = dn.st.night > 0.2 && (now % 1500) < 750; for (const b of BLINK) b.visible = on; }
+  dn.update(dt); LM.update(performance.now() / 1000); AP.update(dt, dn.st.night, performance.now() / 1000); updateClocks(dn.st.hours, dn.st.night); { const on = dn.st.night > 0.2 && (now % 1500) < 750; for (const b of BLINK) b.visible = on; }
   drive(dt); moveTrains(dt); place(dt); navi.update(dt); stream(); renderer.render(scene, camera);
   frames++; fpsT += dt; if (fpsT > 1) { fps = frames / fpsT; frames = 0; fpsT = 0; }
   hudT += dt; if (hudT > 0.2) { hudT = 0; $('kmh').textContent = Math.round(Math.abs(car.v) * 3.6); $('speed').lastChild.textContent = V.fly ? ' km/h · ' + Math.round(car.y) + ' m Höhe' : ' km/h'; const s = streetAt(car.x, car.z); if (s) $('street').textContent = s; }
@@ -733,9 +734,10 @@ function frame(now) {
 }
 let tours = null;
 const LM = createLandmarks({ THREE, scene, sights: SIGHTS, MATS, addSolid: (poly) => { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const q of poly) { x0 = Math.min(x0, q[0]); z0 = Math.min(z0, q[1]); x1 = Math.max(x1, q[0]); z1 = Math.max(z1, q[1]); } const bb = [x0, z0, x1, z1]; solidGrid.add(bb, { p: poly, bb, top: 999 }, { key: 'lm', keys: new Set(), group: null }); } });
+const AP = createAirport({ THREE, scene, D, MATS });   // nur Karten mit meta.aero (Düsseldorf Nord)
 const navi = await createNavi({ THREE, scene, D, city, CHUNKED, car, view: () => ({ view, orbit }), places: PLACES, sights: SIGHTS, camera, onTour: (k) => (k === 'ship' ? tours.startShip() : k === 'duessel' ? tours.startShip('duessel') : tours.startHeli()) });
 const toast = (t) => { const el = document.getElementById('navtoast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (el.hidden = true), 2600); };
 tours = createTours({ THREE, car, D, sights: SIGHTS, pickVehicle: (k) => { buildVehicle(k); document.documentElement.classList.toggle('flying', !!V.fly); }, toast });
 const dn = createDayNight({ THREE, scene, sun, hemi, sky: scene.userData.sky, MATS });
 $('boot').remove(); requestAnimationFrame(frame);
-window.__eu = { landmarks: () => LM.built.map((b) => b[0]), roadsLoaded: () => [...loaded.values()].flatMap((ch) => ch.data.roads), blocked, chunked: CHUNKED, loaded: () => loaded.size, idle: () => !busy && missing().length === 0, stats: () => { let b = 0, r = 0, s = 0; for (const ch of loaded.values()) { b += (ch.data.buildings || []).length + (ch.data.lod2 || []).length; r += ch.data.roads.length; } for (const a of solidGrid.m.values()) s += a.length; return { b, r, solids: s }; }, surfaceAt, car, THREE, scene, camera, renderer, data: D, trains, setView: (v) => { view = v; }, orbit, spawn, fps: () => fps, calls: () => renderer.info.render.calls, tris: () => renderer.info.render.triangles, streetAt, keys, lod: LOD, navi, pickVehicle, tours, dn, vehicle: () => vkind };
+window.__eu = { airport: AP, landmarks: () => LM.built.map((b) => b[0]), roadsLoaded: () => [...loaded.values()].flatMap((ch) => ch.data.roads), blocked, chunked: CHUNKED, loaded: () => loaded.size, idle: () => !busy && missing().length === 0, stats: () => { let b = 0, r = 0, s = 0; for (const ch of loaded.values()) { b += (ch.data.buildings || []).length + (ch.data.lod2 || []).length; r += ch.data.roads.length; } for (const a of solidGrid.m.values()) s += a.length; return { b, r, solids: s }; }, surfaceAt, car, THREE, scene, camera, renderer, data: D, trains, setView: (v) => { view = v; }, orbit, spawn, fps: () => fps, calls: () => renderer.info.render.calls, tris: () => renderer.info.render.triangles, streetAt, keys, lod: LOD, navi, pickVehicle, tours, dn, vehicle: () => vkind };
