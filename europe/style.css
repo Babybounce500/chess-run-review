@@ -39,3 +39,20 @@ html.clean #hud,html.clean #help,html.clean #touch{display:none}
 #navtoast{position:fixed;left:50%;top:40%;transform:translateX(-50%);z-index:25;background:rgba(14,30,52,.92);border:2px solid #38c6ff;padding:12px 22px;border-radius:16px;font-weight:700;font-size:1.15rem;pointer-events:none}
 html.clean #navbtn,html.clean #minimap,html.clean #navcard{display:none}
 @media (max-width:700px){#minimap{width:120px;height:120px;top:76px}#navbtn{top:58px;padding:7px 12px;font-size:.95rem}#navcard{top:auto;bottom:180px}}
+/* Sehenswürdigkeiten: Kacheln im Navi und Infokarte */
+#navsights{padding:0 12px 6px}#navsights[hidden]{display:none}
+#navsights .hdr{opacity:.6;font-size:.8rem;text-transform:uppercase;letter-spacing:.08em;padding:2px 0 6px}
+#navsights .row{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x mandatory}
+#navsights .tile{flex:0 0 150px;height:110px;scroll-snap-align:start;position:relative;border:0;border-radius:14px;background:#2b2840 center/cover no-repeat;color:#fff;text-align:left;padding:8px;display:flex;flex-direction:column;justify-content:flex-end;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.35);transition:transform .12s}
+#navsights .tile:hover{transform:translateY(-2px);outline:2px solid #ff9f1c}
+#navsights .tile i{position:absolute;top:6px;left:6px;font-style:normal;background:#fff;border-radius:50%;width:28px;height:28px;display:grid;place-items:center;font-size:.95rem}
+#navsights .tile b{font-size:.85rem;line-height:1.15;text-shadow:0 1px 3px #000}#navsights .tile em{font-style:normal;font-size:.72rem;opacity:.85}
+#sightmodal{position:fixed;inset:0;z-index:30;background:rgba(10,8,20,.6);display:flex;align-items:center;justify-content:center;padding:16px}#sightmodal[hidden]{display:none}
+#sightbox{position:relative;width:min(560px,94vw);max-height:92vh;overflow:auto;background:#1d1a2a;border:1px solid rgba(255,255,255,.2);border-radius:22px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+#sightimg img{display:block;width:100%;max-height:52vh;object-fit:cover;border-radius:22px 22px 0 0}#sightimg[hidden]{display:none}
+#sightbody{padding:14px 20px 16px}#sightbody h2{margin:4px 0 8px;font-size:1.45rem}#sightbody p{margin:0 0 14px;line-height:1.5;opacity:.92}
+#sighthere{color:#ff9f1c;font-weight:700}
+#sightbtns{display:flex;gap:10px;margin-bottom:10px}#sightbtns button{flex:1;font:700 1.05rem system-ui,Segoe UI,sans-serif;padding:12px;border-radius:14px;border:0;cursor:pointer}
+#sightgo{background:linear-gradient(180deg,#2aa0ff,#1170d8);color:#fff}#sightgo[hidden]{display:none}#sightback{background:rgba(255,255,255,.12);color:#fff}
+#sightcredit{opacity:.6;font-size:.72rem}#sightcredit a{color:#9fd3ff}
+#sightclose{position:absolute;top:10px;right:10px;z-index:2;width:38px;height:38px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:1.1rem;cursor:pointer}

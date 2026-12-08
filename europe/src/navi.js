@@ -1,7 +1,7 @@
 // Navi für die Europe Edition: Straßen- und Ortssuche mit Vorschlägen, Karte zum Antippen, Route über das echte Straßennetz,
 // Abbiegehinweise, leuchtende Spur auf der Straße, Zielsäule, Minikarte und Standortmarke unter dem Auto.
 // Daten: data/<stadt>/nav.json (tools/bake-nav.mjs) – © OpenStreetMap-Mitwirkende (ODbL).
-export async function createNavi({ THREE, scene, D, city, CHUNKED, car, view, places = [] }) {
+export async function createNavi({ THREE, scene, D, city, CHUNKED, car, view, places = [], sights = [], camera = null }) {
   const $ = (id) => document.getElementById(id);
   let N = null;
   try { N = await (await fetch(CHUNKED ? `data/${city}/nav.json` : `data/${city}.nav.json`)).json(); } catch (e) { console.warn('Navi: kein Straßennetz', e); }
@@ -112,7 +112,8 @@ export async function createNavi({ THREE, scene, D, city, CHUNKED, car, view, pl
       for (const g of groups) { let sx = 0, sz = 0, L = 0; for (const p of g.pts) { sx += p[0] * p[2]; sz += p[1] * p[2]; L += p[2]; } sx /= L || 1; sz /= L || 1; let best = g.pts[0], bd = 1e9; for (const p of g.pts) { const d = Math.hypot(p[0] - sx, p[1] - sz); if (d < bd) { bd = d; best = p; } } entries.push({ name: nm, x: best[0], z: best[1], len: L, kind: 'street', key: norm(nm) }); }
     }
   }
-  for (const p of places) entries.push({ ...p, key: norm(p.name) });
+  for (const p of places) if (!sights.some((g) => Math.hypot(g.x - p.x, g.z - p.z) < 60)) entries.push({ ...p, key: norm(p.name) });
+  for (const g of sights) entries.push({ ...g, kind: 'sight', key: norm(g.name + ' ' + (g.desc || '').slice(0, 0)), len: 2000 });
   const dirName = (dx, dz) => { const a = (Math.atan2(dx, -dz) * 180 / Math.PI + 360) % 360; return ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'][Math.round(a / 45) % 8]; };
   const fmtDist = (m) => m < 950 ? Math.max(10, Math.round(m / 10) * 10) + ' m' : (m / 1000).toFixed(m < 9500 ? 1 : 0).replace('.', ',') + ' km';
   function search(q) {
@@ -147,6 +148,20 @@ export async function createNavi({ THREE, scene, D, city, CHUNKED, car, view, pl
     const pulse = new THREE.Mesh(new THREE.RingGeometry(0.92, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x1a8cff, transparent: true, opacity: 0.6, depthWrite: false, fog: false }));
     puck.add(disc, edge, arr, pulse); puck.userData.pulse = pulse; for (const m of puck.children) { m.renderOrder = 6; m.frustumCulled = false; } scene.add(puck); }
 
+  // Stecknadeln über den Sehenswürdigkeiten (anklickbar)
+  const pins = [];
+  for (const g of sights) {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+    x.fillStyle = '#ff9f1c'; x.beginPath(); x.moveTo(64, 124); x.lineTo(40, 84); x.lineTo(88, 84); x.fill(); x.beginPath(); x.arc(64, 56, 50, 0, 7); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(64, 56, 41, 0, 7); x.fill();
+    x.font = '52px "Segoe UI Emoji","Apple Color Emoji",system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(g.icon || '⭐', 64, 60);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, fog: false, transparent: true })); sp.center.set(0.5, 0); sp.position.set(g.x, 32, g.z); sp.scale.set(14, 14, 1); sp.renderOrder = 20; sp.userData.sight = g; scene.add(sp); pins.push(sp);
+  }
+  if (camera && pins.length) {
+    const ray = new THREE.Raycaster(), v2 = new THREE.Vector2(); let down = null;
+    addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
+    addEventListener('pointerup', (e) => { if (!down || e.target.id !== 'gl' || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return; v2.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(v2, camera); const hit = ray.intersectObjects(pins.filter((p) => p.visible))[0]; if (hit) openSight(hit.object.userData.sight); });
+  }
   let R = null, dest = null, prog = 0, rerouteT = 0, spurT = 0, arrived = 0;
   function buildSpur() {
     if (!R) { spur.visible = false; return; }
@@ -183,31 +198,57 @@ export async function createNavi({ THREE, scene, D, city, CHUNKED, car, view, pl
   <canvas id="minimap" width="340" height="340"></canvas>
   <div id="navpanel" hidden><div id="navbox">
     <div id="navhead"><input id="navq" type="search" autocomplete="off" spellcheck="false" placeholder="Straße oder Ort eingeben, z. B. Königsallee"><button id="navclose" title="Schließen (Esc)">✕</button></div>
+    <div id="navsights"></div>
     <ul id="navlist"></ul>
     <div id="navmapwrap"><canvas id="navmap"></canvas><div id="navmaphint">Tippe auf die Karte, um dort hinzufahren · Mausrad/zwei Finger: Zoom · Ziehen: verschieben</div></div>
   </div></div>
-  <div id="navtoast" hidden></div>`;
+  <div id="navtoast" hidden></div>
+  <div id="sightmodal" hidden><div id="sightbox"><button id="sightclose" title="Schließen (Esc)">✕</button><div id="sightimg"></div><div id="sightbody"><small id="sighthere"></small><h2 id="sightname"></h2><p id="sightdesc"></p><div id="sightbtns"><button id="sightgo">🧭 Hinfahren</button><button id="sightback">Zurück</button></div><small id="sightcredit"></small></div></div></div>`;
   document.body.append(...ui.children);
   const q = $('navq'), list = $('navlist'), panel = $('navpanel');
   let sel = 0, results = [];
   const recent = () => { try { return JSON.parse(localStorage.getItem('eu-navi-' + city) || '[]'); } catch (e) { return []; } };
   function remember(e) { if (!e.name) return; const r = recent().filter((x) => x.name !== e.name); r.unshift({ name: e.name, x: Math.round(e.x), z: Math.round(e.z), kind: e.kind }); try { localStorage.setItem('eu-navi-' + city, JSON.stringify(r.slice(0, 6))); } catch (err) {} }
-  const ICON = { street: '🛣️', church: '⛪', tower: '🗼', recent: '🕘', map: '📍', bridge: '🌉' };
+  const icon = (e) => e.icon || ICON[e.kind] || '📍';
+  const ICON = { sight: '⭐', street: '🛣️', church: '⛪', tower: '🗼', recent: '🕘', map: '📍', bridge: '🌉' };
   function render() {
     const v = q.value.trim();
     results = v ? search(v).map((r) => r.e) : recent().map((r) => ({ ...r, kind: 'recent' }));
     sel = Math.min(sel, Math.max(0, results.length - 1));
     list.innerHTML = '';
+    renderTiles(!v);
     if (!v && !results.length) { list.innerHTML = '<li class="empty">Tippe die ersten Buchstaben einer Straße – Vorschläge erscheinen sofort.</li>'; return; }
     if (v && !results.length) { list.innerHTML = '<li class="empty">Nichts gefunden. Prüfe die Schreibweise oder tippe auf die Karte.</li>'; return; }
     if (!v) { const h = document.createElement('li'); h.className = 'hdr'; h.textContent = 'Zuletzt'; list.append(h); }
     results.forEach((e, i) => {
       const li = document.createElement('li'), d = Math.hypot(e.x - car.x, e.z - car.z);
-      li.className = i === sel ? 'on' : ''; li.innerHTML = `<i>${ICON[e.kind] || '📍'}</i><span>${hl(e.name, v)}</span><em>${fmtDist(d)} · ${dirName(e.x - car.x, e.z - car.z)}</em>`;
-      li.addEventListener('pointerdown', (ev) => { ev.preventDefault(); setDest(e); }); li.addEventListener('pointerenter', () => { sel = i; for (const [j, el] of [...list.querySelectorAll('li:not(.hdr)')].entries()) el.className = j === sel ? 'on' : ''; });
+      li.className = i === sel ? 'on' : ''; li.innerHTML = `<i>${icon(e)}</i><span>${hl(e.name, v)}</span><em>${fmtDist(d)} · ${dirName(e.x - car.x, e.z - car.z)}</em>`;
+      li.addEventListener('pointerdown', (ev) => { ev.preventDefault(); e.kind === 'sight' ? openSight(e) : setDest(e); }); li.addEventListener('pointerenter', () => { sel = i; for (const [j, el] of [...list.querySelectorAll('li:not(.hdr)')].entries()) el.className = j === sel ? 'on' : ''; });
       list.append(li);
     });
   }
+  // Sehenswürdigkeiten als Bildkacheln (nächste zuerst), solange nichts getippt ist
+  const tiles = $('navsights');
+  function renderTiles(show) {
+    tiles.hidden = !show || !sights.length; if (tiles.hidden) return;
+    const arr = sights.map((g) => ({ g, d: Math.hypot(g.x - car.x, g.z - car.z) })).sort((a, b) => a.d - b.d);
+    tiles.innerHTML = '<div class="hdr">Sehenswürdigkeiten</div><div class="row"></div>'; const row = tiles.lastChild;
+    for (const { g, d } of arr) { const b = document.createElement('button'); b.className = 'tile'; if (g.img) b.style.backgroundImage = 'linear-gradient(180deg,rgba(0,0,0,0) 35%,rgba(0,0,0,.85)),url("' + g.img.replace(/"/g, '%22') + '")'; b.innerHTML = '<i>' + esc(g.icon || '⭐') + '</i><b>' + esc(g.name) + '</b><em>' + fmtDist(d) + '</em>'; b.addEventListener('click', () => openSight(g)); row.append(b); }
+  }
+  // Infokarte zu einer Sehenswürdigkeit: großes Bild, Text, Hinfahren
+  const modal = $('sightmodal'); let cur = null;
+  function openSight(g, here = false) {
+    cur = g; modal.hidden = false; $('sightname').textContent = (g.icon ? g.icon + ' ' : '') + g.name; $('sightdesc').textContent = g.desc || 'Noch keine Beschreibung.';
+    $('sighthere').textContent = here ? '🏁 Du bist da!' : fmtDist(Math.hypot(g.x - car.x, g.z - car.z)) + ' entfernt · ' + dirName(g.x - car.x, g.z - car.z);
+    const im = $('sightimg'); im.innerHTML = ''; im.hidden = !g.img; if (g.img) { const i = new Image(); i.alt = g.name; i.referrerPolicy = 'no-referrer'; i.src = g.img; i.onerror = () => (im.hidden = true); im.append(i); }
+    $('sightcredit').innerHTML = g.img ? 'Bild: <a href="' + esc(g.page || g.img) + '" target="_blank" rel="noopener">Wikimedia Commons</a> (Urheber und Lizenz auf der Dateiseite)' : '';
+    $('sightgo').hidden = here; setTimeout(() => (here ? $('sightback') : $('sightgo')).focus(), 30);
+  }
+  function closeSight() { modal.hidden = true; cur = null; }
+  $('sightgo').addEventListener('click', () => { const g = cur; closeSight(); setDest(g); });
+  $('sightback').addEventListener('click', closeSight); $('sightclose').addEventListener('click', closeSight);
+  modal.addEventListener('pointerdown', (e) => { if (e.target === modal) closeSight(); e.stopPropagation(); });
+  modal.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') closeSight(); });
   const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   function hl(name, v) { if (!v) return esc(name); const i = name.toLowerCase().indexOf(v.toLowerCase()); return i < 0 ? esc(name) : esc(name.slice(0, i)) + '<b>' + esc(name.slice(i, i + v.length)) + '</b>' + esc(name.slice(i + v.length)); }
   q.addEventListener('input', () => { sel = 0; render(); });
@@ -215,7 +256,7 @@ export async function createNavi({ THREE, scene, D, city, CHUNKED, car, view, pl
     e.stopPropagation();
     if (e.key === 'ArrowDown') { sel = Math.min(results.length - 1, sel + 1); render(); e.preventDefault(); }
     else if (e.key === 'ArrowUp') { sel = Math.max(0, sel - 1); render(); e.preventDefault(); }
-    else if (e.key === 'Enter') { if (results[sel]) setDest(results[sel]); }
+    else if (e.key === 'Enter') { const r = results[sel]; if (r) r.kind === 'sight' ? openSight(r) : setDest(r); }
     else if (e.key === 'Escape') closePanel();
   });
   function openPanel() { panel.hidden = false; q.value = ''; sel = 0; render(); mapView = { cx: car.x, cz: car.z, s: 0.25 }; drawBig(); setTimeout(() => q.focus(), 30); }
@@ -224,7 +265,7 @@ export async function createNavi({ THREE, scene, D, city, CHUNKED, car, view, pl
   $('navclose').addEventListener('click', closePanel);
   panel.addEventListener('pointerdown', (e) => { if (e.target === panel) closePanel(); e.stopPropagation(); });
   $('navstop').addEventListener('click', (e) => { e.stopPropagation(); clearDest(); toast('Route beendet'); });
-  addEventListener('keydown', (e) => { if (e.target === q) return; if (e.code === 'KeyN' || e.code === 'KeyM') { e.preventDefault(); panel.hidden ? openPanel() : closePanel(); } else if (e.code === 'Escape' && !panel.hidden) closePanel(); });
+  addEventListener('keydown', (e) => { if (e.target === q || !modal.hidden) return; if (e.code === 'KeyN' || e.code === 'KeyM') { e.preventDefault(); panel.hidden ? openPanel() : closePanel(); } else if (e.code === 'Escape' && !panel.hidden) closePanel(); });
   let toastT = null; function toast(t) { const el = $('navtoast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (el.hidden = true), 2600); }
 
   /* ---------- Kartengrundlage (einmal gezeichnet) ---------- */
@@ -268,7 +309,7 @@ export async function createNavi({ THREE, scene, D, city, CHUNKED, car, view, pl
     const W2 = (x, z) => [big.width / 2 + (x - mapView.cx) * s, big.height / 2 + (z - mapView.cz) * s];
     // Straßennamen der großen Straßen bei genug Zoom
     if (mapView.s > 0.5) { bctx.font = `600 ${11 * dpr}px system-ui`; bctx.textAlign = 'center'; bctx.fillStyle = '#3a3346'; const seen = new Set(); for (const e of entries) { if (e.kind !== 'street' || e.len < 120 || seen.has(e.name)) continue; const [px, py] = W2(e.x, e.z); if (px < 0 || py < 0 || px > big.width || py > big.height) continue; seen.add(e.name); bctx.lineWidth = 3 * dpr; bctx.strokeStyle = 'rgba(255,255,255,.85)'; bctx.strokeText(e.name, px, py); bctx.fillText(e.name, px, py); } }
-    for (const p of places) { const [px, py] = W2(p.x, p.z); bctx.font = `${14 * dpr}px system-ui`; bctx.textAlign = 'center'; bctx.fillText(ICON[p.kind] || '📍', px, py); }
+    for (const p of [...places, ...sights.map((g) => ({ ...g, kind: 'sight' }))]) { const [px, py] = W2(p.x, p.z); if (p.kind === 'sight') { bctx.beginPath(); bctx.arc(px, py, 13 * dpr, 0, 7); bctx.fillStyle = '#fff'; bctx.fill(); bctx.lineWidth = 2.5 * dpr; bctx.strokeStyle = '#ff9f1c'; bctx.stroke(); } bctx.font = `${15 * dpr}px system-ui`; bctx.textAlign = 'center'; bctx.textBaseline = 'middle'; bctx.fillText(icon(p), px, py + dpr); bctx.textBaseline = 'alphabetic'; }
     if (R) { const [px, py] = W2(R.end[0], R.end[1]); bctx.beginPath(); bctx.arc(px, py, 8 * dpr, 0, 7); bctx.fillStyle = '#ff3b5c'; bctx.fill(); bctx.lineWidth = 3 * dpr; bctx.strokeStyle = '#fff'; bctx.stroke(); }
     { const [px, py] = W2(car.x, car.z); bctx.save(); bctx.translate(px, py); bctx.rotate(Math.PI - car.h); bctx.beginPath(); bctx.moveTo(0, -12 * dpr); bctx.lineTo(9 * dpr, 10 * dpr); bctx.lineTo(0, 5 * dpr); bctx.lineTo(-9 * dpr, 10 * dpr); bctx.closePath(); bctx.fillStyle = '#1a8cff'; bctx.fill(); bctx.lineWidth = 2.5 * dpr; bctx.strokeStyle = '#fff'; bctx.stroke(); bctx.restore(); }
   }
@@ -278,7 +319,7 @@ export async function createNavi({ THREE, scene, D, city, CHUNKED, car, view, pl
     big.addEventListener('pointermove', (e) => { if (!dragM || !pts.has(e.pointerId)) return; pts.set(e.pointerId, [e.clientX, e.clientY]);
       if (pts.size === 2) { const d = dist2(); if (dragM.d) { mapView.s = Math.max(0.05, Math.min(3, mapView.s * d / dragM.d)); } dragM.d = d; moved = 99; drawBig(); return; }
       const dx = e.clientX - dragM.x, dy = e.clientY - dragM.y; moved += Math.abs(dx) + Math.abs(dy); mapView.cx -= dx / mapView.s; mapView.cz -= dy / mapView.s; dragM.x = e.clientX; dragM.y = e.clientY; drawBig(); });
-    big.addEventListener('pointerup', (e) => { pts.delete(e.pointerId); if (dragM && moved < 6 && pts.size === 0) { const r = big.getBoundingClientRect(), x = mapView.cx + (e.clientX - r.left - r.width / 2) / mapView.s, z = mapView.cz + (e.clientY - r.top - r.height / 2) / mapView.s, n = nearest(x, z); if (n) setDest({ name: nameOfWay(n.w) || 'Kartenpunkt', x: n.x, z: n.z, kind: 'map' }); } if (!pts.size) dragM = null; });
+    big.addEventListener('pointerup', (e) => { pts.delete(e.pointerId); if (dragM && moved < 6 && pts.size === 0) { const r = big.getBoundingClientRect(), hit = sights.find((g) => Math.hypot(r.left + r.width / 2 + (g.x - mapView.cx) * mapView.s - e.clientX, r.top + r.height / 2 + (g.z - mapView.cz) * mapView.s - e.clientY) < 16); if (hit) { pts.delete(e.pointerId); dragM = null; openSight(hit); return; } const x = mapView.cx + (e.clientX - r.left - r.width / 2) / mapView.s, z = mapView.cz + (e.clientY - r.top - r.height / 2) / mapView.s, n = nearest(x, z); if (n) setDest({ name: nameOfWay(n.w) || 'Kartenpunkt', x: n.x, z: n.z, kind: 'map' }); } if (!pts.size) dragM = null; });
     big.addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); const r = big.getBoundingClientRect(), mx = (e.clientX - r.left - r.width / 2), my = (e.clientY - r.top - r.height / 2), wx = mapView.cx + mx / mapView.s, wz = mapView.cz + my / mapView.s; mapView.s = Math.max(0.05, Math.min(3, mapView.s * (1 - e.deltaY * 0.0015))); mapView.cx = wx - mx / mapView.s; mapView.cz = wz - my / mapView.s; drawBig(); }, { passive: false });
   }
 
@@ -305,11 +346,12 @@ export async function createNavi({ THREE, scene, D, city, CHUNKED, car, view, pl
     if (R) {
       const p = project(car.x, car.z);
       if (p.d < 30) { prog = Math.max(prog, p.s); rerouteT = 0; } else if ((rerouteT += dt) > 1.2) { rerouteT = 0; const d0 = dest; R = route(car.x, car.z, d0.x, d0.z); prog = 0; if (R) { toast('Route wird neu berechnet'); buildSpur(); } else clearDest(); }
-      if (R && R.len - prog < 18 && Math.hypot(car.x - R.end[0], car.z - R.end[1]) < 22) { toast('🏁 Ziel erreicht: ' + (dest.name || 'Kartenpunkt')); clearDest(); }
+      if (R && R.len - prog < 18 && Math.hypot(car.x - R.end[0], car.z - R.end[1]) < 22) { const was = dest; clearDest(); if (was.kind === 'sight') openSight(was, true); else toast('🏁 Ziel erreicht: ' + (was.name || 'Kartenpunkt')); }
       if (R && (spurT += dt) > 0.35) { spurT = 0; buildSpur(); updCard(); }
       beam.material.opacity = 0.22 + 0.08 * Math.sin(time * 3); goalRing.scale.setScalar(1 + 0.15 * Math.sin(time * 3));
     }
+    for (const sp of pins) { const d = Math.hypot(sp.position.x - car.x, sp.position.z - car.z), air = view().view === 'air', k = air ? Math.max(1, view().orbit.dist / 160) : Math.min(2.2, Math.max(0.6, d / 250)); sp.scale.set(14 * k, 14 * k, 1); sp.position.y = air ? 20 : 26 + Math.min(20, d / 40); sp.visible = air || d < 1600; }
     if ((miniT += dt) > 1 / 20) { miniT = 0; drawMini(); if (!panel.hidden) drawBig(); }
   }
-  return { update, route, search, setDest, clearDest, open: openPanel, close: closePanel, state: () => ({ R, prog, dest }), entries, nearest, comp, mainComp, typing: () => document.activeElement === q };
+  return { update, route, search, setDest, clearDest, open: openPanel, close: closePanel, state: () => ({ R, prog, dest }), openSight, sights, pins, entries, nearest, comp, mainComp, typing: () => document.activeElement === q };
 }
