@@ -4,7 +4,7 @@ import * as THREE from '../vendor/three.module.js';
 import { createNavi } from './navi.js';
 import { createDayNight } from './daynight.js';
 import { createTours } from './tours.js';
-import { createLandmarks } from './landmarks.js';
+import { createLandmarks, REPLACE } from './landmarks.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search), TEST = params.has('test');
@@ -322,6 +322,7 @@ function buildChunk(C, key) {
   const floodP = [];
   function addLod2(b) {
     const fcode = +(b.f || '').slice(6), sacred = (b.f || '').startsWith('31001_30') && ((fcode >= 3041 && fcode <= 3048 && fcode !== 3044) || (fcode === 3040 && b.h >= 10)), church = sacred && fcode !== 3042 && fcode !== 3046 && fcode !== 3047, copper = church && rnd() < 0.4;
+    if (b.p.length && (REPLACE[city] || []).some((q) => { let cx = 0, cz = 0; for (let i = 0; i < b.p.length; i += 2) { cx += b.p[i]; cz += b.p[i + 1]; } return Math.hypot(cx / (b.p.length / 2) - q[0], cz / (b.p.length / 2) - q[1]) < q[2]; })) return;
     if ((b.f || '').startsWith('51009') && b.p.length && LMSKIP.some((q) => Math.hypot(b.p[0] - q[0], b.p[1] - q[1]) < 14)) return;
     { const fp0 = pairs(b.p), tw = slimTower(fp0, b.h); if (tw) { tvTower(tw[0], tw[1], b.h); return; } }
     let fl = false; if (b.h >= 8 && b.p.length) { const fp1 = pairs(b.p), fc = +(b.f || '').slice(6), pub = (b.f || '').startsWith('31001_3'); if (sacred && b.h >= 10) fl = true; else for (const g of FLOODSIGHTS) { if (Math.abs(g.x - fp1[0][0]) > 150 || Math.abs(g.z - fp1[0][1]) > 150) continue; const d = footDist(fp1, g.x, g.z); if ((pub && d <= 15) || (d <= 4 && b.h >= 15)) { fl = true; break; } } }
@@ -570,6 +571,14 @@ function buildVehicle(kind) {
     s.box(-3.6, 1.4, -15, 3.6, 4.2, 9, white); g.box(-3.65, 2.1, -14.5, 3.65, 3.7, 8.5, glass); s.box(-3.8, 4.2, -15.5, 3.8, 4.45, 9.5, blue); s.box(-2.4, 4.45, 3, 2.4, 6.6, 7.5, white); g.box(-2.45, 5.2, 3.3, 2.45, 6.2, 7.55, glass); s.box(-2.6, 6.6, 2.8, 2.6, 6.85, 7.7, blue);
     s.box(-3.7, 4.45, -15, 3.7, 4.6, 2.5, wood); for (const sx of [-3.75, 3.75]) s.box(sx - 0.05, 4.6, -15, sx + 0.05, 5.6, 2.5, dark); s.box(-0.4, 6.85, 5, 0.4, 8.4, 5.8, dark);
     finish(s, g);
+    // nachts: warm leuchtende Salonfenster, Lichterkette über Deck, Positionslichter (Backbord rot, Steuerbord grün, Topplicht weiß)
+    const lw = new Soup(); lw.box(-3.68, 2.15, -14.45, 3.68, 3.65, 8.45, glass); lw.box(-2.48, 5.25, 3.35, 2.48, 6.15, 7.58, glass);
+    const lm = lw.mesh(PLAIN, { emissive: 0xffc27a }); lm.material.userData.glow = 1.25; carGroup.add(lm);
+    const lp = []; for (let zz = -15; zz <= 2.5; zz += 1.25) for (const sx of [-3.75, 3.75]) lp.push(sx, 5.65, zz);
+    for (let k = 0; k <= 14; k++) { const t = k / 14; lp.push(0, 8.3 - t * 6.6, 5.4 + t * 15.5); lp.push(0, 8.3 - t * 3.8, 5.4 - t * 20); }
+    const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); let bg = MATS.get('boatglow'); if (!bg) { bg = LAMPGLOW.clone(); bg.size = 2.2; bg.userData = { night: 1 }; MATS.set('boatglow', bg); } carGroup.add(new THREE.Points(lg, bg));
+    for (const [px, col] of [[3.7, 0xff2a2a], [-3.7, 0x22ff66]]) { const n = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), new THREE.MeshBasicMaterial({ color: col, fog: false })); n.position.set(px, 4.75, 8.8); carGroup.add(n); }
+    { const n = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfffbe8, fog: false })); n.position.set(0, 8.55, 5.4); carGroup.add(n); }
   } else if (kind === 'heli') {
     const s = new Soup(), g = new Soup(), col = hex(0x234a8c), white = hex(0xeef0f2), dark = hex(0x2a2730), glass = hex(0x2a3d55);
     s.box(-0.95, 0.7, -1.7, 0.95, 2.3, 1.2, col); s.box(-0.97, 1.2, -1.72, 0.97, 1.4, 1.22, white); g.box(-0.9, 0.8, 1.2, 0.9, 2.15, 2.5, glass); s.box(-0.7, 2.3, -1.2, 0.7, 2.7, 0.6, dark);
@@ -699,7 +708,7 @@ function place(dt) {
 let last = performance.now(), frames = 0, fpsT = 0, fps = 0;
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  dn.update(dt); updateClocks(dn.st.hours, dn.st.night); { const on = dn.st.night > 0.2 && (now % 1500) < 750; for (const b of BLINK) b.visible = on; }
+  dn.update(dt); LM.update(performance.now() / 1000); updateClocks(dn.st.hours, dn.st.night); { const on = dn.st.night > 0.2 && (now % 1500) < 750; for (const b of BLINK) b.visible = on; }
   drive(dt); moveTrains(dt); place(dt); navi.update(dt); stream(); renderer.render(scene, camera);
   frames++; fpsT += dt; if (fpsT > 1) { fps = frames / fpsT; frames = 0; fpsT = 0; }
   hudT += dt; if (hudT > 0.2) { hudT = 0; $('kmh').textContent = Math.round(Math.abs(car.v) * 3.6); $('speed').lastChild.textContent = V.fly ? ' km/h · ' + Math.round(car.y) + ' m Höhe' : ' km/h'; const s = streetAt(car.x, car.z); if (s) $('street').textContent = s; }

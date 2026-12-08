@@ -53,7 +53,7 @@ export function createTours({ THREE, car, D, sights, pickVehicle, toast }) {
     const rest = sights.slice(), list = []; let x = car.x, z = car.z;
     while (rest.length) { let bi = 0, bd = 1e9; rest.forEach((g, i) => { const d = Math.hypot(g.x - x, g.z - z); if (d < bd) { bd = d; bi = i; } }); const g = rest.splice(bi, 1)[0]; list.push(g); x = g.x; z = g.z; }
     pickVehicle('heli'); Object.assign(T, { active: 'heli', list, i: 0, phase: 'go', t: 0, paused: false }); if (car.y < 5) car.vy = 8;
-    document.documentElement.classList.add('touring'); info('Start – erster Halt: ' + list[0].name); toast('🚁 Rundflug startet: ' + list.length + ' Orte');
+    document.documentElement.classList.add('touring'); info('Start – erster Halt: ' + list[0].name); toast('🚁 Rundflug startet: ' + list.length + ' Orte – Maus ziehen zum Umsehen');
   }
   function startShip() {
     if (!T.rhine) T.rhine = rhinePath(); const P = T.rhine; if (!P) return toast('Hier gibt es keinen großen Fluss für eine Schiffstour');
@@ -61,9 +61,9 @@ export function createTours({ THREE, car, D, sights, pickVehicle, toast }) {
     let s0 = 0, bd = 1e9; for (let k = 0; k < P.pts.length; k++) { const d = Math.hypot(P.pts[k][0] - car.x, P.pts[k][1] - car.z); if (d < bd) { bd = d; s0 = P.cum[k]; } } if (P.len - s0 < 600) s0 = 0;
     pickVehicle('boat'); const p = at(P, s0); Object.assign(car, { x: p.x, z: p.z, h: p.h, y: 0, vy: 0, v: 6, pitch: 0, roll: 0 });
     Object.assign(T, { active: 'ship', path: P, s: s0, paused: false, shown: new Set(), hold: 0, cur: null });
-    document.documentElement.classList.add('touring'); info('Leinen los! ' + Math.round((P.len - s0) / 1000 * 10) / 10 + ' km auf dem Rhein'); toast('🚢 Schiffstour auf dem Rhein');
+    document.documentElement.classList.add('touring'); info('Leinen los! ' + Math.round((P.len - s0) / 1000 * 10) / 10 + ' km auf dem Rhein'); toast('🚢 Schiffstour auf dem Rhein – Maus ziehen zum Umsehen, Mausrad zoomt');
   }
-  function stop(msg) { if (!T.active) return; const was = T.active; T.active = null; card.hidden = true; document.documentElement.classList.remove('touring'); if (msg) toast(msg); if (was === 'ship') { car.v = 0; } }
+  function stop(msg) { if (!T.active) return; Object.assign(look, { yaw: 0, pitch: 0, zoom: 1 }); const was = T.active; T.active = null; card.hidden = true; document.documentElement.classList.remove('touring'); if (msg) toast(msg); if (was === 'ship') { car.v = 0; } }
   function next() { if (T.active === 'heli') { T.i++; T.phase = 'go'; if (T.i >= T.list.length) { stop('🏁 Rundflug beendet – alle Orte gesehen!'); return; } info('Weiter zu: ' + T.list[T.i].name); } else if (T.active === 'ship') { T.hold = 0; T.cur = null; info('Weiter geht die Fahrt'); } }
 
   /* ---------- Autopilot je Bild ---------- */
@@ -102,12 +102,24 @@ export function createTours({ THREE, car, D, sights, pickVehicle, toast }) {
     return true;
   }
   // Kamera während der Tour: beim Umkreisen auf den Ort schauen, beim Schiff seitlich mit Blick aufs Ufer
-  function cam() {
+  // Umsehen während der Tour: Maus/Finger ziehen dreht den Blick um Schiff bzw. Hubschrauber, Mausrad zoomt, Doppelklick setzt zurück
+  const look = { yaw: 0, pitch: 0, zoom: 1 }; let drag = null;
+  const onGl = (e) => e.target && (e.target.id === 'gl' || e.target.tagName === 'CANVAS');
+  addEventListener('pointerdown', (e) => { if (T.active && onGl(e)) drag = { x: e.clientX, y: e.clientY }; });
+  addEventListener('pointermove', (e) => { if (!drag || !T.active) return; look.yaw -= (e.clientX - drag.x) * 0.006; look.pitch = Math.max(-0.5, Math.min(0.9, look.pitch + (e.clientY - drag.y) * 0.004)); drag = { x: e.clientX, y: e.clientY }; });
+  addEventListener('pointerup', () => (drag = null)); addEventListener('pointercancel', () => (drag = null));
+  addEventListener('wheel', (e) => { if (T.active && onGl(e)) look.zoom = Math.max(0.35, Math.min(3, look.zoom * (1 + e.deltaY * 0.001))); }, { passive: true });
+  addEventListener('dblclick', (e) => { if (T.active && onGl(e)) Object.assign(look, { yaw: 0, pitch: 0, zoom: 1 }); });
+  function cam() { const c = cam0(); if (!c) return null; if (!look.yaw && !look.pitch && look.zoom === 1) return c;
+    const cx = car.x, cy = car.y, cz = car.z, rot = (v) => { const dx = v.x - cx, dz = v.z - cz, co = Math.cos(look.yaw), si = Math.sin(look.yaw); v.x = cx + dx * co + dz * si; v.z = cz - dx * si + dz * co; return v; };
+    const w = rot(c.want.clone()), a = rot(c.at.clone()); w.x = cx + (w.x - cx) * look.zoom; w.z = cz + (w.z - cz) * look.zoom; w.y = cy + (w.y - cy) * look.zoom + look.pitch * 25 * look.zoom; a.y -= look.pitch * 18;
+    return { want: w, at: a, k: Math.max(c.k, 4), look: true }; }
+  function cam0() {
     if (!T.active) return null;
     if (T.active === 'heli' && T.phase === 'orbit') { const g = T.list[T.i], dx = car.x - g.x, dz = car.z - g.z, l = Math.hypot(dx, dz) || 1; return { want: new THREE.Vector3(car.x + dx / l * 55, car.y + 22, car.z + dz / l * 55), at: new THREE.Vector3(g.x, 18, g.z), k: 1.2 }; }
     if (T.active === 'heli') return { want: new THREE.Vector3(car.x - Math.sin(car.h) * 30, car.y + 12, car.z - Math.cos(car.h) * 30), at: new THREE.Vector3(car.x + Math.sin(car.h) * 40, car.y - 15, car.z + Math.cos(car.h) * 40), k: 1.5 };
     if (T.cur) { const g = T.cur; return { want: new THREE.Vector3(car.x - Math.sin(car.h) * 26 + (car.x - g.x) * 0.06, 13, car.z - Math.cos(car.h) * 26 + (car.z - g.z) * 0.06), at: new THREE.Vector3(g.x, 12, g.z), k: 0.8 }; }
     return { want: new THREE.Vector3(car.x - Math.sin(car.h) * 30, 11, car.z - Math.cos(car.h) * 30), at: new THREE.Vector3(car.x + Math.sin(car.h) * 30, 2, car.z + Math.cos(car.h) * 30), k: 1.5 };
   }
-  return { T, startHeli, startShip, stop, step, cam, next, rhinePath };
+  return { T, startHeli, startShip, stop, step, cam, next, rhinePath, look };
 }

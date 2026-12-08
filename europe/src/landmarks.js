@@ -1,5 +1,7 @@
 // Detailmodelle einzelner Sehenswürdigkeiten nach Originalfotos (Wikimedia Commons), aus einfachen Grundkörpern gebaut.
 // Jan-Wellem-Reiterdenkmal (Marktplatz) und Radschlägerbrunnen (Burgplatz). Nachts angestrahlt über userData.glow (daynight.js).
+// LoD2-Bauwerke, die durch ein Detailmodell ersetzt werden: [x, z, Radius um den Grundriss-Mittelpunkt]
+export const REPLACE = { duesseldorf: [[-544.7, -283.0, 3]] };
 export function createLandmarks({ THREE, scene, sights, MATS, addSolid }) {
   const built = [];
   const M = (key, Kind, o, glow, emissive) => { let m = MATS.get(key); if (!m) { m = new Kind({ ...o, ...(emissive ? { emissive } : {}) }); if (glow) m.userData.glow = glow; MATS.set(key, m); } return m; };
@@ -136,10 +138,108 @@ export function createLandmarks({ THREE, scene, sights, MATS, addSolid }) {
     return g;
   }
 
+  /* ---------- Schlossturm (Burgplatz): runder Putzturm, rote Sandsteingesimse, Obergeschoss mit Bogenfenstern, Wetterfahne ---------- */
+  const CREAM = M('lm-cream', THREE.MeshLambertMaterial, { color: 0xefe6d2 }, 0.8, 0x8f7a58);
+  const SAND = M('lm-sand', THREE.MeshLambertMaterial, { color: 0xa4583c }, 0.6, 0x6a3420);
+  const WIN = M('lm-win', THREE.MeshLambertMaterial, { color: 0x2b3440 }, 1.4, 0xffb764);
+  const BRICK = M('lm-brick', THREE.MeshLambertMaterial, { color: 0x7d4f3d }, 0.7, 0x7a4a2c);
+  const QUOIN = M('lm-quoin', THREE.MeshLambertMaterial, { color: 0xcfc6b4 }, 0.75, 0x8a7656);
+  const SLATE = M('lm-slate', THREE.MeshLambertMaterial, { color: 0x4a4d55 }, 0.45, 0x3a3428);
+  const COPPER = M('lm-copper', THREE.MeshLambertMaterial, { color: 0x6fa58f }, 0.5, 0x2f5a4c);
+  function ring(K, mat, y, r, h, seg = 40) { return K.add(new THREE.CylinderGeometry(r, r, h, seg), mat, [0, y + h / 2, 0]); }
+  function schlossturm(x, z) {
+    const g = new THREE.Group(), K = kit(g), R = 6.8;
+    ring(K, CREAM, 0, R, 19.6);
+    for (const [y, h, d] of [[0, 0.9, 0.12], [7.6, 0.45, 0.18], [13.2, 0.4, 0.15], [19.2, 0.8, 0.3]]) ring(K, SAND, y, R + d, h);
+    // rechteckige Fenster mit Sandsteinrahmen in drei Ebenen
+    for (const [y, n, off] of [[4.2, 4, 0.4], [10.2, 5, 0.1], [15.6, 6, 0.3]]) for (let i = 0; i < n; i++) { const a = off + i / n * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a);
+      K.add(geoBox, SAND, [c * (R + 0.02), y, sn * (R + 0.02)], [0.12, 2.2, 1.35], [0, -a, 0]); K.add(geoBox, WIN, [c * (R + 0.08), y, sn * (R + 0.08)], [0.1, 1.8, 0.95], [0, -a, 0]); }
+    // Obergeschoss: 10 Bogenfenster zwischen rotbraunen Pilastern
+    const R2 = 6.3; ring(K, CREAM, 20.4, R2, 6.2, 30);
+    for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a), b = a + Math.PI / 10, cb = Math.cos(b), sb = Math.sin(b);
+      K.add(geoBox, WIN, [c * (R2 + 0.05), 23.1, sn * (R2 + 0.05)], [0.1, 3.2, 1.7], [0, -a, 0]);
+      K.add(new THREE.CylinderGeometry(0.85, 0.85, 0.1, 12, 1, false, 0, Math.PI), WIN, [c * (R2 + 0.05), 24.7, sn * (R2 + 0.05)], null, [Math.PI / 2, 0, -a + Math.PI / 2]);
+      K.add(geoBox, SAND, [cb * (R2 + 0.12), 23.5, sb * (R2 + 0.12)], [0.3, 6.2, 0.55], [0, -b, 0]); }
+    ring(K, SAND, 26.6, R2 + 0.35, 0.9, 30); ring(K, SAND, 27.5, R2 + 0.15, 0.3, 30);
+    K.add(new THREE.ConeGeometry(R2, 1.2, 30), SLATE, [0, 28.4, 0]);
+    // Wetterfahne mit Schiff (Düsseldorfer Schifffahrtmuseum im Turm)
+    K.limb(IRON, [0, 28.9, 0], [0, 31.6, 0], 0.05); K.box(IRON, -0.7, 30.3, -0.04, 0.7, 30.55, 0.04); K.box(IRON, -0.08, 30.55, -0.03, 0.08, 31.3, 0.03); K.add(new THREE.ConeGeometry(0.4, 0.6, 3), IRON, [0.1, 30.9, 0], [1, 0.9, 0.08]);
+    g.position.set(x, 0, z); scene.add(g);
+    const pts = []; for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; pts.push([x + Math.cos(a) * R, z + Math.sin(a) * R]); } addSolid && addSolid(pts);
+    return g;
+  }
+
+  /* ---------- Rathausturm (Altes Rathaus, Marktplatz): achteckiger Backsteinturm, Uhr, Zinnenkranz, Schiefer-Glockenhaube, Laterne, Fahnen ---------- */
+  const flags = [];
+  function flagTex(cols) { const c = document.createElement('canvas'); c.width = 64; c.height = 40; const x = c.getContext('2d'); cols.forEach((col, i) => { x.fillStyle = col; x.fillRect(0, i * 40 / cols.length, 64, 40 / cols.length + 1); }); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+  function rathausTurm(x, z, face) {
+    const g = new THREE.Group(), K = kit(g), r = 2.7, oct = (y, rr, h, mat) => K.add(new THREE.CylinderGeometry(rr, rr, h, 8), mat, [0, y + h / 2, 0], null, [0, Math.PI / 8, 0]);
+    oct(0, r, 22, BRICK); oct(0, r + 0.15, 1.2, QUOIN); oct(9.5, r + 0.08, 0.3, QUOIN); oct(15.5, r + 0.08, 0.3, QUOIN);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, rr = r / Math.cos(Math.PI / 8); for (let y = 1.2; y < 22; y += 1.1) K.add(geoBox, QUOIN, [Math.cos(a) * rr, y + 0.25, Math.sin(a) * rr], [0.42, 0.5, 0.42], [0, -a, 0]); }
+    // Fenster und Portal auf der Platzseite (+z)
+    const fz = r * Math.cos(Math.PI / 8) + 0.06;
+    for (const [y, h] of [[6.5, 2.0], [12.2, 2.0], [17.6, 1.6]]) { K.box(QUOIN, -0.62, y - h / 2 - 0.15, fz - 0.05, 0.62, y + h / 2 + 0.15, fz + 0.02); K.box(WIN, -0.45, y - h / 2, fz, 0.45, y + h / 2, fz + 0.05); }
+    K.box(QUOIN, -0.95, 0, fz - 0.05, 0.95, 3.4, fz + 0.04); K.box(M('lm-door', THREE.MeshLambertMaterial, { color: 0x1f5d8a }), -0.65, 0, fz, 0.65, 2.9, fz + 0.06);
+    // Zifferblatt
+    K.add(new THREE.CircleGeometry(0.95, 24), M('lm-dial', THREE.MeshLambertMaterial, { color: 0xf3efe2 }, 1.2, 0xfff0c8), [0, 20.2, fz + 0.08]);
+    K.add(new THREE.TorusGeometry(0.97, 0.08, 6, 24), GOLD, [0, 20.2, fz + 0.08]);
+    K.box(IRON, -0.04, 20.15, fz + 0.1, 0.04, 20.85, fz + 0.13); const hh = K.box(IRON, -0.05, 20.15, fz + 0.1, 0.05, 20.65, fz + 0.13); hh.rotation.z = -1.1; hh.position.set(0.2, 20.32, fz + 0.115);
+    // Zinnenkranz auf Konsolen
+    oct(22, r + 0.35, 0.5, QUOIN); for (let i = 0; i < 16; i++) { const a = (i + 0.5) / 16 * Math.PI * 2; K.add(geoBox, QUOIN, [Math.cos(a) * (r + 0.32), 22.85, Math.sin(a) * (r + 0.32)], [0.55, 0.7, 0.3], [0, -a + Math.PI / 2, 0]); }
+    // Glockenhaube (Schiefer), Laterne, Kuppel, Spitze mit goldener Wetterfahne
+    const bell = [[0, 0], [r + 0.2, 0], [r + 0.05, 0.6], [r - 0.6, 2.0], [r - 1.3, 3.2], [0.95, 4.2], [0.9, 4.6], [0, 4.6]].map(([a, b]) => new THREE.Vector2(a, b));
+    K.add(new THREE.LatheGeometry(bell, 8), SLATE, [0, 23.2, 0], null, [0, Math.PI / 8, 0]);
+    oct(27.8, 0.95, 1.9, SLATE); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + Math.PI / 8; K.add(geoBox, WIN, [Math.cos(a) * 0.9, 28.75, Math.sin(a) * 0.9], [0.1, 1.1, 0.45], [0, -a, 0]); }
+    K.add(new THREE.LatheGeometry([[0, 0], [1.15, 0], [0.9, 0.55], [0.35, 1.1], [0.12, 1.5], [0, 1.6]].map(([a, b]) => new THREE.Vector2(a, b)), 8), SLATE, [0, 29.7, 0], null, [0, Math.PI / 8, 0]);
+    K.limb(IRON, [0, 31.2, 0], [0, 33.6, 0], 0.05); K.ell(GOLD, [0, 32.2, 0], [0.16, 0.16, 0.16]); K.box(GOLD, -0.05, 32.9, -0.02, 0.75, 33.35, 0.02);
+    // zwei Fahnenstangen schräg aus dem Turm, mit wehenden Fahnen (Stadt rot-weiß, Land grün-weiß-rot)
+    for (const [sx, cols] of [[-1, ['#c8102e', '#ffffff']], [1, ['#008c45', '#ffffff', '#d8232a']]]) {
+      const a = [sx * (r - 0.2), 16.3, fz - 0.4], b = [sx * (r + 4.2), 19.6, fz + 0.6]; K.limb(IRON, a, b, 0.05);
+      const geo = new THREE.PlaneGeometry(2.4, 1.5, 10, 4), fl = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: flagTex(cols), side: THREE.DoubleSide }));
+      fl.position.set(b[0] - sx * 1.25, b[1] - 0.8, b[2]); fl.rotation.y = Math.PI / 2 * 0; g.add(fl); flags.push({ geo, base: geo.attributes.position.array.slice(), ph: sx });
+    }
+    g.position.set(x, 0, z); g.rotation.y = face; scene.add(g); return g;
+  }
+
+  /* ---------- Tritonenbrunnen (Kö-Graben): Felsen, Triton mit Fisch, Wasserbogen in den Graben ---------- */
+  const ROCK = M('lm-rock', THREE.MeshLambertMaterial, { color: 0x6f6a60, flatShading: true }, 0.4, 0x3a3428);
+  const STATUE = M('lm-statue', THREE.MeshLambertMaterial, { color: 0x86857c }, 0.6, 0x5a5546);
+  const JET = M('lm-jet', THREE.MeshLambertMaterial, { color: 0xe8f4ff, transparent: true, opacity: 0.75, depthWrite: false }, 0.6, 0x9fc8ff);
+  let spray = null;
+  function triton(x, z, face) {
+    const g = new THREE.Group(), K = kit(g); let sd = 3; const rr = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 16; i++) { const a = rr() * Math.PI * 2, d = 0.8 + rr() * 2.2, s = 0.3 + rr() * 0.45; K.add(new THREE.DodecahedronGeometry(1, 0), ROCK, [Math.cos(a) * d, s * 0.5, Math.sin(a) * d - 1.2], [s * 1.2, s, s], [rr() * 3, rr() * 3, 0]); }
+    K.add(new THREE.DodecahedronGeometry(1, 0), ROCK, [0.1, 0.75, -1.3], [1.4, 1.0, 1.1]);
+    // Triton: Oberkörper, Kopf mit Bart, Arme um den Fisch, Fischschwanz
+    K.limb(STATUE, [0.2, 1.9, -1.0], [0.0, 3.1, -0.9], 0.45, 0.4); K.ell(STATUE, [0.0, 3.0, -0.9], [0.62, 0.3, 0.38]); K.ell(STATUE, [0.0, 3.45, -0.85], [0.24, 0.27, 0.24]); K.ell(STATUE, [0.0, 3.28, -0.66], [0.17, 0.2, 0.12]);
+    K.limb(STATUE, [0.32, 2.9, -0.8], [0.6, 2.35, -0.2], 0.12, 0.1); K.limb(STATUE, [-0.32, 2.9, -0.8], [-0.4, 2.3, -0.1], 0.12, 0.1);
+    K.limb(STATUE, [0.2, 1.9, -1.0], [0.9, 1.3, -2.2], 0.33, 0.2); K.limb(STATUE, [0.9, 1.3, -2.2], [1.6, 2.4, -3.0], 0.2, 0.08); K.add(new THREE.ConeGeometry(0.4, 0.7, 4), STATUE, [1.75, 2.7, -3.05], [1, 1, 0.25], [0, 0, -0.5]);
+    // großer Fisch, Schwanz hoch eingerollt, Maul speit Richtung Graben
+    K.ell(STATUE, [0.1, 1.95, 0.3], [0.5, 0.45, 1.0], [-0.25, 0, 0]); K.limb(STATUE, [0.1, 2.1, -0.4], [-0.4, 3.4, -1.6], 0.35, 0.16); K.limb(STATUE, [-0.4, 3.4, -1.6], [-0.2, 4.5, -1.2], 0.16, 0.08); K.add(new THREE.ConeGeometry(0.45, 0.8, 4), STATUE, [-0.18, 4.75, -1.1], [1, 1, 0.25], [0.3, 0, 0.2]);
+    K.ell(STATUE, [0.1, 1.75, 1.15], [0.36, 0.32, 0.3]);
+    // Wasserbogen und Sprühnebel
+    const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(0.1, 1.75, 1.35), new THREE.Vector3(0.1, 3.8, 6.5), new THREE.Vector3(0.1, 0.05, 11.5));
+    K.add(new THREE.TubeGeometry(curve, 24, 0.13, 6), JET, [0, 0, 0]).castShadow = false;
+    const sp = [], N = 260; for (let i = 0; i < N; i++) { const t = 0.15 + rr() * 0.85, p = curve.getPoint(t); sp.push(p.x + (rr() - 0.5) * 0.9 * t, p.y + (rr() - 0.5) * 0.5, p.z + (rr() - 0.5) * 0.9 * t); }
+    for (let i = 0; i < 80; i++) { const a = rr() * Math.PI * 2, d = rr() * 1.6; sp.push(0.1 + Math.cos(a) * d, 0.1 + rr() * 0.7, 11.5 + Math.sin(a) * d); }
+    const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
+    spray = new THREE.Points(sg, M('lm-spray', THREE.PointsMaterial, { color: 0xffffff, size: 0.16, transparent: true, opacity: 0.7, depthWrite: false })); g.add(spray);
+    K.add(new THREE.CircleGeometry(1.7, 16), M('lm-foam', THREE.MeshBasicMaterial, { color: 0xeaf3ff, transparent: true, opacity: 0.55, depthWrite: false }), [0.1, 0.09, 11.5], null, [-Math.PI / 2, 0, 0]);
+    g.position.set(x, 0, z); g.rotation.y = face; scene.add(g); return g;
+  }
+
+  function update(t) {
+    for (const f of flags) { const p = f.geo.attributes.position.array, b = f.base; for (let i = 0; i < p.length; i += 3) { const u = (b[i] + 1.2) / 2.4; p[i + 2] = b[i + 2] + Math.sin(t * 3.2 + b[i] * 2.4 + f.ph) * 0.22 * u; } f.geo.attributes.position.needsUpdate = true; }
+    if (spray) spray.rotation.z = Math.sin(t * 7) * 0.004;
+  }
+
   const find = (re) => sights.find((g) => re.test(g.name));
   const jw = find(/Jan-Wellem/), rh = find(/Rathaus/);
   // genaue Lage aus dem LoD2-Bauwerk des Denkmals (Sockel + Figur), Pferd blickt nach Osten parallel zur Rathausfront
   if (jw) { const sn = Math.hypot(jw.x + 484.7, jw.z + 110) < 15 ? [-484.7, -110, 0] : [jw.x, jw.z, rh ? Math.atan2(-(jw.z - rh.z), jw.x - rh.x) : 0]; built.push(['Jan-Wellem-Reiterdenkmal', janWellem(sn[0], sn[1], sn[2])]); }
   const rb = find(/Radschläger/); if (rb) built.push(['Radschlägerbrunnen', radschlaeger(rb.x, rb.z, 0)]);
-  return { built };
+  const bp = find(/Schlossturm/); if (bp && Math.hypot(bp.x + 544.7, bp.z + 283) < 200) built.push(['Schlossturm', schlossturm(-544.7, -283.0)]);
+  if (rh && Math.hypot(rh.x + 491.7, rh.z + 137.6) < 100) built.push(['Rathausturm', rathausTurm(-491.7, -137.4, 0.15)]);
+  const tb = find(/Tritonenbrunnen/); if (tb) built.push(['Tritonenbrunnen', triton(tb.x, tb.z, 0)]);
+  return { built, update };
 }

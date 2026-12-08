@@ -15,7 +15,7 @@ try {
   await p.setViewport({ width: 1280, height: 720 }); await p.goto(base + '?test&time=22.5&city=' + (process.env.CITY || 'duesseldorf'), { waitUntil: 'domcontentloaded', timeout: 120000 });
   await p.waitForFunction(() => window.__eu && !document.getElementById('boot'), { timeout: 120000 });
   const w = (ms) => new Promise((r) => setTimeout(r, ms)), ev = (f, a) => p.evaluate(f, a);
-  if ((process.env.CITY || 'duesseldorf') === 'duesseldorf') ok('Detailmodelle Jan Wellem + Radschlägerbrunnen', await ev(() => window.__eu.landmarks().length === 2), await ev(() => window.__eu.landmarks()));
+  if ((process.env.CITY || 'duesseldorf') === 'duesseldorf') ok('5 Detailmodelle (Jan Wellem, Radschläger, Schlossturm, Rathausturm, Triton)', await ev(() => window.__eu.landmarks().length === 5), await ev(() => window.__eu.landmarks()));
   ok('Nacht aktiv (time=22.5)', await ev(() => window.__eu.dn.st.night > 0.8));
   await p.screenshot({ path: path.join(out, 't-0-nacht.png') });
   await ev(() => window.__eu.tours.startHeli()); await w(1500);
@@ -33,6 +33,12 @@ try {
     ok('Boot fährt', await ev((a) => Math.hypot(window.__eu.car.x - a[0], window.__eu.car.z - a[1]) > 20, a));
     ok('Rheinpfad lang genug', await ev(() => window.__eu.tours.T.rhine && window.__eu.tours.T.rhine.len > 1500), await ev(() => window.__eu.tours.T.rhine && window.__eu.tours.T.rhine.len));
     await w(3000); await p.screenshot({ path: path.join(out, 't-2-schiff.png') });
+    const c0 = await ev(() => { const c = window.__eu.tours.cam(); return [c.want.x - window.__eu.car.x, c.want.z - window.__eu.car.z]; });
+    await p.mouse.move(640, 400); await p.mouse.down(); await p.mouse.move(900, 380, { steps: 8 }); await p.mouse.up(); await w(1500);
+    const c1 = await ev(() => { const c = window.__eu.tours.cam(); return [c.want.x - window.__eu.car.x, c.want.z - window.__eu.car.z]; });
+    ok('Umsehen mit der Maus auf dem Schiff', Math.abs(Math.atan2(c1[0], c1[1]) - Math.atan2(c0[0], c0[1])) > 0.5, [c0, c1]);
+    ok('Tour läuft beim Umsehen weiter', await ev(() => window.__eu.tours.T.active === 'ship'));
+    await p.screenshot({ path: path.join(out, 't-3-schiff-umsehen.png') });
     await ev(() => window.__eu.tours.stop()); await w(400); ok('nach Tour wieder Auto', await ev(() => window.__eu.vehicle() !== 'boat'), await ev(() => window.__eu.vehicle()));
   }
   ok('keine Konsolenfehler', errors.length === 0, errors.slice(0, 3));
