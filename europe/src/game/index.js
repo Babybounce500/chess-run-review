@@ -48,6 +48,7 @@ export async function createGame(ctx) {
   #rf-top b{background:#c9a227;color:#1b1608;padding:5px 9px;border-radius:9px;letter-spacing:.06em}
   #rf-obj{background:rgba(20,22,34,.85);border-left:4px solid #c9a227;padding:7px 10px;border-radius:9px;max-width:340px;line-height:1.35}#rf-obj:empty{display:none}
   #rf-obj em{color:#ffd76a;font-style:normal}
+  @media (max-width:700px){#rf-hud{top:228px;left:10px}#rf-obj{max-width:calc(100vw - 84px)}}
   #rf-funk{position:fixed;left:50%;bottom:118px;transform:translateX(-50%);z-index:40;display:flex;gap:10px;align-items:flex-start;background:rgba(18,20,30,.9);color:#fff;border-radius:14px;padding:10px 14px;max-width:min(620px,92vw);font:15px system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.35);border-top:3px solid var(--c,#c9a227)}
   #rf-funk i{font-style:normal;font-size:28px;line-height:1}#rf-funk b{display:block;font-size:12px;color:var(--c,#c9a227);letter-spacing:.04em;text-transform:uppercase}#rf-funk p{margin:2px 0 0}
   #rf-funk small{display:block;margin-top:6px;color:#ffd76a;font-weight:700}

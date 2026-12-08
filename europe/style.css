@@ -90,3 +90,5 @@ html.clean #garbtn{display:none}
 html.touring #help{display:none}
 html.clean #timebtn,html.clean #tourcard{display:none}
 @media (max-width:700px){#timebtn{top:150px;padding:6px 10px;font-size:.85rem}#tourimg img{width:90px;height:90px}}
+/* Handy: Stadtleiste als kompakte, wischbare Zeile ganz oben, Anzeigen darunter (überdeckte vorher Straße und Tempo) */
+@media (max-width:700px){#cities{left:8px;right:8px;top:6px;transform:none;overflow-x:auto;scrollbar-width:none;gap:4px}#cities::-webkit-scrollbar{display:none}#cities a{flex:none;white-space:nowrap;font-size:.74rem;padding:4px 9px;border-radius:10px}#hud{top:42px}#street{font-size:.95rem;padding:4px 10px;max-width:58vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#navbtn{top:88px}#garbtn{top:134px}#timebtn{top:180px}#minimap{top:96px}}
