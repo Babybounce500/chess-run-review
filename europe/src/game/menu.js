@@ -21,7 +21,7 @@ const CSS = `
 #rfm .head{display:flex;align-items:center;justify-content:space-between;gap:10px}
 #rfm .body{display:flex;flex-direction:column;gap:8px}#rfm .body h3{margin:8px 0 0;font-size:1rem;color:#ffc83a}
 #rfm-pause{position:fixed;right:16px;top:268px;z-index:35;width:44px;height:44px;border-radius:50%;border:1.5px solid rgba(255,214,120,.5);background:rgba(34,26,14,.85);color:#ffc83a;font:700 18px system-ui;cursor:pointer}
-@media (max-width:700px){#rfm-pause{top:226px;right:12px}}
+@media (max-width:700px),(max-height:500px){#rfm-pause{top:226px;right:12px}}@media (max-height:500px){#rfm-pause{top:196px;right:12px}}#rfm .card{box-sizing:border-box;max-height:100%;min-height:0;overflow:auto}#rfm .card>*{flex-shrink:0}
 #rfm .row{display:flex;justify-content:space-between;gap:10px;padding:8px 12px;border-radius:12px;background:rgba(255,255,255,.05)}#rfm .row.done{opacity:.6}#rfm .rfm-guide{border:0;border-radius:8px;padding:3px 9px;background:#c9a227;color:#1b1608;font:700 12px system-ui;cursor:pointer}
 #rfm .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center}#rfm .stats b{display:block;font-size:1.3rem;color:#ffc83a}
 `;

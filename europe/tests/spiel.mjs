@@ -67,6 +67,7 @@ try {
   // Funkfahrt komplett: Angebot, Navi-Wahl, Fahrgast wartet, einsteigen, Ziel, bezahlen, Fahrgast geht
   await ev(() => window.__eu.game.toCar()); await w(300);
   const euro0 = (await G()).euro;
+  await ev(() => window.__eu.game.forceKind('taxi'));
   const of = await ev(() => { const o = window.__eu.game.forceOffer(); return o && { from: o.from.label, to: o.to.label }; });
   ok('Funkauftrag mit echten Straßen', of && / Ecke /.test(of.from), of);
   await ev(() => { window.__eu.game.acceptOffer(); }); await w(400); await ev(() => window.__eu.game.quizPick(0)); await w(800);
@@ -81,6 +82,7 @@ try {
   await p.screenshot({ path: path.join(out, '4-fahrgast-aus.png') });
   // Abbrechen über das Pausemenü
   await ev(() => { window.__eu.game.forceOffer(); window.__eu.game.acceptOffer(); }); await w(400); await ev(() => window.__eu.game.quizPick(1)); await w(600);
+  await ev(() => window.__eu.game.forceKind(null));
   await p.keyboard.press('Escape'); await w(300);
   ok('Pausemenü bietet Abbrechen', await ev(() => !!document.getElementById('rfm-cancel')));
   await p.click('#rfm-cancel'); await w(1200);
@@ -120,12 +122,96 @@ try {
   const m3 = await ev(() => window.__eu.game.S.done.includes('m3-rallye'));
   ok('Mission 3 geschafft, zwei Etappen zu Fuß', m3 && footLegs >= 2, { m3, footLegs });
   await p.screenshot({ path: path.join(out, '6-rallye.png') });
+
+  // Antworten im Dialog lesbar (dunkle Schrift auf hellem Grund)
+  await ev(() => window.__eu.game.toCar()); await w(300);
+  await ev(() => { window.__eu.game.forceKind('kurier'); window.__eu.game.forceOffer(); window.__eu.game.acceptOffer(); }); await w(400);
+  const col = await ev(() => { const b = document.querySelector('#rf-card .opts button'); return b && getComputedStyle(b).color; });
+  ok('Antworten im Dialog lesbar', col === 'rgb(34, 28, 20)', col);
+  await p.screenshot({ path: path.join(out, '7-antworten.png') });
+  await ev(() => window.__eu.game.quizPick(0)); await w(600);
+  // Funkjob-Arten: Kurier (Paket statt Fahrgast), Eilfahrt, Stadtrundfahrt (Fotostopp)
+  const tpCar = async () => { const g = await ev(() => window.__eu.game.goalAt()); if (g) await ev(([x, z]) => { const c = window.__eu.car; c.x = x; c.z = z; c.v = 0; }, g); return g; };
+  ok('Kurier: Paket statt Fahrgast', !(await ev(() => window.__eu.game.pax())) && (await G()).job);
+  for (let i = 0; i < 6 && (await G()).job; i++) { await tpCar(); await w(1400); }
+  for (const k of ['eil', 'rund']) {
+    await ev((k) => { window.__eu.game.forceKind(k); window.__eu.game.forceOffer(); window.__eu.game.acceptOffer(); }, k); await w(400); await ev(() => window.__eu.game.quizPick(0)); await w(600);
+    for (let i = 0; i < 8 && (await G()).job; i++) { await tpCar(); await w(1400); }
+  }
+  await ev(() => window.__eu.game.forceKind(null));
+  const bk = await ev(() => window.__eu.game.S.byKind || {});
+  ok('Kurier, Eilfahrt und Stadtrundfahrt abgeschlossen', bk.kurier >= 1 && bk.eil >= 1 && bk.rund >= 1, bk);
+
+  // Nebenaufträge
+  const sd = await ev(() => window.__eu.game.sides().map((q) => q.id + ':' + (q.open ? 'offen' : 'zu')));
+  ok('Nebenaufträge freigeschaltet', sd.length === 4 && sd.every((x) => x.endsWith('offen')), sd);
+  const stepType = () => ev(() => { const g = window.__eu.game, st = g.state(); return st.mission && g.MISSIONS[st.mission] ? g.MISSIONS[st.mission].steps[st.step] : null; });
+  async function play(id, answers = []) {
+    const n = { gotos: 0, quiz: 0, follow: 0 };
+    for (let i = 0; i < 320; i++) {
+      const st = await G(); if (st.mission !== id) break;
+      const c = await ev(() => { const c = window.__eu.game.card(); return c ? (c.pick ? 'quiz' : 'card') : null; });
+      if (c === 'quiz') { n.quiz++; await ev((a) => { const b = [...document.querySelectorAll('#rf-card .opts button')], i = b.findIndex((x) => a && x.textContent.includes(a)); window.__eu.game.quizPick(Math.max(0, i)); }, answers.shift() || ''); await w(300); continue; }
+      if (c === 'card') { await ev(() => window.__eu.game.next()); await w(250); continue; }
+      const tl = await ev(() => window.__eu.game.tail());
+      if (tl) { n.follow++; await ev(([x, z]) => { const c = window.__eu.car; c.x = x + 18; c.z = z; c.v = 0; }, tl); await w(800); continue; }
+      const sp = await stepType(); if (!sp) { await w(400); continue; }
+      if (sp.type === 'mode') { if ((sp.want === 'foot') !== st.onFoot) { await ev(() => { window.__eu.car.v = 0; }); await p.keyboard.press('KeyE'); } await w(600); continue; }
+      if (sp.type === 'goto') {
+        if (!sp.foot && st.onFoot) { await ev(() => window.__eu.game.toCar()); await w(400); continue; }
+        const g = await ev(() => window.__eu.game.goalAt());
+        if (g) { n.gotos++; await ev(async ([gx, gz]) => { const G = window.__eu.game, foot = G.onFoot(), o = foot ? G.walkerP() : window.__eu.car, x0 = o.x, z0 = o.z; for (let k = 1; k <= 5; k++) { const t = k / 6; o.x = x0 + (gx - x0) * t; o.z = z0 + (gz - z0) * t; if (!foot) window.__eu.car.v = 4; await new Promise((r) => setTimeout(r, 350)); } o.x = gx; o.z = gz; if (!foot) window.__eu.car.v = 0; }, g); }
+      }
+      await w(900);
+    }
+    return { ...n, done: await ev((id) => window.__eu.game.S.done.includes(id), id) };
+  }
+  // Kalle: zu Fuß ansprechen, Auftrag annehmen, Fass mit Tempolimit
+  const ka = (await ev(() => window.__eu.game.sides().find((q) => q.id === 'n-kalle').at));
+  await ev(([x, z]) => { const c = window.__eu.car; c.x = x; c.z = z; c.v = 0; }, ka); await w(2500);
+  await ev(() => { window.__eu.game.context(); }); await w(500);
+  const kp = await ev(() => window.__eu.game.npcPos('kalle'));
+  if (kp) await ev(([x, z]) => { const P = window.__eu.game.walkerP(); P.x = x + 1.2; P.z = z; }, kp); await w(1200);
+  ok('Kalle zeigt ❗ Auftrag', await ev(() => /Auftrag/.test(document.getElementById('rf-hint').textContent)), await ev(() => document.getElementById('rf-hint').textContent));
+  await ev(() => { window.__eu.game.context(); }); await w(500);
+  ok('Nebenauftrag wird angeboten', await ev(() => /Nebenauftrag/.test((document.getElementById('rf-card') || {}).textContent || '')));
+  await p.keyboard.press('Digit1'); await w(600);
+  ok('Fass mit Gefühl startet', (await G()).mission === 'n-kalle');
+  const r1 = await play('n-kalle'); ok('Fass mit Gefühl geschafft', r1.done, r1);
+  // Kirchhoff: zu Fuß drei Stationen, zwei Fragen mit festen Antworten
+  await ev(() => { window.__eu.game.runMission(window.__eu.game.MISSIONS['n-kirchhoff']); }); await w(500);
+  const r2 = await play('n-kirchhoff', ['St. Andreas', 'Jan Wellem']); ok('Fußnoten zu Fuß geschafft', r2.done && r2.quiz === 2, r2);
+  // Wanda: ohne Navi
+  await ev(() => window.__eu.game.toCar()); await w(300);
+  await ev(() => { window.__eu.game.runMission(window.__eu.game.MISSIONS['n-wanda']); }); await w(500);
+  const r3 = await play('n-wanda'); ok('Vergessene Tasche geschafft', r3.done, r3);
+  // Jojo: abends, Verfolgung des dunklen Wagens
+  await ev(() => window.__eu.dn.set(21, false));
+  await ev(() => { window.__eu.game.runMission(window.__eu.game.MISSIONS['n-jojo']); }); await w(500);
+  const r4 = await play('n-jojo'); ok('Verfolgung geschafft', r4.done && r4.follow > 3, r4);
+  await p.screenshot({ path: path.join(out, '8-verfolgung.png') });
+  // Aufgaben-Panel zeigt Nebenaufträge
+  await p.keyboard.press('Escape'); await w(300); await ev(() => [...document.querySelectorAll('#rfm button')].find((b) => /Aufträge/.test(b.textContent)).click()); await w(300);
+  ok('Panel listet Nebenaufträge', await ev(() => /Nebenaufträge/.test(document.getElementById('rfm').textContent) && /Die Zwillinge/.test(document.getElementById('rfm').textContent)));
+  await p.screenshot({ path: path.join(out, '9-auftraege.png') });
+  await p.keyboard.press('Escape'); await w(200); await p.keyboard.press('Escape'); await w(300);
+  await ev(() => window.__eu.dn.set(12, false));
   // Nacht: Verkehr fährt mit Licht
   await ev(() => window.__eu.dn.set(22.5, false)); await w(1500);
   const ls = await ev(() => window.__eu.life.stats());
   ok('Verkehr nachts mit Licht', ls.night && ls.lights > 10, ls);
   await p.screenshot({ path: path.join(out, '5-nacht-verkehr.png') });
   await ev(() => window.__eu.dn.set(12, false));
+  // Stadtplan: Radar anklicken öffnet die ganze Karte, Esc schließt (ohne Pausemenü)
+  const mmr = await ev(() => { const r = document.getElementById('minimap').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+  await p.mouse.click(mmr[0], mmr[1]); await w(500);
+  ok('Radar öffnet den Stadtplan', await ev(() => window.__eu.navi ? window.__eu.navi.cityMap.isOpen() : !document.getElementById('citymap').hidden));
+  await p.mouse.move(640, 400); await p.mouse.wheel({ deltaY: 400 }); await w(300);
+  await p.screenshot({ path: path.join(out, '10-stadtplan.png') });
+  await p.keyboard.press('Escape'); await w(300);
+  ok('Esc schließt den Stadtplan, kein Pausemenü', await ev(() => document.getElementById('citymap').hidden && window.__eu.menu.screen() === 'play'));
+  await p.keyboard.press('KeyM'); await w(300); const mo = await ev(() => !document.getElementById('citymap').hidden); await p.keyboard.press('KeyM'); await w(300);
+  ok('M öffnet und schließt den Stadtplan', mo && (await ev(() => document.getElementById('citymap').hidden)));
   // Kladde
   ok('Kladde füllt sich', (await G()).kladde >= 1);
   // Garage mit Neon-Bay-Autos

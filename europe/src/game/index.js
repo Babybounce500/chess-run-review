@@ -49,7 +49,7 @@ export async function createGame(ctx) {
   #rf-top b{background:#c9a227;color:#1b1608;padding:5px 9px;border-radius:9px;letter-spacing:.06em}
   #rf-obj{background:rgba(20,22,34,.85);border-left:4px solid #c9a227;padding:7px 10px;border-radius:9px;max-width:340px;line-height:1.35}#rf-obj:empty{display:none}
   #rf-obj em{color:#ffd76a;font-style:normal}
-  @media (max-width:700px){#rf-hud{top:228px;left:10px}#rf-obj{max-width:calc(100vw - 84px)}}
+  @media (max-width:700px){#rf-hud{top:228px;left:10px;max-width:calc(100vw - 76px)}#rf-obj{max-width:calc(100vw - 84px)}}
   #rf-funk{position:fixed;left:50%;bottom:118px;transform:translateX(-50%);z-index:40;display:flex;gap:10px;align-items:flex-start;background:rgba(18,20,30,.9);color:#fff;border-radius:14px;padding:10px 14px;max-width:min(620px,92vw);font:15px system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.35);border-top:3px solid var(--c,#c9a227)}
   #rf-funk i{font-style:normal;font-size:28px;line-height:1}#rf-funk b{display:block;font-size:12px;color:var(--c,#c9a227);letter-spacing:.04em;text-transform:uppercase}#rf-funk p{margin:2px 0 0}
   #rf-funk small{display:block;margin-top:6px;color:#ffd76a;font-weight:700}
@@ -65,8 +65,14 @@ export async function createGame(ctx) {
   #rf-kl{position:fixed;inset:0;z-index:70;background:rgba(14,14,20,.92);display:flex;gap:18px;align-items:center;justify-content:center;color:#f3ead6;font:14px system-ui}
   #rf-kl canvas{background:#1d1c22;border-radius:12px;max-height:88vh;max-width:62vw}#rf-kl aside{max-width:300px}#rf-kl h3{margin:0 0 6px;font-size:22px;color:#e8c35a}#rf-kl li{margin:2px 0}
   #rf-act{position:fixed;right:16px;bottom:170px;z-index:36;width:74px;height:74px;border-radius:50%;border:0;background:#c9a227;color:#1b1608;font:800 15px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.4)}
-  html:not(.touch) #rf-act{display:none}
+  @media not (pointer:coarse){#rf-act{display:none}}
   html.rf-nonavi #navbtn,html.rf-nonavi #navcard{display:none!important}
+  @media (max-width:700px){#rf-kl{flex-direction:column;justify-content:flex-start;overflow:auto;padding:12px;gap:10px}#rf-kl canvas{max-width:92vw;max-height:40vh}#rf-kl aside{max-width:92vw;font-size:13px}#rf-kl aside ul{columns:2;margin:4px 0;padding-left:18px}#rf-kl aside p{margin:6px 0}}
+  /* Querformat am Handy: Spielanzeige oben mittig, E-Knopf neben den Fahrknöpfen, Dialoge kompakt */
+  @media (max-height:500px){#rf-hud{top:40px;left:50%;transform:translateX(-50%);max-width:46vw;align-items:center}#rf-top{justify-content:center}#rf-top span,#rf-top b{padding:3px 7px;font-size:12px}#rf-obj{padding:5px 8px;font-size:12px;max-width:46vw}
+    #rf-act{right:150px;bottom:20px;width:62px;height:62px}#rf-hint{bottom:96px}#rf-funk{bottom:auto;top:130px;font-size:13px;padding:7px 10px}#rf-funk i{font-size:22px}
+    #rf-card{padding-bottom:2vh}#rf-card>div{max-height:94vh;overflow:auto;padding:10px 14px}#rf-card canvas.pt{width:56px;height:56px}#rf-card p{font-size:14px;margin:4px 0 6px}#rf-card .opts{gap:6px}#rf-card .opts button{padding:8px 10px;font-size:13px;min-height:42px}
+    #rf-kl{flex-direction:row;padding:8px}#rf-kl canvas{max-height:90vh;max-width:50vw}#rf-kl aside{font-size:12px;max-height:90vh;overflow:auto}}
   `; document.head.append(css);
   const ui = document.createElement('div'); ui.innerHTML = `<div id="rf-hud"><div id="rf-top"><b>📻 RHEINFUNK</b><span id="rf-euro"></span><span id="rf-kladde" title="Kladde (J)"></span><span id="rf-stamps" title="Stadtgedächtnis"></span></div><div id="rf-obj"></div></div>
   <div id="rf-funk" hidden><i></i><div><b></b><p></p><small hidden></small></div></div><div id="rf-hint"></div><div id="rf-stam" hidden><i></i></div><button id="rf-act">E</button>`;
@@ -307,7 +313,7 @@ export async function createGame(ctx) {
     return { kind, via: via && { x: via.x, z: via.z, label: via.name }, from: { x: st.x, z: st.z, label: st.n[0] + ' Ecke ' + st.n[1] }, to: gl, p: pr, t: now() };
   }
   async function runJob(o, noNavi) {
-    job = { ...o, noNavi, newStreets: 0 };
+    const J = job = { ...o, noNavi, newStreets: 0 };
     const pick1 = { type: 'goto', target: { xz: [o.from.x, o.from.z], label: o.from.label }, r: 22, stop: true, obj: 'Abholen: ' + o.from.label };
     M = { def: { id: 'job', title: 'Funkfahrt', rules: { navi: noNavi ? 'off' : 'on' } }, vars: {}, step: 0 }; M.def.steps = [pick1];
     document.documentElement.classList.toggle('rf-nonavi', noNavi);
@@ -323,7 +329,8 @@ export async function createGame(ctx) {
     const R = navi.route(car.x, car.z, o.to.x, o.to.z), L = R ? R.len : Math.hypot(o.to.x - car.x, o.to.z - car.z) * 1.3, limit = Math.round(o.kind === 'eil' ? L / 12 + 20 : L / 9 + 40), t0 = now();
     const drop = { type: 'goto', target: { xz: [o.to.x, o.to.z], label: o.to.label }, r: 35, stop: true, limit, obj: (o.kind === 'kurier' ? 'Paket zur ' : o.kind === 'eil' ? 'Eilig zur ' : 'Fahrgast zur ') + o.to.label };
     M.def.steps = [drop]; await doGoto(drop); if (aborted) return quit(); if (o.kind !== 'kurier') paxDrop(look);
-    const t = now() - t0, onTime = t <= limit, base = 6 + L / 1000 * 2.4, pay = Math.round(base * K.mult * (noNavi ? 1.5 : 1) * (onTime ? 1.15 : o.kind === 'eil' ? 0.4 : 0.8) + job.newStreets * 0.5);
+    if (job !== J) return;
+    const t = now() - t0, onTime = t <= limit, base = 6 + L / 1000 * 2.4, pay = Math.round(base * K.mult * (noNavi ? 1.5 : 1) * (onTime ? 1.15 : o.kind === 'eil' ? 0.4 : 0.8) + J.newStreets * 0.5);
     const bye = o.kind === 'kurier' ? [] : o.kind === 'eil' ? [{ who: 'fahrgast', name: o.p.name, t: onTime ? 'Geschafft! Sie sind ein Held!' : 'Zu spät … aber danke trotzdem.' }] : o.kind === 'rund' ? [{ who: 'fahrgast', name: 'Tourist', t: 'Beste Stadtführung ever! Fünf Sterne!' }] : [{ who: 'fahrgast', name: o.p.name, t: o.p.bye }];
     funk([...bye, { who: 'trude', t: (o.kind === 'kurier' ? 'Paket zugestellt. ' : '') + (onTime ? 'Sauber, Jung. ' : o.kind === 'eil' ? 'Eilfahrt verpasst, dat gibt nur ein Trostgeld. ' : 'Bisschen lahm, aber angekommen. ') + pay + ' € auf die Kladde.' }]);
     S.byKind = S.byKind || {}; S.byKind[o.kind || 'taxi'] = (S.byKind[o.kind || 'taxi'] || 0) + 1;
@@ -335,7 +342,7 @@ export async function createGame(ctx) {
     if ((offerT -= dt) > 0) return; offerT = 35 + Math.random() * 25; offer = makeOffer(); if (!offer) return;
     const KK = JOB_KINDS[offer.kind]; funkQ.unshift({ who: 'trude', t: KK.icon + ' ' + fill(pick(KK.calls || FUNK_CALLS), { start: offer.from.label, ziel: offer.to.label, via: offer.via ? offer.via.label : '' }), prompt: 'F: annehmen' }); funkCur = null;
   }
-  async function acceptOffer() { const o = offer; offer = null; funkCur = null; $('rf-funk').hidden = true; const KK = JOB_KINDS[o.kind || 'taxi'], i = await choice(KK.icon + ' ' + KK.name + ': <b>' + o.from.label + '</b> → ' + (o.via ? '<b>' + o.via.label + '</b> → ' : '') + '<b>' + o.to.label + '</b>' + (o.kind === 'eil' ? ' · <b>knappe Zeit, doppeltes Geld</b>' : '') + '. Wie fährst du?', ['Mit Navi (×1,0)', 'Ohne Navi – Ortskunde (×1,5)']); runJob(o, i === 1); }
+  async function acceptOffer() { if (job || M) { offer = null; return; } const o = offer; offer = null; funkCur = null; $('rf-funk').hidden = true; const KK = JOB_KINDS[o.kind || 'taxi'], i = await choice(KK.icon + ' ' + KK.name + ': <b>' + o.from.label + '</b> → ' + (o.via ? '<b>' + o.via.label + '</b> → ' : '') + '<b>' + o.to.label + '</b>' + (o.kind === 'eil' ? ' · <b>knappe Zeit, doppeltes Geld</b>' : '') + '. Wie fährst du?', ['Mit Navi (×1,0)', 'Ohne Navi – Ortskunde (×1,5)']); runJob(o, i === 1); }
 
   /* ---------- Story-Ablauf ---------- */
   const ZENTRALE = () => resolve({ corner: ['Bilker Allee', 'Friedrichstraße'] });

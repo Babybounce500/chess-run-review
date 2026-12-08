@@ -1,13 +1,15 @@
 // Touren: Rundflug im Hubschrauber über alle Sehenswürdigkeiten und Schiffstour auf dem Rhein.
 // Der Autopilot steuert das Fahrzeug, an jedem Ort erscheint eine Infokarte; eigene Steuerung (WASD) beendet die Tour.
-export function createTours({ THREE, car, D, sights, pickVehicle, toast }) {
+import { person } from './nb/figure.js';
+import { CHARS } from './game/content.js';
+export function createTours({ THREE, scene, car, D, sights, pickVehicle, toast, route, setDest, clearDest, city }) {
   const $ = (id) => document.getElementById(id);
   const T = { active: null, list: [], i: 0, phase: 'go', t: 0, ang: 0, paused: false, path: null, s: 0, shown: new Set() };
   const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
 
   /* ---------- Infokarte unten links ---------- */
   const card = document.createElement('div'); card.id = 'tourcard'; card.hidden = true;
-  card.innerHTML = '<div id="tourimg"></div><div id="tourtxt"><small id="tourstep"></small><b id="tourname"></b><p id="tourdesc"></p><div id="tourbtns"><button id="tourpause">⏸ Pause</button><button id="tournext">⏭ Weiter</button><button id="tourstop">✕ Beenden</button></div></div>';
+  card.innerHTML = '<div id="tourimg"></div><div id="tourtxt"><small id="tourstep"></small><b id="tourname"></b><p id="tourdesc"></p><div id="tourbtns"><button id="tourpause">⏸ Pause</button><button id="tournext">⏭ Weiter</button><button id="tourlang" hidden>EN</button><button id="tourstop">✕ Beenden</button></div><small id="tourcredit" hidden></small></div>';
   document.body.append(card);
   const showCard = (g, step) => {
     card.hidden = false; $('tourstep').textContent = step; $('tourname').textContent = (g.icon ? g.icon + ' ' : '') + g.name; $('tourdesc').textContent = g.desc || '';
@@ -17,6 +19,7 @@ export function createTours({ THREE, car, D, sights, pickVehicle, toast }) {
   $('tourpause').addEventListener('click', () => { T.paused = !T.paused; $('tourpause').textContent = T.paused ? '▶ Weiter fahren' : '⏸ Pause'; });
   $('tournext').addEventListener('click', () => next());
   $('tourstop').addEventListener('click', () => stop('Tour beendet'));
+  $('tourlang').addEventListener('click', () => { W.lang = W.lang === 'de' ? 'en' : 'de'; try { localStorage.setItem('eu-tour-lang', W.lang); } catch (e) {} langBtn(); if (W.cur >= 0) showStation(W.cur); else if (W.data) walkInfo(W.atEnd ? W.data.outro : W.data.intro); });
   for (const ev of ['pointerdown', 'keydown']) card.addEventListener(ev, (e) => e.stopPropagation());
 
   /* ---------- Rhein-Mittellinie für die Schiffstour (aus der größten Wasserfläche) ---------- */
@@ -96,15 +99,16 @@ export function createTours({ THREE, car, D, sights, pickVehicle, toast }) {
     Object.assign(T, { active: 'ship', mode, cfg, path: P, s: s0, paused: false, shown: new Set(), hold: 0, cur: null });
     document.documentElement.classList.add('touring'); info((mode === 'duessel' ? 'Ab ins Boot! ' : 'Leinen los! ') + Math.round((P.len - s0) / 1000 * 10) / 10 + (mode === 'duessel' ? ' km auf der Düssel' : ' km auf dem Rhein')); toast(cfg.title + (mode === 'duessel' ? ' durch die Stadt' : ' auf dem Rhein') + ' – Maus ziehen zum Umsehen, Mausrad zoomt');
   }
-  function stop(msg) { if (!T.active) return; Object.assign(look, { yaw: 0, pitch: 0, zoom: 1 }); const was = T.active; T.active = null; card.hidden = true; document.documentElement.classList.remove('touring'); if (msg) toast(msg); if (was === 'ship') { car.v = 0; } }
-  function next() { if (T.active === 'heli') { T.i++; T.phase = 'go'; if (T.i >= T.list.length) { stop('🏁 Rundflug beendet – alle Orte gesehen!'); return; } info('Weiter zu: ' + T.list[T.i].name); } else if (T.active === 'ship') { T.hold = 0; T.cur = null; info('Weiter geht die Fahrt'); } }
+  function stop(msg) { if (!T.active) return; Object.assign(look, { yaw: 0, pitch: 0, zoom: 1 }); const was = T.active; T.active = null; card.hidden = true; if (was === 'walk') walkEnd(); document.documentElement.classList.remove('touring'); if (msg) toast(msg); if (was === 'ship') { car.v = 0; } }
+  function next() { if (T.active === 'walk') return walkNext(); if (T.active === 'heli') { T.i++; T.phase = 'go'; if (T.i >= T.list.length) { stop('🏁 Rundflug beendet – alle Orte gesehen!'); return; } info('Weiter zu: ' + T.list[T.i].name); } else if (T.active === 'ship') { T.hold = 0; T.cur = null; info('Weiter geht die Fahrt'); } }
 
   /* ---------- Autopilot je Bild ---------- */
   function step(dt, input) {
     if (!T.active) return false;
     if (input) { stop('Tour beendet – du steuerst selbst'); return false; }
+    if (T.paused && T.active === 'walk') { car.v = 0; W.fig && W.fig.animate({ grounded: true }, W.walked, 0, dt); return true; }
     if (T.paused) { car.v *= Math.max(0, 1 - dt * 2); if (T.active === 'heli') { car.x += Math.sin(car.h) * car.v * dt; car.z += Math.cos(car.h) * car.v * dt; } return true; }
-    return T.active === 'heli' ? heli(dt) : ship(dt);
+    return T.active === 'walk' ? walk(dt) : T.active === 'heli' ? heli(dt) : ship(dt);
   }
   function heli(dt) {
     const g = T.list[T.i], tall = /rheinturm|fernseh/i.test(g.name), R = tall ? 130 : 85, alt = tall ? 200 : 95, dx = g.x - car.x, dz = g.z - car.z, d = Math.hypot(dx, dz);
@@ -149,10 +153,70 @@ export function createTours({ THREE, car, D, sights, pickVehicle, toast }) {
     return { want: w, at: a, k: Math.max(c.k, 4), look: true }; }
   function cam0() {
     if (!T.active) return null;
+    if (T.active === 'walk') { const st = W.cur >= 0 && W.data.stations[W.cur]; if (st) { const dx = car.x - st.x, dz = car.z - st.z, l = Math.hypot(dx, dz) || 1, bx = l > 3 ? dx / l : -Math.sin(car.h), bz = l > 3 ? dz / l : -Math.cos(car.h); return { want: new THREE.Vector3(car.x + bx * 9 - bz * 4, 6, car.z + bz * 9 + bx * 4), at: new THREE.Vector3((car.x + st.x) / 2, 4, (car.z + st.z) / 2), k: 1.2 }; }
+      return { want: new THREE.Vector3(car.x - Math.sin(car.h) * 8, 4.2, car.z - Math.cos(car.h) * 8), at: new THREE.Vector3(car.x + Math.sin(car.h) * 6, 1.6, car.z + Math.cos(car.h) * 6), k: 2.5 }; }
     if (T.active === 'heli' && T.phase === 'orbit') { const g = T.list[T.i], dx = car.x - g.x, dz = car.z - g.z, l = Math.hypot(dx, dz) || 1; return { want: new THREE.Vector3(car.x + dx / l * 55, car.y + 22, car.z + dz / l * 55), at: new THREE.Vector3(g.x, 18, g.z), k: 1.2 }; }
     if (T.active === 'heli') return { want: new THREE.Vector3(car.x - Math.sin(car.h) * 30, car.y + 12, car.z - Math.cos(car.h) * 30), at: new THREE.Vector3(car.x + Math.sin(car.h) * 40, car.y - 15, car.z + Math.cos(car.h) * 40), k: 1.5 };
     const C = T.cfg.cam; if (T.cur) { const g = T.cur; return { want: new THREE.Vector3(car.x - Math.sin(car.h) * C[2] + (car.x - g.x) * 0.06, C[3], car.z - Math.cos(car.h) * C[2] + (car.z - g.z) * 0.06), at: new THREE.Vector3(g.x, 12, g.z), k: 0.8 }; }
     return { want: new THREE.Vector3(car.x - Math.sin(car.h) * C[0], C[1], car.z - Math.cos(car.h) * C[0]), at: new THREE.Vector3(car.x + Math.sin(car.h) * C[0], C[1] * 0.2, car.z + Math.cos(car.h) * C[0]), k: 1.5 };
   }
-  return { T, startHeli, startShip, stop, step, cam, next, rhinePath, duesselPath, look };
+
+  /* ---------- Altstadt-Tour zu Fuß (Daten: data/duesseldorf/altstadt-tour.json, kuratiert aus der echten Stadtführung) ---------- */
+  const W = { data: null, path: null, stS: [], k: 0, cur: -1, s: 0, walked: 0, hold: 0, fig: null, line: null, lang: (() => { try { return localStorage.getItem('eu-tour-lang') || 'de'; } catch (e) { return 'de'; } })(), atEnd: false };
+  const L = (o) => (o ? o[W.lang] || o.de || '' : '');
+  const langBtn = () => { const b = $('tourlang'); b.hidden = T.active !== 'walk'; b.textContent = W.lang === 'de' ? '🇬🇧 EN' : '🇩🇪 DE'; };
+  const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  function walkInfo(o) { card.hidden = false; $('tourimg').hidden = true; $('tourcredit').hidden = true; $('tourstep').textContent = '🚶 ' + L(W.data.title); $('tourname').textContent = W.atEnd ? (W.lang === 'de' ? 'Ende der Tour' : 'End of the tour') : (W.lang === 'de' ? 'Los geht’s' : 'Let’s go'); $('tourdesc').innerHTML = esc(L(o)); }
+  function showStation(i) {
+    const st = W.data.stations[i]; card.hidden = false; $('tourstep').textContent = '🚶 ' + (W.lang === 'de' ? 'Station ' : 'Stop ') + (i + 1) + (W.lang === 'de' ? ' von ' : ' of ') + W.data.stations.length;
+    $('tourname').textContent = L(st.title); $('tourdesc').innerHTML = esc(L(st.text)) + (st.fact ? '<span class="tourfact">💡 ' + esc(L(st.fact)) + '</span>' : '');
+    const im = $('tourimg'); im.innerHTML = ''; im.hidden = !st.img; if (st.img) { const a = document.createElement('a'); a.href = st.img; a.target = '_blank'; a.rel = 'noopener'; const g = new Image(); g.referrerPolicy = 'no-referrer'; g.src = st.img; g.alt = L(st.title); g.onerror = () => (im.hidden = true); a.append(g); im.append(a); }
+    const cr = $('tourcredit'); cr.hidden = !st.credit; cr.textContent = st.credit ? '📷 ' + st.credit : '';
+  }
+  async function startWalk() {
+    if (city !== 'duesseldorf') return toast('Die Altstadt-Tour gibt es in Düsseldorf Mitte');
+    if (!W.data) { try { W.data = await (await fetch('data/duesseldorf/altstadt-tour.json')).json(); } catch (e) { return toast('Tourdaten fehlen'); } }
+    const S = W.data.stations, pts = [], stS = [];
+    const push = (x, z) => { const l = pts[pts.length - 1]; if (!l || Math.hypot(x - l[0], z - l[1]) > 0.3) pts.push([x, z]); };
+    for (let i = 0; i < S.length; i++) {
+      if (i === 0) { push(S[0].x, S[0].z); stS.push(0); continue; }
+      const R = route(S[i - 1].x, S[i - 1].z, S[i].x, S[i].z);
+      if (R && R.len < Math.hypot(S[i].x - S[i - 1].x, S[i].z - S[i - 1].z) * 3) for (const p of R.pts) push(p[0], p[1]);
+      push(S[i].x, S[i].z); stS.push(-1 - i);   // Marke, unten in Länge umgerechnet
+      stS[i] = pts.length - 1;
+    }
+    const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    W.path = { pts, cum, len: cum[cum.length - 1] }; W.stS = stS.map((k, i) => (i === 0 ? 0 : cum[k]));
+    // Weg als goldene Linie am Boden, damit man ihn auf der Karte nachlaufen kann
+    if (W.line) scene.remove(W.line);
+    const g = new THREE.BufferGeometry().setFromPoints(pts.map((p) => new THREE.Vector3(p[0], 0.35, p[1])));
+    W.line = new THREE.Line(g, new THREE.LineDashedMaterial({ color: 0xffc83a, dashSize: 2.2, gapSize: 1.4, fog: false })); W.line.computeLineDistances(); W.line.renderOrder = 2; scene.add(W.line);
+    if (!W.fig) { W.fig = person(CHARS.daniel.look); scene.add(W.fig.group); }
+    W.fig.group.visible = true; Object.assign(W, { k: 1, cur: 0, s: 0, walked: 0, hold: 0, atEnd: false });
+    Object.assign(car, { x: pts[0][0], z: pts[0][1], y: 0, v: 0, vy: 0 }); if (pts[1]) car.h = Math.atan2(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]);
+    Object.assign(T, { active: 'walk', paused: false }); document.documentElement.classList.add('touring', 'walktour'); langBtn();
+    showStation(0); W.hold = 0; toast('🚶 ' + L(W.data.title) + ' · ' + S.length + (W.lang === 'de' ? ' Stationen, ca. ' : ' stops, approx. ') + (W.path.len / 1000).toFixed(1).replace('.', W.lang === 'de' ? ',' : '.') + ' km');
+  }
+  function walkNext() {
+    if (W.cur >= 0) { W.cur = -1; if (W.k >= W.data.stations.length) { W.atEnd = true; walkInfo(W.data.outro); setTimeout(() => { if (T.active === 'walk' && W.atEnd) stop(W.lang === 'de' ? '🏁 Altstadt-Tour geschafft!' : '🏁 Old Town tour complete!'); }, 12000); return; }
+      const st = W.data.stations[W.k]; setDest && setDest({ name: L(st.title), x: st.x, z: st.z, kind: 'tour' }); card.hidden = false; $('tourimg').hidden = true; $('tourcredit').hidden = true; $('tourstep').textContent = '🚶 ' + (W.lang === 'de' ? 'Weiter zu Station ' : 'On to stop ') + (W.k + 1); $('tourname').textContent = L(st.title); $('tourdesc').textContent = ''; return; }
+    if (W.atEnd) return stop(W.lang === 'de' ? '🏁 Altstadt-Tour geschafft!' : '🏁 Old Town tour complete!');
+    W.s = W.stS[W.k]; arrive();   // während des Laufens: direkt zur nächsten Station springen
+  }
+  function arrive() { W.cur = W.k; W.k++; W.hold = 0; car.v = 0; clearDest && clearDest(); showStation(W.cur); }
+  function walk(dt) {
+    const P = W.path; let v = 0;
+    if (W.cur >= 0 || W.atEnd) { W.hold += dt; if (W.cur >= 0 && W.hold > 75) walkNext(); }   // an der Station: Zeit zum Lesen, danach geht es allein weiter
+    else { v = 4.2; W.s = Math.min(W.stS[W.k], W.s + v * dt); W.walked += v * dt; if (W.s >= W.stS[W.k] - 0.05) arrive(); }
+    let i = 1; while (i < P.cum.length - 1 && P.cum[i] < W.s) i++;
+    const a = P.pts[i - 1], b = P.pts[i] || a, u = Math.max(0, Math.min(1, (W.s - P.cum[i - 1]) / ((P.cum[i] - P.cum[i - 1]) || 1)));
+    car.x = a[0] + (b[0] - a[0]) * u; car.z = a[1] + (b[1] - a[1]) * u; car.y = 0; car.v = v;
+    if (v) { const want = Math.atan2(b[0] - a[0], b[1] - a[1]); let d = want - car.h; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; car.h += d * Math.min(1, dt * 8); }
+    else if (W.cur >= 0) { const st = W.data.stations[W.cur]; if (Math.hypot(st.x - car.x, st.z - car.z) > 2) { const want = Math.atan2(st.x - car.x, st.z - car.z); let d = want - car.h; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; car.h += d * Math.min(1, dt * 3); } }
+    W.fig.group.position.set(car.x, 0, car.z); W.fig.group.rotation.y = car.h; W.fig.animate({ grounded: true }, W.walked, v ? 3.2 : 0, dt);
+    return true;
+  }
+  function walkEnd() { if (W.fig) W.fig.group.visible = false; if (W.line) { scene.remove(W.line); W.line = null; } clearDest && clearDest(); document.documentElement.classList.remove('walktour'); $('tourlang').hidden = true; $('tourcredit').hidden = true; W.cur = -1; car.v = 0; }
+
+  return { T, W, startHeli, startShip, startWalk, stop, step, cam, next, rhinePath, duesselPath, look };
 }

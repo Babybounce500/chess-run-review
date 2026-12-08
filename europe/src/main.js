@@ -725,6 +725,7 @@ addEventListener('resize', resize); resize();
 function place(dt) {
   const cp = (GAME && GAME.parked()) || car;   // zu Fuß bleibt das Auto stehen
   if (hero) for (const w of hero.wheels) { w.spin.rotation.x += car.v * dt / hero.radius; if (w.front) w.pivot.rotation.y = car.steer * 0.6; }
+  carGroup.visible = shadow.visible = !(tours && tours.T.active === 'walk');
   carGroup.position.set(cp.x, 0.32 + cp.y, cp.z); carGroup.rotation.order = 'YXZ'; carGroup.rotation.y = cp.h; carGroup.rotation.x = -car.pitch; carGroup.rotation.z = car.roll; shadow.position.set(cp.x, V.fly ? 0.2 : 0.2 + cp.y, cp.z); shadow.rotation.z = -cp.h; shadow.scale.set((V.fly ? 1.6 : vkind === 'bus' ? 1.5 : 0.62) * Math.max(0.2, 1 - car.y / 120), (V.fly ? 4 : vkind === 'bus' ? 3.8 : 1.25) * Math.max(0.2, 1 - car.y / 120), 1);
   { const n = dn ? dn.st.night : 0; headlight.intensity = n * (V.fly ? 6 : 3.2); headlight.visible = n > 0.05 && cp === car; if (V.fly) { headlight.position.set(car.x + Math.sin(car.h) * 2, car.y + 0.6, car.z + Math.cos(car.h) * 2); headlight.target.position.set(car.x + Math.sin(car.h) * 25, Math.max(0, car.y - 40), car.z + Math.cos(car.h) * 25); headlight.distance = 60 + car.y * 1.5; } else { headlight.position.set(car.x + Math.sin(car.h) * 2.2, car.y + 1.2, car.z + Math.cos(car.h) * 2.2); headlight.target.position.set(car.x + Math.sin(car.h) * 30, car.y, car.z + Math.cos(car.h) * 30); headlight.distance = 75; } }
   if (rotor) { const spin = car.y > 0.05 || keys.has('Space') || keys.has('KeyE') ? 28 : 9; rotor.rotation.y += spin * dt; tailRotor.rotation.x += spin * 1.6 * dt; }
@@ -753,9 +754,11 @@ function frame(now) {
 let tours = null;
 const LM = createLandmarks({ THREE, scene, sights: SIGHTS, MATS, addSolid: (poly) => { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const q of poly) { x0 = Math.min(x0, q[0]); z0 = Math.min(z0, q[1]); x1 = Math.max(x1, q[0]); z1 = Math.max(z1, q[1]); } const bb = [x0, z0, x1, z1]; solidGrid.add(bb, { p: poly, bb, top: 999 }, { key: 'lm', keys: new Set(), group: null }); } });
 const AP = createAirport({ THREE, scene, D, MATS });   // nur Karten mit meta.aero (Düsseldorf Nord)
-const navi = await createNavi({ THREE, scene, D, city, CHUNKED, car, view: () => ({ view, orbit }), places: PLACES, sights: SIGHTS, camera, onTour: (k) => (k === 'ship' ? tours.startShip() : k === 'duessel' ? tours.startShip('duessel') : tours.startHeli()) });
+const navi = await createNavi({ THREE, scene, D, city, CHUNKED, car, view: () => ({ view, orbit }), places: PLACES, sights: SIGHTS, camera, onTour: (k) => (k === 'ship' ? tours.startShip() : k === 'duessel' ? tours.startShip('duessel') : k === 'altstadt' ? tours.startWalk() : tours.startHeli()) });
 const toast = (t) => { const el = document.getElementById('navtoast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (el.hidden = true), 2600); };
-tours = createTours({ THREE, car, D, sights: SIGHTS, pickVehicle: (k) => { buildVehicle(k); document.documentElement.classList.toggle('flying', !!V.fly); }, toast });
+tours = createTours({ THREE, scene, city, route: (a, b, c, d) => navi.route(a, b, c, d), setDest: (e) => navi.setDest(e), clearDest: () => navi.clearDest(), car, D, sights: SIGHTS, pickVehicle: (k) => { buildVehicle(k); document.documentElement.classList.toggle('flying', !!V.fly); }, toast });
+// Direktlink für Gäste: ?city=duesseldorf&tour=altstadt (&lang=en)
+if (params.get('tour') === 'altstadt') { if (params.get('lang')) try { localStorage.setItem('eu-tour-lang', params.get('lang') === 'en' ? 'en' : 'de'); } catch (e) {} setTimeout(() => tours.startWalk(), 900); }
 const dn = createDayNight({ THREE, scene, sun, hemi, sky: scene.userData.sky, MATS });
 // Stadtleben: Verkehr und Passanten (Taste L schaltet um, ?leer startet ohne)
 { try { const N = await (await fetch(CHUNKED ? 'data/' + city + '/nav.json' : 'data/' + city + '.nav.json')).json(); LIFE = createLife({ THREE, scene, N, car, blocked, surfaceAt, MATS, extra: () => GAME && GAME.obstacles() }); if (params.has('leer')) LIFE.setOn(false); setInterval(() => { if (!LIFE.on() || document.hidden) return; const k = LIFE.density(); if (fps < 26 && k > 0.4) LIFE.density(k - 0.15); else if (fps > 42 && k < 1) LIFE.density(k + 0.1); }, 3000); } catch (e) { console.warn('Stadtleben:', e); } }
