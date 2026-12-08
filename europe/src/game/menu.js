@@ -20,18 +20,19 @@ const CSS = `
 #rfm details summary{cursor:pointer;color:#d8c9a6}#rfm .help{font-size:.88rem;color:#e8dcc0;margin-top:6px}
 #rfm .head{display:flex;align-items:center;justify-content:space-between;gap:10px}
 #rfm .body{display:flex;flex-direction:column;gap:8px}#rfm .body h3{margin:8px 0 0;font-size:1rem;color:#ffc83a}
+#rfm-pause{position:fixed;right:16px;top:268px;z-index:35;width:44px;height:44px;border-radius:50%;border:1.5px solid rgba(255,214,120,.5);background:rgba(34,26,14,.85);color:#ffc83a;font:700 18px system-ui;cursor:pointer}
 #rfm .row{display:flex;justify-content:space-between;gap:10px;padding:8px 12px;border-radius:12px;background:rgba(255,255,255,.05)}#rfm .row.done{opacity:.6}
 #rfm .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center}#rfm .stats b{display:block;font-size:1.3rem;color:#ffc83a}
 `;
 const HELP = '<b>W A S D</b> fahren und laufen · <b>E</b> aussteigen, einsteigen, reden · <b>Shift</b> rennen · <b>Leertaste</b> springen · <b>F</b> Funkauftrag annehmen · <b>J</b> Kladde · <b>N</b> Navi (wenn erlaubt) · <b>G</b> Garage · <b>L</b> Verkehr und Passanten · <b>T</b> Tageszeit · Maus ziehen: umsehen · <b>Esc</b> Pause';
-const TITLES = { 'm1-zentrale': 'Zentrale Bilk', 'm2-ortskunde': 'Ortskunde, Jung!' };
+const TITLES = { 'm1-zentrale': 'Zentrale Bilk', 'm2-ortskunde': 'Ortskunde, Jung!', 'm3-rallye': 'Radschläger-Rallye' };
 
 export function createMenu({ game, life, dn, toggleGarage }) {
   document.head.append(el('<style>' + CSS + '</style>'));
   const root = el('<div id="rfm"></div>'); document.body.append(root);
   let screen = 'menu', panel = null;
   const hasSave = () => { const S = game.S; return S.intro || S.done.length > 0 || S.euro > 0; };
-  function render() {
+  let render = function () {
     root.textContent = '';
     if (panel) return root.append(panel());
     if (screen === 'menu') {
@@ -50,7 +51,7 @@ export function createMenu({ game, life, dn, toggleGarage }) {
     } else if (screen === 'pause') {
       const c = el(`<section class="sheet dim"><div class="card"><h2>Pause</h2>
         <button id="rfm-resume" class="primary">Weiter</button>
-        <div class="menu2"><button id="rfm-tasks">Aufträge</button><button id="rfm-kladde">Kladde</button><button id="rfm-garage">Garage</button><button id="rfm-time">Tageszeit</button><button id="rfm-life">Stadtleben: ${life && life.on() ? 'an' : 'aus'}</button><button id="rfm-back">Zurück zum Auto</button></div>
+        <div class="menu2"><button id="rfm-tasks">Aufträge</button><button id="rfm-kladde">Kladde</button><button id="rfm-garage">Garage</button><button id="rfm-time">Tageszeit</button><button id="rfm-life">Stadtleben: ${life && life.on() ? 'an' : 'aus'}</button><button id="rfm-back">Zurück zum Auto</button>${game.job() ? '<button id="rfm-cancel">Fahrt abbrechen</button>' : ''}</div>
         <details><summary>Steuerung</summary><div class="help">${HELP}</div></details>
         <button id="rfm-quit" class="ghost">Ins Menü</button></div></section>`);
       root.append(c);
@@ -61,14 +62,15 @@ export function createMenu({ game, life, dn, toggleGarage }) {
       c.querySelector('#rfm-time').onclick = () => { const h = (Math.round(dn.st.hours || 12) + 6) % 24; dn.set(h, false); render(); };
       c.querySelector('#rfm-life').onclick = () => { if (life) life.setOn(!life.on()); render(); };
       c.querySelector('#rfm-back').onclick = () => { resume(); game.toCar(); };
+      const cx = c.querySelector('#rfm-cancel'); if (cx) cx.onclick = () => { game.cancelJob(); resume(); };
       c.querySelector('#rfm-quit').onclick = () => { screen = 'menu'; render(); };
     }
-  }
+  };
   function tasks() {
     const S = game.S, st = game.state(), c = el(`<section class="sheet dim"><div class="card wide"><div class="head"><h2>Aufträge</h2><button id="rfm-close">Zurück</button></div><div class="body"></div></div></section>`), b = c.querySelector('.body');
     b.append(el(`<div class="stats"><div><b>${S.euro} €</b>Kasse</div><div><b>${st.kladde}</b>Straßen</div><div><b>${S.stamps.length}</b>Stempel</div><div><b>${S.jobs || 0}</b>Fahrten</div></div>`));
     b.append(el('<h3>Geschichte</h3>'));
-    for (const [id, t] of Object.entries(TITLES)) { const done = S.done.includes(id), cur = st.mission === id; b.append(el(`<div class="row${done ? ' done' : ''}"><span>${CHARS.trude.icon} ${t}</span><span>${done ? '✔ erledigt' : cur ? '▶ läuft' : (id === 'm1-zentrale' || S.done.includes('m1-zentrale')) ? 'offen' : '🔒'}</span></div>`)); }
+    for (const [id, t] of Object.entries(TITLES)) { const done = S.done.includes(id), cur = st.mission === id; b.append(el(`<div class="row${done ? ' done' : ''}"><span>${CHARS.trude.icon} ${t}</span><span>${done ? '✔ erledigt' : cur ? '▶ läuft' : (id === 'm1-zentrale' || S.done.includes(Object.keys(TITLES)[Object.keys(TITLES).indexOf(id) - 1])) ? 'offen' : '🔒'}</span></div>`)); }
     b.append(el('<h3>Funk</h3>'));
     b.append(el(`<div class="row"><span>📻 Funkaufträge</span><span>${S.unlock.includes('funk') ? 'frei – Taste F, wenn der Funk ruft' : '🔒 nach „Zentrale Bilk“'}</span></div>`));
     c.querySelector('#rfm-close').onclick = closePanel; return c;
@@ -81,6 +83,9 @@ export function createMenu({ game, life, dn, toggleGarage }) {
     const gar = document.getElementById('garage'); if (e.key !== 'Escape' || game.card() || (gar && !gar.hidden) || (document.activeElement && document.activeElement.tagName === 'INPUT')) return;
     if (closePanel()) return; if (screen === 'play') { screen = 'pause'; render(); } else if (screen === 'pause') resume();
   });
+  const pb = el('<button id="rfm-pause" title="Pause (Esc)">⏸</button>'); document.body.append(pb);
+  pb.addEventListener('pointerdown', (e) => { e.stopPropagation(); if (screen === 'play' && !game.card()) { screen = 'pause'; render(); } });
+  const _render = render; render = () => { _render(); pb.hidden = screen !== 'play'; };
   render();
   return { screen: () => screen, paused: () => screen !== 'play', play, resume, render };
 }

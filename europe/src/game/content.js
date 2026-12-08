@@ -92,8 +92,46 @@ export const MISSIONS = {
       { id: 'durchgefallen', type: 'say', mode: 'karte', lines: [{ who: 'trude', t: '{fehler} Fehler. Dat war nix, Jung. Kaffee, dann nochmal.' }], next: '@fail' }
     ],
     reward: { euro: 120, unlock: ['p-schein'] }
+  },
+  'm3-rallye': {
+    id: 'm3-rallye', title: 'Radschläger-Rallye', giver: 'jojo', rules: { navi: 'on' },
+    steps: [
+      { type: 'say', mode: 'karte', lines: [
+        { who: 'trude', t: 'Da hat so \'ne Kleine angerufen. Jojo. Sagt, du wärst zu langsam für die Altstadt.' },
+        { who: 'daniel', t: 'Zu langsam? Ich?' },
+        { who: 'trude', t: 'Treffpunkt Radschläger-Brunnen. Und Daniel: Schritttempo in den Gassen. Da laufen Leute.' }
+      ] },
+      { type: 'goto', target: { sight: 'Radschläger-Brunnen' }, r: 35, stop: true, obj: 'Treffpunkt: Radschläger-Brunnen' },
+      { type: 'say', mode: 'karte', lines: [
+        { who: 'jojo', t: 'Da bist du ja! Wir sind fünf, auf Rädern. Du bist einer, im Auto. Klingt fair, oder?' },
+        { who: 'jojo', t: 'Burgplatz, Rathaus, Rheinufer – mit dem Auto. Dann Lambertus und Ratinger Straße zu Fuß. Wer zuerst da ist, gewinnt.' },
+        { who: 'daniel', t: 'Und wenn ich gewinne?' },
+        { who: 'jojo', t: 'Dann erzähl ich dir was über die Zentrale. Was Wichtiges. Drei, zwei, eins – los!' }
+      ] },
+      { type: 'set', vars: { fehler: 0 } },
+      { type: 'goto', target: { sight: 'Burgplatz & Schlossturm' }, r: 45, limit: 150, obj: 'Rallye 1/5: Burgplatz & Schlossturm',
+        say: [{ who: 'jojo', t: 'Wir sind schon am Schlossturm! Ätsch!', at: 25 }] },
+      { type: 'goto', target: { sight: 'Marktplatz & Rathaus' }, r: 40, limit: 120, obj: 'Rallye 2/5: Marktplatz & Rathaus',
+        say: [{ who: 'jojo', t: 'Rathaus! Der Reiter da oben winkt uns zu.', at: 20 }] },
+      { type: 'goto', target: { sight: 'Rheinuferpromenade' }, r: 50, limit: 150, obj: 'Rallye 3/5: Rheinuferpromenade' },
+      { type: 'mode', want: 'foot', obj: 'Ab hier nur zu Fuß: Steig aus (E)' },
+      { type: 'say', mode: 'funk', lines: [{ who: 'jojo', t: 'Zu Fuß jetzt! Shift zum Rennen, wenn du kannst.' }] },
+      { type: 'goto', target: { sight: 'St. Lambertus' }, r: 25, limit: 150, obj: 'Rallye 4/5 zu Fuß: St. Lambertus' },
+      { type: 'goto', target: { sight: 'Ratinger Straße – Brauhausmeile' }, r: 30, limit: 180, obj: 'Rallye 5/5 zu Fuß: Ratinger Straße' },
+      { type: 'branch', if: { gte: ['$fehler', 2] }, next: 'verloren' },
+      { type: 'say', mode: 'karte', lines: [
+        { who: 'jojo', t: 'Okay, okay. Du bist schnell. Für einen Großen.' },
+        { who: 'jojo', t: 'Jetzt das Wichtige: Jeden Abend stehen zwei Typen vor Trudes Zentrale und machen Fotos. Gleiche Jacken. Gruselig gleich.' },
+        { who: 'daniel', t: 'Zwei gleiche Typen … Danke, Jojo. Halt die Augen offen.' },
+        { who: 'jojo', t: 'Immer. Ich bin ab jetzt deine Späherin. Kostet nix. Fast nix.' }
+      ], next: '@success' },
+      { id: 'verloren', type: 'say', mode: 'karte', lines: [{ who: 'jojo', t: 'Zu spät! Aber nicht schlecht für einen im Auto. Revanche? Komm zur Zentrale zurück.' }], next: '@fail' }
+    ],
+    reward: { euro: 150, unlock: ['jojo-spaeherin'] }
   }
 };
+// Reihenfolge der Story-Aufträge, die an der Zentrale starten
+export const STORY = ['m2-ortskunde', 'm3-rallye'];
 
 // Fahrgäste für Funkfahrten (Uhrzeit gewichtet); {ziel} wird ersetzt
 export const PERSONAS = [

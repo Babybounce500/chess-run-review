@@ -164,7 +164,7 @@ export async function createNavi({ THREE, scene, D, city, CHUNKED, car, view, pl
   }
   let R = null, dest = null, prog = 0, rerouteT = 0, spurT = 0, arrived = 0;
   function buildSpur() {
-    if (!R) { spur.visible = false; return; }
+    if (!R || R.pts.length < 2) { spur.visible = false; return; }   // Ziel liegt auf dem Startpunkt
     const P = R.pts, cum = R.cum, s0 = prog, W = 1.7, pos = [], uv = [], idx = [];
     let i = 1; while (i < P.length - 1 && cum[i] < s0) i++;
     const t0 = (s0 - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1), first = [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * t0, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * t0, P[i - 1][2] + (P[i][2] - P[i - 1][2]) * t0];

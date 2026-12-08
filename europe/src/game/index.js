@@ -1,10 +1,11 @@
 // RHEINFUNK – Spielbereich der Europe Edition (?spiel): zu Fuß, Funk, Aufträge, Story-Missionen, Kladde, Stadtgedächtnis.
 // Nutzt die echten Straßen (nav.json), Sehenswürdigkeiten und Gebäude (Kollision) der Karte. Figuren und Firmen sind erfunden.
 import { createWalker } from './walker.js';
-import { drawPortrait } from '../nb/portraits.js';   // Porträts aus Neon Bay
+import { drawPortrait } from '../nb/portraits.js';
+import { randomLook } from '../nb/crowd.js';   // Aussehen der Fahrgäste wie die Passanten in Neon Bay   // Porträts aus Neon Bay
 const face = (who) => (CHARS[who] && CHARS[who].look ? '<canvas class="pt" width="112" height="112" data-who="' + who + '"></canvas>' : '');
 const paint = (box) => box.querySelectorAll('canvas.pt').forEach((cv) => drawPortrait(cv, cv.dataset.who));
-import { CHARS, NPCS, MISSIONS, PERSONAS, FUNK_CALLS } from './content.js';
+import { CHARS, NPCS, MISSIONS, PERSONAS, FUNK_CALLS, STORY } from './content.js';
 
 export async function createGame(ctx) {
   const { THREE, scene, camera, car, keys, blocked, surfaceAt, streetAt, D, city, SIGHTS, navi, dn, toast, getV, stick, tours } = ctx;
@@ -201,7 +202,7 @@ export async function createGame(ctx) {
       i = next && st.type !== 'say' || (next && st.type === 'say') ? (idx(next) >= 0 ? idx(next) : i + 1) : i + 1;
       if (next && idx(next) < 0) i = def.steps.length;
     }
-    document.documentElement.classList.remove('rf-nonavi'); navi.clearDest(); setObj('');
+    document.documentElement.classList.remove('rf-nonavi'); navi.clearDest(); setObj(''); funkQ.length = 0; if (funkCur && !funkCur.prompt) { funkCur = null; $('rf-funk').hidden = true; }   // alte Ansagen der Mission verwerfen
     if (result) { if (!S.done.includes(def.id)) S.done.push(def.id); const r = def.reward || {}; S.euro += r.euro || 0; for (const u of r.unlock || []) if (!S.unlock.includes(u)) S.unlock.push(u); save(); hud(); toast('✅ ' + def.title + ' geschafft · +' + (r.euro || 0) + ' €'); }
     else toast('❌ ' + def.title + ' – nochmal an der Zentrale starten');
     M = null; return result;
@@ -210,6 +211,7 @@ export async function createGame(ctx) {
     const tg = resolve(st.target); if (!tg) { console.warn('Ziel fehlt', st.target); return null; }
     const naviOn = !(M && M.def.rules && M.def.rules.navi === 'off') && st.navi !== false, t0 = now(), startIdx = trail.length; let hinted = false;
     if (naviOn) navi.setDest({ name: tg.label, x: tg.x, z: tg.z, kind: 'mission' });
+    goal = { at: () => { if (tg.street && !tg.near) { const p = nearestOnStreet(tg.street, car.x, car.z); return p ? [p.x, p.z] : null; } return [tg.x, tg.z]; }, navi: naviOn };
     if (st.say) { const timed = st.say.filter((l) => l.at), now0 = st.say.filter((l) => !l.at); funk(now0, M.vars); for (const l of timed) setTimeout(() => { if (M && M.step === M.def.steps.indexOf(st)) funk([l], M.vars); }, l.at * 1000); }
     const reached = () => { if (tg.street && !tg.near) { const p = nearestOnStreet(tg.street, car.x, car.z); return p && p.d < Math.max(st.r, 18); } return Math.hypot(car.x - tg.x, car.z - tg.z) < st.r; };
     let late = false;
@@ -218,9 +220,9 @@ export async function createGame(ctx) {
       if (left !== null && left < 0 && !late) { late = true; if (M.vars.fehler !== undefined) { M.vars.fehler++; funk([{ who: 'trude', t: 'Zeit is um, Jung. Dat zählt als Fehler. Fahr trotzdem hin.' }]); } }
       if (!naviOn && !hinted && now() - t0 > 75) { hinted = true; const dx = tg.x - car.x, dz = tg.z - car.z, a = (Math.atan2(dx, -dz) * 180 / Math.PI + 360) % 360, dir = ['Norden', 'Nordosten', 'Osten', 'Südosten', 'Süden', 'Südwesten', 'Westen', 'Nordwesten'][Math.round(a / 45) % 8]; funk([{ who: 'trude', t: 'Tipp von der Zentrale: Richtung ' + dir + ', noch ' + (Math.hypot(dx, dz) > 950 ? (Math.hypot(dx, dz) / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(Math.hypot(dx, dz) / 50) * 50 + ' m') + '.' }]); }
       setObj('🎯 ' + st.obj + (left !== null ? ' · <em>' + (left > 0 ? Math.ceil(left) + ' s' : 'Zeit um') + '</em>' : '') + (naviOn ? '' : ' · <em>ohne Navi</em>'));
-      return reached() && (!st.stop || Math.abs(car.v) < 1.5);
+      return aborted || (reached() && (!st.stop || Math.abs(car.v) < 1.5));
     });
-    navi.clearDest();
+    navi.clearDest(); goal = null;
     // Werte für das Quiz: Straße vor dem Ziel, zuletzt gekreuzte Hauptstraße
     const here = streetAt(car.x, car.z), recent = trail.slice(startIdx).map((e) => e.n), before = recent.filter((n) => n !== (tg.street || here));
     M.vars.lastStreet = before.length ? before[before.length - 1] : (trail.length > 1 ? trail[trail.length - 2].n : here || '');
@@ -238,7 +240,19 @@ export async function createGame(ctx) {
   }
 
   /* ---------- Funkfahrten: Abholen an echten Ecken, Fahrgast zu echten Zielen ---------- */
-  let job = null, offer = null, offerT = 25;
+  let job = null, offer = null, offerT = 25, goal = null, aborted = false;
+  // Zielmarkierung: goldener Ring mit Lichtsäule; ohne Navi erst auf den letzten 90 m (sonst wäre die Ortskunde geschenkt)
+  const gMark = new THREE.Group(), gMat = new THREE.MeshBasicMaterial({ color: 0xffc83a, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  gMark.add(new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 26, 24, 1, true).translate(0, 13, 0), gMat), new THREE.Mesh(new THREE.RingGeometry(2.6, 3.4, 32).rotateX(-Math.PI / 2).translate(0, 0.08, 0), new THREE.MeshBasicMaterial({ color: 0xffc83a, fog: false })));
+  gMark.visible = false; scene.add(gMark);
+  function markTick(t) { const p = goal && goal.at(); const d = p ? Math.hypot(p[0] - car.x, p[1] - car.z) : 1e9; gMark.visible = !!p && (goal.navi || d < 90); if (gMark.visible) { gMark.position.set(p[0], 0, p[1]); gMat.opacity = 0.22 + Math.sin(t * 4) * 0.08; } }
+  // Fahrgast als Figur (Neon-Bay-Figur): wartet an der Ecke, steigt ein, geht am Ziel weg
+  let pax = null;
+  function paxShow(x, z, n) { if (pax) pax.w.show(false); const w = createWalker({ THREE, scene, blocked, surfaceAt, look: randomLook(n) }); const sp = sidewalkSpot(x, z, 3, 14) || [x, z]; w.place(sp[0], sp[1], 0); w.show(true); pax = { w, leave: 0 }; }
+  function paxTick(dt) { if (!pax) return; const P = pax.w.P; if (pax.leave > 0) { pax.leave -= dt; pax.w.step(dt, { f: true }, pax.dir); if (pax.leave <= 0) { pax.w.show(false); scene.remove(pax.w.group); pax = null; } return; } const d = Math.hypot(car.x - P.x, car.z - P.z); if (d < 40) P.h += (((Math.atan2(car.x - P.x, car.z - P.z) - P.h + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI) * Math.min(1, dt * 4); pax.w.step(dt, {}, 0); }
+  function paxBoard() { if (pax) { pax.w.show(false); scene.remove(pax.w.group); pax = null; } }
+  function paxDrop(n) { const s = Math.sin(car.h), c = Math.cos(car.h); paxShow(car.x + c * 2.2, car.z - s * 2.2, n); pax.leave = 5; pax.dir = car.h + Math.PI / 2; }
+  function cancelJob() { if (!job) return false; aborted = true; return true; }
   function makeOffer() {
     const near = CORNERS.filter((c) => { const d = Math.hypot(c.x - car.x, c.z - car.z); return d > 250 && d < 900; }); if (!near.length) return null;
     const st = pick(near), goals = [...SIGHTS.filter((g) => !g.secret).map((g) => ({ x: g.x, z: g.z, label: g.name })), ...CORNERS.filter(() => Math.random() < 0.02).map((c) => ({ x: c.x, z: c.z, label: c.n[0] + ' Ecke ' + c.n[1] }))].filter((g) => { const d = Math.hypot(g.x - st.x, g.z - st.z); return d > 700 && d < 3500; });
@@ -250,11 +264,13 @@ export async function createGame(ctx) {
     const pick1 = { type: 'goto', target: { xz: [o.from.x, o.from.z], label: o.from.label }, r: 22, stop: true, obj: 'Abholen: ' + o.from.label };
     M = { def: { id: 'job', title: 'Funkfahrt', rules: { navi: noNavi ? 'off' : 'on' } }, vars: {}, step: 0 }; M.def.steps = [pick1];
     document.documentElement.classList.toggle('rf-nonavi', noNavi);
-    await doGoto(pick1);
+    const look = Math.floor(Math.random() * 4096); paxShow(o.from.x, o.from.z, look); aborted = false;
+    const quit = () => { paxBoard(); aborted = false; navi.clearDest(); document.documentElement.classList.remove('rf-nonavi'); setObj(''); M = null; job = null; funk([{ who: 'trude', t: 'Fahrt storniert. Ich geb sie an Wagen sieben.' }]); };
+    await doGoto(pick1); if (aborted) return quit(); paxBoard();
     funk([{ who: 'fahrgast', name: o.p.name, t: fill(o.p.hi, { ziel: o.to.label }) }]);
     const R = navi.route(car.x, car.z, o.to.x, o.to.z), L = R ? R.len : Math.hypot(o.to.x - car.x, o.to.z - car.z) * 1.3, limit = Math.round(L / 9 + 40), t0 = now();
     const drop = { type: 'goto', target: { xz: [o.to.x, o.to.z], label: o.to.label }, r: 35, stop: true, limit, obj: 'Fahrgast zur ' + o.to.label };
-    M.def.steps = [drop]; await doGoto(drop);
+    M.def.steps = [drop]; await doGoto(drop); if (aborted) return quit(); paxDrop(look);
     const t = now() - t0, onTime = t <= limit, base = 6 + L / 1000 * 2.4, pay = Math.round(base * (noNavi ? 1.5 : 1) * (onTime ? 1.15 : 0.8) + job.newStreets * 0.5);
     funk([{ who: 'fahrgast', name: o.p.name, t: o.p.bye }, { who: 'trude', t: (onTime ? 'Sauber, Jung. ' : 'Bisschen lahm, aber angekommen. ') + pay + ' € auf die Kladde.' }]);
     S.euro += pay; S.jobs++; save(); hud(); document.documentElement.classList.remove('rf-nonavi'); setObj(''); M = null; job = null;
@@ -271,7 +287,7 @@ export async function createGame(ctx) {
   const ZENTRALE = () => resolve({ corner: ['Bilker Allee', 'Friedrichstraße'] });
   const zBeam = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 120, 20, 1, true).translate(0, 60, 0), new THREE.MeshBasicMaterial({ color: 0xffc83a, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide, fog: false }));
   zBeam.visible = false; zBeam.frustumCulled = false; scene.add(zBeam);
-  let storyBusy = false;
+  let storyBusy = false, storyNext = null;
   async function story() {
     if (storyBusy) return; storyBusy = true;
     if (!S.intro) { await card([{ who: 'trude', name: 'RHEINFUNK', t: '<h2>📻 RHEINFUNK</h2>Daniel ist ein wilder, cooler Typ mit Lederjacke und eigenem Kopf. Seine Großtante Trude betreibt in Bilk die letzte Funkzentrale Düsseldorfs – und braucht einen Fahrer. Gegen sie: GLANZ, eine Fahrdienst-App mit KI-Navi.<br><br><b>E</b> aussteigen/einsteigen/reden · <b>Shift</b> rennen · <b>F</b> Funk annehmen · <b>J</b> Kladde · Maus ziehen: umsehen' }]); S.intro = true; save(); }
@@ -279,16 +295,16 @@ export async function createGame(ctx) {
     storyBusy = false;
   }
   function storyTick() {
-    const z = ZENTRALE(), avail = S.done.includes('m1-zentrale') && !S.done.includes('m2-ortskunde') && !M && !job;
+    const z = ZENTRALE(), nextId = STORY.find((id) => !S.done.includes(id)), avail = S.done.includes('m1-zentrale') && nextId && !M && !job; storyNext = nextId;
     zBeam.visible = !!(avail && z); if (z) zBeam.position.set(z.x, 0, z.z);
-    if (avail && z && Math.hypot(car.x - z.x, car.z - z.z) < 30 && !onFoot()) return 'Trudes Prüfung starten';
+    if (avail && z && Math.hypot(car.x - z.x, car.z - z.z) < 30 && !onFoot()) return storyNext === 'm2-ortskunde' ? 'Trudes Prüfung starten' : 'Nächster Auftrag: ' + MISSIONS[storyNext].title;
     return null;
   }
 
   /* ---------- Kontext-Taste E ---------- */
   function context() {
     if (cardOpen) return cardOpen.next ? cardOpen.next() : null;
-    if (!onFoot()) { const s = storyTick(); if (s && Math.abs(car.v) < 2) return runMission(MISSIONS['m2-ortskunde']); return exitCar(); }
+    if (!onFoot()) { const s = storyTick(); if (s && Math.abs(car.v) < 2) return runMission(MISSIONS[storyNext]); return exitCar(); }
     const P = W.P;
     let best = null, bd = 2.8; for (const n of people) if (n.w) { const d = Math.hypot(n.w.P.x - P.x, n.w.P.z - P.z); if (d < bd) { bd = d; best = n; } }
     if (best) { talkedTo = best.id; if (!M || M.def.steps[M.step]?.type !== 'talk') funk([{ who: best.id, t: pick(best.lines) }]); return; }
@@ -319,7 +335,7 @@ export async function createGame(ctx) {
   let placeT = 0, secretT = 0;
   function update(dt) {
     for (let i = waits.length - 1; i >= 0; i--) if (waits[i].f()) { const w = waits.splice(i, 1)[0]; w.res(); }
-    funkTick(dt); funkTickJobs(dt); kladdeTick(dt);
+    funkTick(dt); funkTickJobs(dt); kladdeTick(dt); markTick(now()); paxTick(dt);
     if ((placeT += dt) > 1) { placeT = 0; placeThings(); }
     for (const n of people) if (n.w) { const d = Math.hypot(n.w.P.x - car.x, n.w.P.z - car.z); if (d < 12) { n.w.P.h += (((Math.atan2(car.x - n.w.P.x, car.z - n.w.P.z) - n.w.P.h + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI) * Math.min(1, dt * 4); } n.w.step(dt, {}, 0); }
     if (onFoot() && (secretT += dt) > 0.5) { secretT = 0; for (const g of SIGHTS) if (g.secret && !S.secrets.includes(g.name) && Math.hypot(g.x - car.x, g.z - car.z) < 18) { S.secrets.push(g.name); save(); hud(); funk([{ who: 'kirchhoff', t: 'Ein Geheimtipp! ' + g.name + '. Fußnote: Das steht in keinem Navi.' }]); navi.openSight(g); } }
@@ -327,5 +343,5 @@ export async function createGame(ctx) {
   }
   hud(); let paused = () => false;
   if (ctx.autostart !== false) setTimeout(story, 600);
-  return { npcPos: (id) => { const n = people.find((q) => q.id === id && q.w); return n && [n.w.P.x, n.w.P.z]; }, walkerP: () => W.P, onFoot, walk, cam, update, parked: () => parked, frozen: () => !!cardOpen || paused(), start: () => setTimeout(story, 300), setPause: (fn) => { paused = fn; }, kladde: () => kladdeView(), toCar: () => { if (onFoot()) enterCar(); }, reset: () => { for (const k of Object.keys(S)) delete S[k]; Object.assign(S, { v: 1, euro: 0, done: [], unlock: [], kladde: [], stamps: [], secrets: [], jobs: 0, intro: false }); known.clear(); save(); hud(); }, S, runMission, MISSIONS, context, resolve, state: () => ({ onFoot: onFoot(), mission: M && M.def.id, step: M && M.step, vars: M && M.vars, offer: !!offer, job: !!job, kladde: known.size, euro: S.euro, stamps: S.stamps.length, people: people.filter((p) => p.w).map((p) => p.id), signs: signs.filter((s) => s.mesh).length, walker: { ...W.P } }), makeOffer, acceptOffer: () => offer && acceptOffer(), forceOffer: () => { offer = makeOffer(); return offer; }, card: () => cardOpen, quizPick: (i) => cardOpen && cardOpen.pick && cardOpen.pick(i), next: () => cardOpen && cardOpen.next && cardOpen.next() };
+  return { goalAt: () => goal && goal.at(), cancelJob, job: () => job, pax: () => pax && [pax.w.P.x, pax.w.P.z], npcPos: (id) => { const n = people.find((q) => q.id === id && q.w); return n && [n.w.P.x, n.w.P.z]; }, walkerP: () => W.P, onFoot, walk, cam, update, parked: () => parked, frozen: () => !!cardOpen || paused(), start: () => setTimeout(story, 300), setPause: (fn) => { paused = fn; }, kladde: () => kladdeView(), toCar: () => { if (onFoot()) enterCar(); }, reset: () => { for (const k of Object.keys(S)) delete S[k]; Object.assign(S, { v: 1, euro: 0, done: [], unlock: [], kladde: [], stamps: [], secrets: [], jobs: 0, intro: false }); known.clear(); save(); hud(); }, S, runMission, MISSIONS, context, resolve, state: () => ({ onFoot: onFoot(), mission: M && M.def.id, step: M && M.step, vars: M && M.vars, offer: !!offer, job: !!job, kladde: known.size, euro: S.euro, stamps: S.stamps.length, people: people.filter((p) => p.w).map((p) => p.id), signs: signs.filter((s) => s.mesh).length, walker: { ...W.P } }), makeOffer, acceptOffer: () => offer && acceptOffer(), forceOffer: () => { offer = makeOffer(); return offer; }, card: () => cardOpen, quizPick: (i) => cardOpen && cardOpen.pick && cardOpen.pick(i), next: () => cardOpen && cardOpen.next && cardOpen.next() };
 }

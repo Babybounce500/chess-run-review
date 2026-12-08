@@ -7,11 +7,12 @@ const require = createRequire(import.meta.url), puppeteer = require('puppeteer-c
 const root = path.resolve(import.meta.dirname, '..'), out = path.join(root, 'shots-spiel'); fs.mkdirSync(out, { recursive: true });
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css' };
 const server = http.createServer((q, r) => { let f = path.join(root, decodeURIComponent(q.url.split('?')[0])); if (f.endsWith(path.sep) || q.url === '/') f = path.join(root, 'index.html'); fs.readFile(f, (e, b) => { if (e) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream' }); r.end(b); }); });
-await new Promise((r) => server.listen(0, '127.0.0.1', r)); const base = 'http://127.0.0.1:' + server.address().port + '/';
+await new Promise((r) => server.listen(0, '127.0.0.1', r)); const base = process.env.BASE || 'http://127.0.0.1:' + server.address().port + '/';   // BASE=https://… prüft die Live-Seite
+if (process.env.BASE) console.log('  Live-Test gegen ' + base);
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new', args: ['--no-sandbox', '--ignore-gpu-blocklist'] });
 let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) { pass++; console.log('  ok   ' + n); } else { fail++; console.log('  FAIL ' + n + (x !== undefined ? ' -> ' + JSON.stringify(x) : '')); } };
 try {
-  const p = await browser.newPage(), errors = []; p.on('pageerror', (e) => errors.push(String(e).slice(0, 200))); p.on('console', (m) => { if (m.type() === 'error' && !/wikimedia|net::/.test(m.text())) errors.push(m.text().slice(0, 200)); });
+  const p = await browser.newPage(), errors = []; p.on('pageerror', (e) => errors.push(process.env.DBG ? String(e.stack).slice(0, 600) : String(e).slice(0, 200))); p.on('console', (m) => { if (m.type() === 'error' && !/wikimedia|net::/.test(m.text())) errors.push(m.text().slice(0, 200)); });
   await p.setViewport({ width: 1280, height: 720 }); await p.goto(base + '?test&city=duesseldorf&spiel', { waitUntil: 'domcontentloaded', timeout: 120000 });
   await p.evaluate(() => localStorage.clear());
   await p.reload({ waitUntil: 'domcontentloaded' });
@@ -63,9 +64,68 @@ try {
   await p.screenshot({ path: path.join(out, '3-pause-auftraege.png') });
   await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await w(300);
   ok('weiter nach Esc', await ev(() => window.__eu.menu.screen() === 'play'));
-  // Funkauftrag
-  const of = await ev(() => { const o = window.__eu.game.forceOffer(); return o && { from: o.from.label, p: o.p }; });
+  // Funkfahrt komplett: Angebot, Navi-Wahl, Fahrgast wartet, einsteigen, Ziel, bezahlen, Fahrgast geht
+  await ev(() => window.__eu.game.toCar()); await w(300);
+  const euro0 = (await G()).euro;
+  const of = await ev(() => { const o = window.__eu.game.forceOffer(); return o && { from: o.from.label, to: o.to.label }; });
   ok('Funkauftrag mit echten Straßen', of && / Ecke /.test(of.from), of);
+  await ev(() => { window.__eu.game.acceptOffer(); }); await w(400); await ev(() => window.__eu.game.quizPick(0)); await w(800);
+  const tp = async () => { const g = await ev(() => window.__eu.game.goalAt()); if (g) await ev(([x, z]) => { const c = window.__eu.car; c.x = x; c.z = z; c.v = 0; }, g); return g; };
+  ok('Fahrgast wartet an der Ecke', !!(await ev(() => window.__eu.game.pax())));
+  await tp(); await w(1500);
+  ok('Fahrgast steigt ein', !(await ev(() => window.__eu.game.pax())) && !!(await ev(() => window.__eu.game.goalAt())));
+  await tp(); await w(1500);
+  const after = await G();
+  ok('Fahrt bezahlt', after.euro > euro0 && !after.job, [euro0, after.euro]);
+  ok('Fahrgast steigt am Ziel aus', !!(await ev(() => window.__eu.game.pax())));
+  await p.screenshot({ path: path.join(out, '4-fahrgast-aus.png') });
+  // Abbrechen über das Pausemenü
+  await ev(() => { window.__eu.game.forceOffer(); window.__eu.game.acceptOffer(); }); await w(400); await ev(() => window.__eu.game.quizPick(1)); await w(600);
+  await p.keyboard.press('Escape'); await w(300);
+  ok('Pausemenü bietet Abbrechen', await ev(() => !!document.getElementById('rfm-cancel')));
+  await p.click('#rfm-cancel'); await w(1200);
+  ok('Fahrt abgebrochen', await ev(() => !window.__eu.game.job() && !window.__eu.game.pax() && !document.documentElement.classList.contains('rf-nonavi')));
+  // Mission 2 „Ortskunde, Jung!“: an der Zentrale mit E starten, Ziele anfahren, Quiz beantworten
+  await ev(([x, z]) => { const c = window.__eu.car; c.x = x; c.z = z; c.v = 0; }, zc); await w(1200);
+  await p.keyboard.press('KeyE'); await w(600);
+  ok('Mission 2 startet an der Zentrale', (await G()).mission === 'm2-ortskunde', await G());
+  let quizzes = 0, gotos = 0;
+  for (let i = 0; i < 80; i++) {
+    const s2 = await G(); if (!s2.mission) break; if (process.env.DBG) console.log('    m2', s2.step, JSON.stringify(s2.vars));
+    const c2 = await ev(() => { const c = window.__eu.game.card(); return c ? (c.pick ? 'quiz' : 'card') : null; });
+    if (c2 === 'quiz') { quizzes++; await ev(() => window.__eu.game.quizPick(0)); }
+    else if (c2 === 'card') await ev(() => window.__eu.game.next());
+    else { const g = await ev(() => window.__eu.game.goalAt()); if (g) { gotos++; await ev(async ([gx, gz]) => { const c = window.__eu.car, x0 = c.x, z0 = c.z; for (let k = 1; k <= 8; k++) { const t = k / 9; c.x = x0 + (gx - x0) * t; c.z = z0 + (gz - z0) * t; c.v = 4; c.h = Math.atan2(gx - x0, gz - z0); await new Promise((r) => setTimeout(r, 450)); } c.x = gx; c.z = gz; c.v = 0; }, g); } }
+    await w(c2 ? 250 : 1200);
+  }
+  const m2 = await G();
+  ok('Mission 2 läuft durch (Ziele und Quizfragen)', !m2.mission && gotos >= 4 && quizzes >= 2, { gotos, quizzes, m2: m2.mission });
+  console.log((await ev(() => window.__eu.game.S.done.includes('m2-ortskunde'))) ? '    Mission 2 bestanden' : '    Mission 2 durchgefallen (Zufallsantworten)');
+  // Mission 3 „Radschläger-Rallye“: Auto-Etappen, dann zu Fuß (Mission 2 ggf. als bestanden setzen, falls Zufallsantworten durchgefallen sind)
+  await ev(() => { const S = window.__eu.game.S; if (!S.done.includes('m2-ortskunde')) S.done.push('m2-ortskunde'); });
+  await ev(([x, z]) => { const c = window.__eu.car; c.x = x; c.z = z; c.v = 0; }, zc); await w(1200);
+  ok('Zentrale bietet Mission 3 an', await ev(() => /Radschläger/.test(document.getElementById('rf-hint').textContent)));
+  await p.keyboard.press('KeyE'); await w(600);
+  ok('Mission 3 startet', (await G()).mission === 'm3-rallye');
+  let footLegs = 0;
+  for (let i = 0; i < 80; i++) {
+    const s3 = await G(); if (!s3.mission) break;
+    const c3 = await ev(() => !!window.__eu.game.card());
+    if (c3) { await ev(() => window.__eu.game.next()); await w(250); continue; }
+    const g = await ev(() => window.__eu.game.goalAt());
+    if (!g && !s3.onFoot) { await ev(() => { window.__eu.car.v = 0; }); await p.keyboard.press('KeyE'); await w(500); continue; }
+    if (g) { if (s3.onFoot) footLegs++; await ev(async ([gx, gz]) => { const G = window.__eu.game, foot = G.onFoot(), o = foot ? G.walkerP() : window.__eu.car, x0 = o.x, z0 = o.z; for (let k = 1; k <= 6; k++) { const t = k / 7; o.x = x0 + (gx - x0) * t; o.z = z0 + (gz - z0) * t; if (!foot) window.__eu.car.v = 4; await new Promise((r) => setTimeout(r, 400)); } o.x = gx; o.z = gz; if (!foot) window.__eu.car.v = 0; }, g); }
+    await w(900);
+  }
+  const m3 = await ev(() => window.__eu.game.S.done.includes('m3-rallye'));
+  ok('Mission 3 geschafft, zwei Etappen zu Fuß', m3 && footLegs >= 2, { m3, footLegs });
+  await p.screenshot({ path: path.join(out, '6-rallye.png') });
+  // Nacht: Verkehr fährt mit Licht
+  await ev(() => window.__eu.dn.set(22.5, false)); await w(1500);
+  const ls = await ev(() => window.__eu.life.stats());
+  ok('Verkehr nachts mit Licht', ls.night && ls.lights > 10, ls);
+  await p.screenshot({ path: path.join(out, '5-nacht-verkehr.png') });
+  await ev(() => window.__eu.dn.set(12, false));
   // Kladde
   ok('Kladde füllt sich', (await G()).kladde >= 1);
   // Garage mit Neon-Bay-Autos

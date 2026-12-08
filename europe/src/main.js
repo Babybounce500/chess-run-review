@@ -743,12 +743,12 @@ function place(dt) {
 }
 let last = performance.now(), frames = 0, fpsT = 0, fps = 0;
 function frame(now) {
+  requestAnimationFrame(frame);   // zuerst neu anmelden: ein Fehler in einem Bild friert das Spiel nicht ein
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   dn.update(dt); LM.update(performance.now() / 1000); AP.update(dt, dn.st.night, performance.now() / 1000); updateClocks(dn.st.hours, dn.st.night); { const on = dn.st.night > 0.2 && (now % 1500) < 750; for (const b of BLINK) b.visible = on; }
   drive(dt); if (GAME) GAME.update(dt); if (LIFE && !V.fly) LIFE.update(dt, !(GAME && GAME.onFoot()) && !(tours && tours.T.active)); moveTrains(dt); place(dt); navi.update(dt); stream(); renderer.render(scene, camera);
   frames++; fpsT += dt; if (fpsT > 1) { fps = frames / fpsT; frames = 0; fpsT = 0; }
   hudT += dt; if (hudT > 0.2) { hudT = 0; $('kmh').textContent = Math.round(Math.abs(car.v) * 3.6); $('speed').lastChild.textContent = V.fly ? ' km/h · ' + Math.round(car.y) + ' m Höhe' : ' km/h'; const s = streetAt(car.x, car.z); if (s) $('street').textContent = s; }
-  requestAnimationFrame(frame);
 }
 let tours = null;
 const LM = createLandmarks({ THREE, scene, sights: SIGHTS, MATS, addSolid: (poly) => { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const q of poly) { x0 = Math.min(x0, q[0]); z0 = Math.min(z0, q[1]); x1 = Math.max(x1, q[0]); z1 = Math.max(z1, q[1]); } const bb = [x0, z0, x1, z1]; solidGrid.add(bb, { p: poly, bb, top: 999 }, { key: 'lm', keys: new Set(), group: null }); } });
@@ -758,7 +758,7 @@ const toast = (t) => { const el = document.getElementById('navtoast'); el.textCo
 tours = createTours({ THREE, car, D, sights: SIGHTS, pickVehicle: (k) => { buildVehicle(k); document.documentElement.classList.toggle('flying', !!V.fly); }, toast });
 const dn = createDayNight({ THREE, scene, sun, hemi, sky: scene.userData.sky, MATS });
 // Stadtleben: Verkehr und Passanten (Taste L schaltet um, ?leer startet ohne)
-if (CHUNKED) { try { const N = await (await fetch('data/' + city + '/nav.json')).json(); LIFE = createLife({ THREE, scene, N, car, blocked, surfaceAt }); if (params.has('leer')) LIFE.setOn(false); } catch (e) { console.warn('Stadtleben:', e); } }
+{ try { const N = await (await fetch(CHUNKED ? 'data/' + city + '/nav.json' : 'data/' + city + '.nav.json')).json(); LIFE = createLife({ THREE, scene, N, car, blocked, surfaceAt, MATS, extra: () => GAME && GAME.parked() }); if (params.has('leer')) LIFE.setOn(false); setInterval(() => { if (!LIFE.on() || document.hidden) return; const k = LIFE.density(); if (fps < 26 && k > 0.4) LIFE.density(k - 0.15); else if (fps > 42 && k < 1) LIFE.density(k + 0.1); }, 3000); } catch (e) { console.warn('Stadtleben:', e); } }
 // Spielbereich RHEINFUNK (?spiel): zu Fuß, Funk, Aufträge, Story – lädt nur auf Wunsch
 if (params.has('spiel')) { try { const { createGame } = await import('./game/index.js'); GAME = await createGame({ autostart: false, THREE, scene, camera, car, keys, blocked, surfaceAt, streetAt, D, city, SIGHTS, navi, dn, toast, tours, getV: () => V, stick: { get x() { return stick.x; }, get y() { return stick.y; } } }); const { createMenu } = await import('./game/menu.js'); MENU = createMenu({ game: GAME, life: LIFE, dn, toggleGarage }); GAME.setPause(MENU.paused); } catch (e) { console.error('Rheinfunk:', e); } }
 $('boot').remove(); requestAnimationFrame(frame);
