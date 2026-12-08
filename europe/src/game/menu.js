@@ -22,7 +22,7 @@ const CSS = `
 #rfm .body{display:flex;flex-direction:column;gap:8px}#rfm .body h3{margin:8px 0 0;font-size:1rem;color:#ffc83a}
 #rfm-pause{position:fixed;right:16px;top:268px;z-index:35;width:44px;height:44px;border-radius:50%;border:1.5px solid rgba(255,214,120,.5);background:rgba(34,26,14,.85);color:#ffc83a;font:700 18px system-ui;cursor:pointer}
 @media (max-width:700px){#rfm-pause{top:226px;right:12px}}
-#rfm .row{display:flex;justify-content:space-between;gap:10px;padding:8px 12px;border-radius:12px;background:rgba(255,255,255,.05)}#rfm .row.done{opacity:.6}
+#rfm .row{display:flex;justify-content:space-between;gap:10px;padding:8px 12px;border-radius:12px;background:rgba(255,255,255,.05)}#rfm .row.done{opacity:.6}#rfm .rfm-guide{border:0;border-radius:8px;padding:3px 9px;background:#c9a227;color:#1b1608;font:700 12px system-ui;cursor:pointer}
 #rfm .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center}#rfm .stats b{display:block;font-size:1.3rem;color:#ffc83a}
 `;
 const HELP = '<b>W A S D</b> fahren und laufen · <b>E</b> aussteigen, einsteigen, reden · <b>Shift</b> rennen · <b>Leertaste</b> springen · <b>F</b> Funkauftrag annehmen · <b>J</b> Kladde · <b>N</b> Navi (wenn erlaubt) · <b>G</b> Garage · <b>L</b> Verkehr und Passanten · <b>T</b> Tageszeit · Maus ziehen: umsehen · <b>Esc</b> Pause';
@@ -72,8 +72,11 @@ export function createMenu({ game, life, dn, toggleGarage }) {
     b.append(el(`<div class="stats"><div><b>${S.euro} €</b>Kasse</div><div><b>${st.kladde}</b>Straßen</div><div><b>${S.stamps.length}</b>Stempel</div><div><b>${S.jobs || 0}</b>Fahrten</div></div>`));
     b.append(el('<h3>Geschichte</h3>'));
     for (const [id, t] of Object.entries(TITLES)) { const done = S.done.includes(id), cur = st.mission === id; b.append(el(`<div class="row${done ? ' done' : ''}"><span>${CHARS.trude.icon} ${t}</span><span>${done ? '✔ erledigt' : cur ? '▶ läuft' : (id === 'm1-zentrale' || S.done.includes(Object.keys(TITLES)[Object.keys(TITLES).indexOf(id) - 1])) ? 'offen' : '🔒'}</span></div>`)); }
+    b.append(el('<h3>Nebenaufträge</h3>'));
+    for (const q of game.sides()) { const r = el(`<div class="row${q.done ? ' done' : ''}"><span>${CHARS[q.giver].icon} ${q.title} <small style="opacity:.7">· ${CHARS[q.giver].name}</small></span><span>${q.done ? '✔ erledigt' : q.running ? '▶ läuft' : q.open ? '<button class="rfm-guide" data-id="' + q.id + '">📍 Hinführen</button>' : '🔒'}</span></div>`); b.append(r); }
+    b.querySelectorAll('.rfm-guide').forEach((x) => (x.onclick = () => { game.guide(x.dataset.id); resume(); }));
     b.append(el('<h3>Funk</h3>'));
-    b.append(el(`<div class="row"><span>📻 Funkaufträge</span><span>${S.unlock.includes('funk') ? 'frei – Taste F, wenn der Funk ruft' : '🔒 nach „Zentrale Bilk“'}</span></div>`));
+    b.append(el(`<div class="row"><span>📻 Funkaufträge</span><span>${S.unlock.includes('funk') ? 'frei – Taxi, Kurier, Eilfahrt, Stadtrundfahrt · Taste F, wenn der Funk ruft' : '🔒 nach „Zentrale Bilk“'}</span></div>`));
     c.querySelector('#rfm-close').onclick = closePanel; return c;
   }
   function openPanel(fn) { panel = fn; render(); }
@@ -81,7 +84,7 @@ export function createMenu({ game, life, dn, toggleGarage }) {
   function play() { screen = 'play'; panel = null; render(); game.start(); }
   function resume() { screen = 'play'; panel = null; render(); }
   addEventListener('keydown', (e) => {
-    const gar = document.getElementById('garage'); if (e.key !== 'Escape' || game.card() || (gar && !gar.hidden) || (document.activeElement && document.activeElement.tagName === 'INPUT')) return;
+    const gar = document.getElementById('garage'), cmap = document.getElementById('citymap'); if (e.key !== 'Escape' || game.card() || (gar && !gar.hidden) || (cmap && !cmap.hidden) || (document.activeElement && document.activeElement.tagName === 'INPUT')) return;
     if (closePanel()) return; if (screen === 'play') { screen = 'pause'; render(); } else if (screen === 'pause') resume();
   });
   const pb = el('<button id="rfm-pause" title="Pause (Esc)">⏸</button>'); document.body.append(pb);

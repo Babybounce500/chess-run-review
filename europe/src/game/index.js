@@ -5,7 +5,8 @@ import { drawPortrait } from '../nb/portraits.js';
 import { randomLook } from '../nb/crowd.js';   // Aussehen der Fahrgäste wie die Passanten in Neon Bay   // Porträts aus Neon Bay
 const face = (who) => (CHARS[who] && CHARS[who].look ? '<canvas class="pt" width="112" height="112" data-who="' + who + '"></canvas>' : '');
 const paint = (box) => box.querySelectorAll('canvas.pt').forEach((cv) => drawPortrait(cv, cv.dataset.who));
-import { CHARS, NPCS, MISSIONS, PERSONAS, FUNK_CALLS, STORY } from './content.js';
+import { CHARS, NPCS, MISSIONS, PERSONAS, FUNK_CALLS, STORY, SIDE, JOB_KINDS } from './content.js';
+import { heroCar } from '../nb/vehiclemodels.js';
 
 export async function createGame(ctx) {
   const { THREE, scene, camera, car, keys, blocked, surfaceAt, streetAt, D, city, SIGHTS, navi, dn, toast, getV, stick, tours } = ctx;
@@ -56,7 +57,7 @@ export async function createGame(ctx) {
   #rf-card>div{background:#fbf7ee;color:#221c14;border-radius:16px;max-width:min(640px,94vw);width:100%;padding:16px 18px;font:16px/1.45 system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.45);border-top:6px solid var(--c,#c9a227)}
   #rf-card canvas.pt{float:left;width:84px;height:84px;border-radius:14px;margin:0 14px 6px 0;box-shadow:0 3px 10px rgba(0,0,0,.3)}#rf-card .who{display:flex;align-items:center;gap:10px;font-weight:800;color:var(--c,#c9a227);text-transform:uppercase;font-size:13px;letter-spacing:.05em}#rf-card .who i{font-style:normal;font-size:30px}
   #rf-card p{margin:8px 0 10px;font-size:17px}#rf-card .go{float:right;color:#8a7a5a;font-size:12px}
-  #rf-card .opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}#rf-card .opts button{font:600 15px system-ui;padding:10px;border-radius:10px;border:2px solid #d8ccb0;background:#fff;cursor:pointer;text-align:left}#rf-card .opts button:hover{border-color:#c9a227}
+  #rf-card .opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}#rf-card .opts button{font:600 15px system-ui;color:#221c14;padding:10px;border-radius:10px;border:2px solid #d8ccb0;background:#fff;cursor:pointer;text-align:left}#rf-card .opts button:hover{border-color:#c9a227;background:#fff8e2}
   #rf-card h2{margin:0 0 6px;font-size:26px;letter-spacing:.08em}
   #rf-hint{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);z-index:35;background:rgba(18,20,30,.85);color:#fff;font:700 14px system-ui;padding:7px 14px;border-radius:20px;pointer-events:none}#rf-hint:empty{display:none}
   #rf-hint kbd{background:#c9a227;color:#1b1608;border-radius:5px;padding:1px 7px;margin-right:6px}
@@ -150,7 +151,7 @@ export async function createGame(ctx) {
   const SIGNMAT = [new THREE.MeshLambertMaterial({ color: 0x2b2f3a }), new THREE.MeshLambertMaterial({ color: 0x1f5c8a }), new THREE.MeshLambertMaterial({ color: 0xf3ead6 })];
   function placeThings() {
     for (const n of people) { if (n.placed) continue; const a = resolve(n.at); if (!a) { n.placed = true; continue; } if (Math.hypot(a.x - car.x, a.z - car.z) > 320) continue; const sp = sidewalkSpot(a.sx ?? a.x, a.sz ?? a.z, 4, 22); if (!sp) continue;
-      const w = createWalker({ THREE, scene, blocked, surfaceAt, look: CHARS[n.id].look }); w.place(sp[0], sp[1], 0); w.show(true); w.step(0.016, {}, 0); const lb = label(CHARS[n.id].name, CHARS[n.id].col); lb.position.set(0, 2.25, 0); w.group.add(lb); n.w = w; n.placed = true; }
+      const w = createWalker({ THREE, scene, blocked, surfaceAt, look: CHARS[n.id].look }); w.place(sp[0], sp[1], 0); w.show(true); w.step(0.016, {}, 0); const lb = label(CHARS[n.id].name, CHARS[n.id].col); lb.position.set(0, 2.25, 0); w.group.add(lb); const bang = label('❗ Auftrag', '#ffc83a'); bang.position.set(0, 2.85, 0); bang.visible = false; w.group.add(bang); n.bang = bang; n.w = w; n.placed = true; }
     for (const s of signs) { if (s.placed || Math.hypot(s.g.x - car.x, s.g.z - car.z) > 300) continue; const sp = sidewalkSpot(s.g.x, s.g.z, 3, 26); if (!sp) { s.placed = true; continue; }
       const g = new THREE.Group(); const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.3, 0.1), SIGNMAT[0]); post.position.y = 0.65; const board = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.6, 0.06), SIGNMAT[1]); board.position.y = 1.45; const face = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.48), SIGNMAT[2]); face.position.set(0, 1.45, 0.035); g.add(post, board, face);
       g.position.set(sp[0], 0, sp[1]); g.rotation.y = Math.atan2(s.g.x - sp[0], s.g.z - sp[1]) + Math.PI; scene.add(g); s.mesh = g; s.x = sp[0]; s.z = sp[1]; s.placed = true; }
@@ -199,13 +200,15 @@ export async function createGame(ctx) {
       else if (st.type === 'branch') { if (cond(st.if)) next = st.next; else next = null; }
       else if (st.type === 'set') Object.assign(M.vars, st.vars);
       else if (st.type === 'wait') await sleep(st.s);
+      else if (st.type === 'when') { setObj('🎯 ' + st.obj); await until(() => cond(st.if)); }
+      else if (st.type === 'follow') next = (await doFollow(st)) || next;
       if (next === '@success') { result = true; break; } if (next === '@fail') { result = false; break; }
       i = next && st.type !== 'say' || (next && st.type === 'say') ? (idx(next) >= 0 ? idx(next) : i + 1) : i + 1;
       if (next && idx(next) < 0) i = def.steps.length;
     }
     document.documentElement.classList.remove('rf-nonavi'); navi.clearDest(); setObj(''); funkQ.length = 0; if (funkCur && !funkCur.prompt) { funkCur = null; $('rf-funk').hidden = true; }   // alte Ansagen der Mission verwerfen
     if (result) { if (!S.done.includes(def.id)) S.done.push(def.id); const r = def.reward || {}; S.euro += r.euro || 0; for (const u of r.unlock || []) if (!S.unlock.includes(u)) S.unlock.push(u); save(); hud(); toast('✅ ' + def.title + ' geschafft · +' + (r.euro || 0) + ' €'); }
-    else toast('❌ ' + def.title + ' – nochmal an der Zentrale starten');
+    else toast('❌ ' + def.title + (def.side ? ' – nochmal bei ' + CHARS[def.giver].name : ' – nochmal an der Zentrale starten'));
     M = null; return result;
   }
   async function doGoto(st) {
@@ -214,11 +217,13 @@ export async function createGame(ctx) {
     if (naviOn) navi.setDest({ name: tg.label, x: tg.x, z: tg.z, kind: 'mission' });
     goal = { at: () => { if (tg.street && !tg.near) { const p = nearestOnStreet(tg.street, car.x, car.z); return p ? [p.x, p.z] : null; } return [tg.x, tg.z]; }, navi: naviOn };
     if (st.say) { const timed = st.say.filter((l) => l.at), now0 = st.say.filter((l) => !l.at); funk(now0, M.vars); for (const l of timed) setTimeout(() => { if (M && M.step === M.def.steps.indexOf(st)) funk([l], M.vars); }, l.at * 1000); }
-    const reached = () => { if (tg.street && !tg.near) { const p = nearestOnStreet(tg.street, car.x, car.z); return p && p.d < Math.max(st.r, 18); } return Math.hypot(car.x - tg.x, car.z - tg.z) < st.r; };
+    let overT = -9;
+    const reached = () => { if (st.foot && !onFoot()) return false; if (tg.street && !tg.near) { const p = nearestOnStreet(tg.street, car.x, car.z); return p && p.d < Math.max(st.r, 18); } return Math.hypot(car.x - tg.x, car.z - tg.z) < st.r; };
     let late = false;
     await until(() => {
       const left = st.limit ? st.limit - (now() - t0) : null;
       if (left !== null && left < 0 && !late) { late = true; if (M.vars.fehler !== undefined) { M.vars.fehler++; funk([{ who: 'trude', t: 'Zeit is um, Jung. Dat zählt als Fehler. Fahr trotzdem hin.' }]); } }
+      if (st.maxKmh && !onFoot() && Math.abs(car.v) * 3.6 > st.maxKmh + 2 && now() - overT > 3) { overT = now(); M.vars.fehler = (M.vars.fehler || 0) + 1; funk([{ who: M.def.giver || 'trude', t: st.warn || 'Langsamer!' }], M.vars); }
       if (!naviOn && !hinted && now() - t0 > 75) { hinted = true; const dx = tg.x - car.x, dz = tg.z - car.z, a = (Math.atan2(dx, -dz) * 180 / Math.PI + 360) % 360, dir = ['Norden', 'Nordosten', 'Osten', 'Südosten', 'Süden', 'Südwesten', 'Westen', 'Nordwesten'][Math.round(a / 45) % 8]; funk([{ who: 'trude', t: 'Tipp von der Zentrale: Richtung ' + dir + ', noch ' + (Math.hypot(dx, dz) > 950 ? (Math.hypot(dx, dz) / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(Math.hypot(dx, dz) / 50) * 50 + ' m') + '.' }]); }
       setObj('🎯 ' + st.obj + (left !== null ? ' · <em>' + (left > 0 ? Math.ceil(left) + ' s' : 'Zeit um') + '</em>' : '') + (naviOn ? '' : ' · <em>ohne Navi</em>'));
       return aborted || (reached() && (!st.stop || Math.abs(car.v) < 1.5));
@@ -231,8 +236,42 @@ export async function createGame(ctx) {
     M.vars.crossedMajor = majors.length ? majors[majors.length - 1].n : M.vars.lastStreet;
     return null;
   }
+  // Verfolgung: ein dunkler Wagen fährt die echte Route; Abstand halten, nicht verlieren
+  let tail = null;
+  async function doFollow(st) {
+    const a = resolve(st.from), b = resolve(st.to); if (!a || !b) return null;
+    const R = navi.route(a.x, a.z, b.x, b.z); if (!R || R.pts.length < 2) return null;
+    const m = heroCar(st.model || 'limo', st.paint || '#23252c'); m.group.position.y = -0.32; const g = new THREE.Group(); g.add(m.group); scene.add(g);
+    tail = { x: a.x, z: a.z, v: 0, g }; let sp = 0, stuckT = 0, last = now(), lostT = 0, closeT = 0, warned = false, res = null, k = 1;
+    goal = { at: () => [tail.x, tail.z], navi: false };
+    const traffic = () => (window.__eu && window.__eu.life && window.__eu.life.on && window.__eu.life.on() && window.__eu.life.traffic) || [];
+    await until(() => {
+      const t = now(), dt = cardOpen || paused() ? 0 : Math.min(0.1, t - last); last = t;
+      if (aborted) { res = 'abort'; return true; }
+      const d = Math.hypot(car.x - tail.x, car.z - tail.z);
+      let want = d > 110 ? 5 : d > 60 ? 8 : st.speed || 11;
+      const fx = Math.sin(tail.h || 0), fz = Math.cos(tail.h || 0);
+      for (const q of traffic()) { const dx = q.x - tail.x, dz = q.z - tail.z, ah = dx * fx + dz * fz; if (ah > 0 && ah < 9 && Math.abs(dx * fz - dz * fx) < 2.2 && Math.sin(q.h) * fx + Math.cos(q.h) * fz > 0.3 && stuckT < 4) { want = 0; break; } }
+      stuckT = want === 0 ? stuckT + dt : 0;
+      tail.v += (want - tail.v) * Math.min(1, dt * 1.5); sp = Math.min(R.len, sp + tail.v * dt);
+      while (k < R.cum.length - 1 && R.cum[k] < sp) k++;
+      const p0 = R.pts[k - 1], p1 = R.pts[k], u = Math.max(0, Math.min(1, (sp - R.cum[k - 1]) / ((R.cum[k] - R.cum[k - 1]) || 1)));
+      tail.x = p0[0] + (p1[0] - p0[0]) * u; tail.z = p0[1] + (p1[1] - p0[1]) * u; const y = (p0[2] || 0) + ((p1[2] || 0) - (p0[2] || 0)) * u;
+      const hh = Math.atan2(p1[0] - p0[0], p1[1] - p0[1]); tail.h = hh; g.position.set(tail.x, 0.32 + y, tail.z); g.rotation.y = hh;
+      for (const w of m.wheels) { w.spin.rotation.x += tail.v * dt / m.radius; }
+      if (d < 12) { if ((closeT += dt) > 2.5 && !warned) { warned = true; funk([{ who: M.def.giver || 'jojo', t: 'Nicht so dicht! Die sehen dich sonst!' }]); } } else closeT = 0;
+      if (d > (st.lose || 170)) lostT += dt; else lostT = 0;
+      setObj('🎯 ' + st.obj + ' · <em>' + Math.round(d) + ' m' + (d > (st.lose || 170) * 0.7 ? ' · zu weit weg!' : '') + '</em>');
+      if (lostT > 5) { res = 'lost'; return true; }
+      if (sp >= R.len - 0.5) { res = d < (st.lose || 170) ? 'ok' : 'lost'; return true; }
+      return false;
+    });
+    scene.remove(g); tail = null; goal = null; setObj('');
+    return res === 'lost' ? st.onLost || '@fail' : null;
+  }
   async function doQuiz(st) {
     const ans = st.answer === '@lastStreet' ? M.vars.lastStreet : st.answer === '@crossedMajor' ? M.vars.crossedMajor : st.answer; if (!ans) return;
+    if (Array.isArray(st.options)) { const opts = [...st.options].sort(() => Math.random() - 0.5), i = await quiz(st.q, opts, st.who || 'trude'), ok = opts[i] === ans; M.vars.answer = ans; if (!ok && st.onWrong) for (const [k, v] of Object.entries(st.onWrong)) M.vars[k] = (M.vars[k] || 0) + v; funk(ok ? st.right : st.wrong, M.vars); return; }
     const n = +(String(st.options).split(':')[1] || 4), pool = String(st.options).startsWith('@major') ? namesNear(car.x, car.z, 1500, 1) : namesNear(car.x, car.z, 350);
     const others = pool.filter((x) => x !== ans).sort(() => Math.random() - 0.5).slice(0, n - 1), opts = [...others, ans].sort(() => Math.random() - 0.5);
     const i = await quiz(st.q, opts); const ok = opts[i] === ans; M.vars.answer = ans;
@@ -251,38 +290,52 @@ export async function createGame(ctx) {
   let pax = null;
   function paxShow(x, z, n) { if (pax) pax.w.show(false); const w = createWalker({ THREE, scene, blocked, surfaceAt, look: randomLook(n) }); const sp = sidewalkSpot(x, z, 3, 14) || [x, z]; w.place(sp[0], sp[1], 0); w.show(true); pax = { w, leave: 0 }; }
   function paxTick(dt) { if (!pax) return; const P = pax.w.P; if (pax.leave > 0) { pax.leave -= dt; pax.w.step(dt, { f: true }, pax.dir); if (pax.leave <= 0) { pax.w.show(false); scene.remove(pax.w.group); pax = null; } return; } const d = Math.hypot(car.x - P.x, car.z - P.z); if (d < 40) P.h += (((Math.atan2(car.x - P.x, car.z - P.z) - P.h + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI) * Math.min(1, dt * 4); pax.w.step(dt, {}, 0); }
+  let parcel = null;
+  function parcelShow(x, z) { parcelHide(); const sp = sidewalkSpot(x, z, 3, 14) || [x, z], b = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.5, 0.5), new THREE.MeshLambertMaterial({ color: 0xb98a52 })); b.position.set(sp[0], 0.25 + (surfaceAt ? surfaceAt(sp[0], sp[1]) || 0 : 0), sp[1]); const tape = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.06, 0.52), new THREE.MeshLambertMaterial({ color: 0xe8d9a8 })); tape.position.y = 0.2; b.add(tape); scene.add(b); parcel = b; }
+  function parcelHide() { if (parcel) { scene.remove(parcel); parcel = null; } }
   function paxBoard() { if (pax) { pax.w.show(false); scene.remove(pax.w.group); pax = null; } }
   function paxDrop(n) { const s = Math.sin(car.h), c = Math.cos(car.h); paxShow(car.x + c * 2.2, car.z - s * 2.2, n); pax.leave = 5; pax.dir = car.h + Math.PI / 2; }
   function cancelJob() { if (!job) return false; aborted = true; return true; }
+  let forceKind = null;
   function makeOffer() {
     const near = CORNERS.filter((c) => { const d = Math.hypot(c.x - car.x, c.z - car.z); return d > 250 && d < 900; }); if (!near.length) return null;
     const st = pick(near), goals = [...SIGHTS.filter((g) => !g.secret).map((g) => ({ x: g.x, z: g.z, label: g.name })), ...CORNERS.filter(() => Math.random() < 0.02).map((c) => ({ x: c.x, z: c.z, label: c.n[0] + ' Ecke ' + c.n[1] }))].filter((g) => { const d = Math.hypot(g.x - st.x, g.z - st.z); return d > 700 && d < 3500; });
     if (!goals.length) return null; const gl = pick(goals), h = dn.st.hours, ps = PERSONAS.filter((p) => (h >= p.hours[0] && h < p.hours[1]) || (h + 24 >= p.hours[0] && h + 24 < p.hours[1])), pr = pick(ps.length ? ps : PERSONAS);
-    return { from: { x: st.x, z: st.z, label: st.n[0] + ' Ecke ' + st.n[1] }, to: gl, p: pr, t: now() };
+    const kinds = Object.entries(JOB_KINDS).flatMap(([k, v]) => Array(v.w).fill(k)); let kind = pick(kinds), via = null;
+    if (kind === 'rund') { const vs = SIGHTS.filter((g) => !g.secret && g.name !== gl.label && Math.hypot(g.x - st.x, g.z - st.z) > 300 && Math.hypot(g.x - gl.x, g.z - gl.z) > 300 && Math.hypot(g.x - st.x, g.z - st.z) + Math.hypot(g.x - gl.x, g.z - gl.z) < Math.hypot(gl.x - st.x, gl.z - st.z) * 1.8); if (vs.length) via = pick(vs); else kind = 'taxi'; }
+    if (forceKind) { kind = forceKind; if (kind === 'rund' && !via) via = SIGHTS.find((g) => !g.secret && g.name !== gl.label); }
+    return { kind, via: via && { x: via.x, z: via.z, label: via.name }, from: { x: st.x, z: st.z, label: st.n[0] + ' Ecke ' + st.n[1] }, to: gl, p: pr, t: now() };
   }
   async function runJob(o, noNavi) {
     job = { ...o, noNavi, newStreets: 0 };
     const pick1 = { type: 'goto', target: { xz: [o.from.x, o.from.z], label: o.from.label }, r: 22, stop: true, obj: 'Abholen: ' + o.from.label };
     M = { def: { id: 'job', title: 'Funkfahrt', rules: { navi: noNavi ? 'off' : 'on' } }, vars: {}, step: 0 }; M.def.steps = [pick1];
     document.documentElement.classList.toggle('rf-nonavi', noNavi);
-    const look = Math.floor(Math.random() * 4096); paxShow(o.from.x, o.from.z, look); aborted = false;
-    const quit = () => { paxBoard(); aborted = false; navi.clearDest(); document.documentElement.classList.remove('rf-nonavi'); setObj(''); M = null; job = null; funk([{ who: 'trude', t: 'Fahrt storniert. Ich geb sie an Wagen sieben.' }]); };
-    await doGoto(pick1); if (aborted) return quit(); paxBoard();
-    funk([{ who: 'fahrgast', name: o.p.name, t: fill(o.p.hi, { ziel: o.to.label }) }]);
-    const R = navi.route(car.x, car.z, o.to.x, o.to.z), L = R ? R.len : Math.hypot(o.to.x - car.x, o.to.z - car.z) * 1.3, limit = Math.round(L / 9 + 40), t0 = now();
-    const drop = { type: 'goto', target: { xz: [o.to.x, o.to.z], label: o.to.label }, r: 35, stop: true, limit, obj: 'Fahrgast zur ' + o.to.label };
-    M.def.steps = [drop]; await doGoto(drop); if (aborted) return quit(); paxDrop(look);
-    const t = now() - t0, onTime = t <= limit, base = 6 + L / 1000 * 2.4, pay = Math.round(base * (noNavi ? 1.5 : 1) * (onTime ? 1.15 : 0.8) + job.newStreets * 0.5);
-    funk([{ who: 'fahrgast', name: o.p.name, t: o.p.bye }, { who: 'trude', t: (onTime ? 'Sauber, Jung. ' : 'Bisschen lahm, aber angekommen. ') + pay + ' € auf die Kladde.' }]);
+    const K = JOB_KINDS[o.kind || 'taxi'], look = Math.floor(Math.random() * 4096); if (o.kind === 'kurier') parcelShow(o.from.x, o.from.z); else paxShow(o.from.x, o.from.z, look); aborted = false;
+    pick1.obj = (o.kind === 'kurier' ? 'Paket abholen: ' : 'Abholen: ') + o.from.label;
+    const quit = () => { paxBoard(); parcelHide(); aborted = false; navi.clearDest(); document.documentElement.classList.remove('rf-nonavi'); setObj(''); M = null; job = null; funk([{ who: 'trude', t: 'Fahrt storniert. Ich geb sie an Wagen sieben.' }]); };
+    await doGoto(pick1); if (aborted) return quit(); paxBoard(); parcelHide();
+    if (o.kind === 'kurier') funk([{ who: 'trude', t: 'Paket is drin. Ab zur ' + o.to.label + '. Und nicht über jeden Bordstein, Jung.' }]);
+    else if (o.kind === 'eil') funk([{ who: 'fahrgast', name: o.p.name, t: 'Schnell, bitte! Zur ' + o.to.label + '. Ich bin spät dran!' }]);
+    else if (o.kind === 'rund') funk([{ who: 'fahrgast', name: 'Tourist', t: 'Erst zur ' + o.via.label + ', ein Foto, dann zur ' + o.to.label + '. Bitte!' }]);
+    else funk([{ who: 'fahrgast', name: o.p.name, t: fill(o.p.hi, { ziel: o.to.label }) }]);
+    if (o.via) { const vs = { type: 'goto', target: { xz: [o.via.x, o.via.z], label: o.via.label }, r: 45, stop: true, obj: 'Fotostopp: ' + o.via.label }; M.def.steps = [vs]; await doGoto(vs); if (aborted) return quit(); funk([{ who: 'fahrgast', name: 'Tourist', t: 'Klick! Wunderschön. Weiter zur ' + o.to.label + '!' }]); await sleep(1.5); }
+    const R = navi.route(car.x, car.z, o.to.x, o.to.z), L = R ? R.len : Math.hypot(o.to.x - car.x, o.to.z - car.z) * 1.3, limit = Math.round(o.kind === 'eil' ? L / 12 + 20 : L / 9 + 40), t0 = now();
+    const drop = { type: 'goto', target: { xz: [o.to.x, o.to.z], label: o.to.label }, r: 35, stop: true, limit, obj: (o.kind === 'kurier' ? 'Paket zur ' : o.kind === 'eil' ? 'Eilig zur ' : 'Fahrgast zur ') + o.to.label };
+    M.def.steps = [drop]; await doGoto(drop); if (aborted) return quit(); if (o.kind !== 'kurier') paxDrop(look);
+    const t = now() - t0, onTime = t <= limit, base = 6 + L / 1000 * 2.4, pay = Math.round(base * K.mult * (noNavi ? 1.5 : 1) * (onTime ? 1.15 : o.kind === 'eil' ? 0.4 : 0.8) + job.newStreets * 0.5);
+    const bye = o.kind === 'kurier' ? [] : o.kind === 'eil' ? [{ who: 'fahrgast', name: o.p.name, t: onTime ? 'Geschafft! Sie sind ein Held!' : 'Zu spät … aber danke trotzdem.' }] : o.kind === 'rund' ? [{ who: 'fahrgast', name: 'Tourist', t: 'Beste Stadtführung ever! Fünf Sterne!' }] : [{ who: 'fahrgast', name: o.p.name, t: o.p.bye }];
+    funk([...bye, { who: 'trude', t: (o.kind === 'kurier' ? 'Paket zugestellt. ' : '') + (onTime ? 'Sauber, Jung. ' : o.kind === 'eil' ? 'Eilfahrt verpasst, dat gibt nur ein Trostgeld. ' : 'Bisschen lahm, aber angekommen. ') + pay + ' € auf die Kladde.' }]);
+    S.byKind = S.byKind || {}; S.byKind[o.kind || 'taxi'] = (S.byKind[o.kind || 'taxi'] || 0) + 1;
     S.euro += pay; S.jobs++; save(); hud(); document.documentElement.classList.remove('rf-nonavi'); setObj(''); M = null; job = null;
   }
   function funkTickJobs(dt) {
     if (!S.unlock.includes('funk') || M || job || cardOpen || onFoot()) { if (offer && now() - offer.t > 14) { offer = null; funkCur = null; $('rf-funk').hidden = true; } return; }
     if (offer) { if (now() - offer.t > 14) { offer = null; funkCur && (funkCur.hold = false); } return; }
     if ((offerT -= dt) > 0) return; offerT = 35 + Math.random() * 25; offer = makeOffer(); if (!offer) return;
-    funkQ.unshift({ who: 'trude', t: fill(pick(FUNK_CALLS), { start: offer.from.label, ziel: offer.to.label }), prompt: 'F: annehmen' }); funkCur = null;
+    const KK = JOB_KINDS[offer.kind]; funkQ.unshift({ who: 'trude', t: KK.icon + ' ' + fill(pick(KK.calls || FUNK_CALLS), { start: offer.from.label, ziel: offer.to.label, via: offer.via ? offer.via.label : '' }), prompt: 'F: annehmen' }); funkCur = null;
   }
-  async function acceptOffer() { const o = offer; offer = null; funkCur = null; $('rf-funk').hidden = true; const i = await choice('Fuhre: <b>' + o.from.label + '</b> → <b>' + o.to.label + '</b>. Wie fährst du?', ['Mit Navi (×1,0)', 'Ohne Navi – Ortskunde (×1,5)']); runJob(o, i === 1); }
+  async function acceptOffer() { const o = offer; offer = null; funkCur = null; $('rf-funk').hidden = true; const KK = JOB_KINDS[o.kind || 'taxi'], i = await choice(KK.icon + ' ' + KK.name + ': <b>' + o.from.label + '</b> → ' + (o.via ? '<b>' + o.via.label + '</b> → ' : '') + '<b>' + o.to.label + '</b>' + (o.kind === 'eil' ? ' · <b>knappe Zeit, doppeltes Geld</b>' : '') + '. Wie fährst du?', ['Mit Navi (×1,0)', 'Ohne Navi – Ortskunde (×1,5)']); runJob(o, i === 1); }
 
   /* ---------- Story-Ablauf ---------- */
   const ZENTRALE = () => resolve({ corner: ['Bilker Allee', 'Friedrichstraße'] });
@@ -308,14 +361,19 @@ export async function createGame(ctx) {
     if (!onFoot()) { const s = storyTick(); if (s && Math.abs(car.v) < 2) return runMission(MISSIONS[storyNext]); return exitCar(); }
     const P = W.P;
     let best = null, bd = 2.8; for (const n of people) if (n.w) { const d = Math.hypot(n.w.P.x - P.x, n.w.P.z - P.z); if (d < bd) { bd = d; best = n; } }
-    if (best) { talkedTo = best.id; if (!M || M.def.steps[M.step]?.type !== 'talk') funk([{ who: best.id, t: pick(best.lines) }]); return; }
+    if (best) { talkedTo = best.id; if (M && M.def.steps[M.step]?.type === 'talk') return; const sq = sideFor(best.id); if (sq) return offerSide(sq); funk([{ who: best.id, t: pick(best.lines) }]); return; }
     for (const s of signs) if (s.mesh && Math.hypot(s.x - P.x, s.z - P.z) < 3) { navi.openSight(s.g); if (!S.stamps.includes(s.g.name)) { S.stamps.push(s.g.name); save(); hud(); toast('🏛️ Stadtgedächtnis: ' + s.g.name + ' (' + S.stamps.length + '/' + sightsCount + ')'); } return; }
     if (Math.hypot(parked.x - P.x, parked.z - P.z) < 3.2) return enterCar();
   }
+  // Nebenauftrag einer Figur, wenn freigeschaltet und noch nicht erledigt
+  function sideFor(id) { if (M || job) return null; const q = SIDE.map((k) => MISSIONS[k]).find((d) => d.giver === id && !S.done.includes(d.id) && S.done.includes(d.side.needs)); return q || null; }
+  let sideBusy = false;
+  async function offerSide(d) { if (sideBusy) return; sideBusy = true; const i = await choice('<b>Nebenauftrag: ' + d.title + '</b><br>' + CHARS[d.giver].name + ' hat was für dich. Machst du mit?', ['Klar, mach ich', 'Später'], d.giver); sideBusy = false; if (i === 0) runMission(d); }
+  function sides() { return SIDE.map((k) => { const d = MISSIONS[k], n = people.find((p) => p.id === d.giver), a = n && resolve(n.at); return { id: k, title: d.title, giver: d.giver, done: S.done.includes(k), open: S.done.includes(d.side.needs), running: !!(M && M.def.id === k), needs: d.side.needs, at: a && [a.sx ?? a.x, a.sz ?? a.z] }; }); }
   function hintText() {
     if (cardOpen) return '';
     if (!onFoot()) { const s = storyTick(); if (s) return '<kbd>E</kbd>' + s; if (offer) return '<kbd>F</kbd>Fuhre annehmen'; return Math.abs(car.v) < 4.5 && !getV().fly ? '<kbd>E</kbd>Aussteigen' : ''; }
-    const P = W.P; for (const n of people) if (n.w && Math.hypot(n.w.P.x - P.x, n.w.P.z - P.z) < 2.8) return '<kbd>E</kbd>Mit ' + CHARS[n.id].name + ' reden';
+    const P = W.P; for (const n of people) if (n.w && Math.hypot(n.w.P.x - P.x, n.w.P.z - P.z) < 2.8) return '<kbd>E</kbd>Mit ' + CHARS[n.id].name + ' reden' + (sideFor(n.id) ? ' · ❗ Auftrag' : '');
     for (const s of signs) if (s.mesh && Math.hypot(s.x - P.x, s.z - P.z) < 3) return '<kbd>E</kbd>Tafel lesen: ' + s.g.name;
     if (Math.hypot(parked.x - P.x, parked.z - P.z) < 3.2) return '<kbd>E</kbd>Einsteigen';
     return '';
@@ -332,11 +390,15 @@ export async function createGame(ctx) {
   }, true);
   $('rf-act').addEventListener('pointerdown', (e) => { e.stopPropagation(); if (offer) acceptOffer(); else context(); });
 
+  /* ---------- Nebenaufträge: Ausrufezeichen und Funk-Hinweis, wenn etwas Neues frei ist ---------- */
+  let sideT = 0;
+  function sideTick(dt) { if ((sideT += dt) < 0.5) return; sideT = 0; for (const n of people) if (n.bang) n.bang.visible = !!sideFor(n.id);
+    if (M || job || cardOpen) return; S.sideHint = S.sideHint || []; for (const q of sides()) if (q.open && !q.done && !S.sideHint.includes(q.id)) { S.sideHint.push(q.id); save(); funk([{ who: 'trude', t: CHARS[q.giver].name + ' sucht dich, Jung. Hat wohl \'n Auftrag. Steht im Menü unter Aufträge.' }]); break; } }
   /* ---------- Bildtakt ---------- */
   let placeT = 0, secretT = 0;
   function update(dt) {
     for (let i = waits.length - 1; i >= 0; i--) if (waits[i].f()) { const w = waits.splice(i, 1)[0]; w.res(); }
-    funkTick(dt); funkTickJobs(dt); kladdeTick(dt); markTick(now()); paxTick(dt);
+    funkTick(dt); funkTickJobs(dt); sideTick(dt); kladdeTick(dt); markTick(now()); paxTick(dt);
     if ((placeT += dt) > 1) { placeT = 0; placeThings(); }
     for (const n of people) if (n.w) { const d = Math.hypot(n.w.P.x - car.x, n.w.P.z - car.z); if (d < 12) { n.w.P.h += (((Math.atan2(car.x - n.w.P.x, car.z - n.w.P.z) - n.w.P.h + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI) * Math.min(1, dt * 4); } n.w.step(dt, {}, 0); }
     if (onFoot() && (secretT += dt) > 0.5) { secretT = 0; for (const g of SIGHTS) if (g.secret && !S.secrets.includes(g.name) && Math.hypot(g.x - car.x, g.z - car.z) < 18) { S.secrets.push(g.name); save(); hud(); funk([{ who: 'kirchhoff', t: 'Ein Geheimtipp! ' + g.name + '. Fußnote: Das steht in keinem Navi.' }]); navi.openSight(g); } }
@@ -344,5 +406,5 @@ export async function createGame(ctx) {
   }
   hud(); let paused = () => false;
   if (ctx.autostart !== false) setTimeout(story, 600);
-  return { goalAt: () => goal && goal.at(), cancelJob, job: () => job, pax: () => pax && [pax.w.P.x, pax.w.P.z], npcPos: (id) => { const n = people.find((q) => q.id === id && q.w); return n && [n.w.P.x, n.w.P.z]; }, walkerP: () => W.P, onFoot, walk, cam, update, parked: () => parked, frozen: () => !!cardOpen || paused(), start: () => setTimeout(story, 300), setPause: (fn) => { paused = fn; }, kladde: () => kladdeView(), toCar: () => { if (onFoot()) enterCar(); }, reset: () => { for (const k of Object.keys(S)) delete S[k]; Object.assign(S, { v: 1, euro: 0, done: [], unlock: [], kladde: [], stamps: [], secrets: [], jobs: 0, intro: false }); known.clear(); save(); hud(); }, S, runMission, MISSIONS, context, resolve, state: () => ({ onFoot: onFoot(), mission: M && M.def.id, step: M && M.step, vars: M && M.vars, offer: !!offer, job: !!job, kladde: known.size, euro: S.euro, stamps: S.stamps.length, people: people.filter((p) => p.w).map((p) => p.id), signs: signs.filter((s) => s.mesh).length, walker: { ...W.P } }), makeOffer, acceptOffer: () => offer && acceptOffer(), forceOffer: () => { offer = makeOffer(); return offer; }, card: () => cardOpen, quizPick: (i) => cardOpen && cardOpen.pick && cardOpen.pick(i), next: () => cardOpen && cardOpen.next && cardOpen.next() };
+  return { sides, guide: (id) => { const q = sides().find((x) => x.id === id); if (q && q.at) navi.setDest({ name: CHARS[q.giver].name, x: q.at[0], z: q.at[1], kind: 'mission' }); }, obstacles: () => [parked, tail].filter(Boolean), tail: () => tail && [tail.x, tail.z], forceKind: (k) => { forceKind = k; }, goalAt: () => goal && goal.at(), cancelJob, job: () => job, pax: () => pax && [pax.w.P.x, pax.w.P.z], npcPos: (id) => { const n = people.find((q) => q.id === id && q.w); return n && [n.w.P.x, n.w.P.z]; }, walkerP: () => W.P, onFoot, walk, cam, update, parked: () => parked, frozen: () => !!cardOpen || paused(), start: () => setTimeout(story, 300), setPause: (fn) => { paused = fn; }, kladde: () => kladdeView(), toCar: () => { if (onFoot()) enterCar(); }, reset: () => { for (const k of Object.keys(S)) delete S[k]; Object.assign(S, { v: 1, euro: 0, done: [], unlock: [], kladde: [], stamps: [], secrets: [], jobs: 0, intro: false }); known.clear(); save(); hud(); }, S, runMission, MISSIONS, context, resolve, state: () => ({ onFoot: onFoot(), mission: M && M.def.id, step: M && M.step, vars: M && M.vars, offer: !!offer, job: !!job, kladde: known.size, euro: S.euro, stamps: S.stamps.length, people: people.filter((p) => p.w).map((p) => p.id), signs: signs.filter((s) => s.mesh).length, walker: { ...W.P } }), makeOffer, acceptOffer: () => offer && acceptOffer(), forceOffer: () => { offer = makeOffer(); return offer; }, card: () => cardOpen, quizPick: (i) => cardOpen && cardOpen.pick && cardOpen.pick(i), next: () => cardOpen && cardOpen.next && cardOpen.next() };
 }

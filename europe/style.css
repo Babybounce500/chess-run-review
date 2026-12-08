@@ -92,3 +92,10 @@ html.clean #timebtn,html.clean #tourcard{display:none}
 @media (max-width:700px){#timebtn{top:150px;padding:6px 10px;font-size:.85rem}#tourimg img{width:90px;height:90px}}
 /* Handy: Stadtleiste als kompakte, wischbare Zeile ganz oben, Anzeigen darunter (überdeckte vorher Straße und Tempo) */
 @media (max-width:700px){#cities{left:8px;right:8px;top:6px;transform:none;overflow-x:auto;scrollbar-width:none;gap:4px}#cities::-webkit-scrollbar{display:none}#cities a{flex:none;white-space:nowrap;font-size:.74rem;padding:4px 9px;border-radius:10px}#hud{top:42px}#street{font-size:.95rem;padding:4px 10px;max-width:58vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#navbtn{top:88px}#garbtn{top:134px}#timebtn{top:180px}#minimap{top:96px}}
+
+/* Stadtplan (Vollbild, Radar antippen oder M) */
+#citymap{position:fixed;inset:0;z-index:70;background:#cfc9bd}#citymap[hidden]{display:none}
+#citymap canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#citymap .cm-bar{position:absolute;left:12px;right:12px;top:12px;display:flex;align-items:center;gap:10px;background:rgba(29,26,42,.88);color:#fff;padding:8px 10px 8px 14px;border-radius:14px;font:14px system-ui,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.3)}
+#citymap .cm-bar span{flex:1;opacity:.75;font-size:.85rem}#citymap .cm-bar button{border:0;border-radius:10px;padding:7px 12px;background:#3a3560;color:#fff;font:700 14px system-ui;cursor:pointer}#citymap .cm-bar .cm-x{background:#c9a227;color:#1b1608}
+@media (max-width:700px){#citymap .cm-bar span{display:none}}

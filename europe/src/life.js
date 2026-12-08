@@ -46,7 +46,7 @@ export function createLife({ THREE, scene, N, car, blocked, surfaceAt, MATS, ext
     for (const o of traffic) {
       // Abstand: nächstes Fahrzeug (auch Spieler) im Kegel vor uns
       const fx = Math.sin(o.h), fz = Math.cos(o.h); let gap = 99;
-      o.yield = false; const obs = traffic.concat([car]), ex = extra(); if (ex) obs.push(ex);
+      o.yield = false; const obs = traffic.concat([car]), ex = extra(); if (ex) obs.push(...[].concat(ex));
       for (const q of obs) { if (q === o) continue; const dx = q.x - o.x, dz = q.z - o.z, ahead = dx * fx + dz * fz; if (ahead <= 0 || ahead > 30) continue; if (Math.abs(dx * fz - dz * fx) < 2.4) gap = Math.min(gap, ahead); }
       // Kreuzung: wer näher dran ist, fährt zuerst; kurz vor dem Ende des Straßenstücks abbremsen
       const toEnd = o.d > 0 ? o.w.len - o.s : o.s;

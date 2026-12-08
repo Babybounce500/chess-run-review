@@ -265,7 +265,7 @@ export async function createNavi({ THREE, scene, D, city, CHUNKED, car, view, pl
   $('navclose').addEventListener('click', closePanel);
   panel.addEventListener('pointerdown', (e) => { if (e.target === panel) closePanel(); e.stopPropagation(); });
   $('navstop').addEventListener('click', (e) => { e.stopPropagation(); clearDest(); toast('Route beendet'); });
-  addEventListener('keydown', (e) => { if (e.target === q || !modal.hidden) return; if (e.code === 'KeyN' || e.code === 'KeyM') { e.preventDefault(); panel.hidden ? openPanel() : closePanel(); } else if (e.code === 'Escape' && !panel.hidden) closePanel(); });
+  addEventListener('keydown', (e) => { if (e.target === q || !modal.hidden) return; if (e.code === 'KeyN') { e.preventDefault(); panel.hidden ? openPanel() : closePanel(); } else if (e.code === 'Escape' && !panel.hidden) closePanel(); });
   let toastT = null; function toast(t) { const el = $('navtoast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (el.hidden = true), 2600); }
 
   /* ---------- Kartengrundlage (einmal gezeichnet) ---------- */
@@ -300,7 +300,7 @@ export async function createNavi({ THREE, scene, D, city, CHUNKED, car, view, pl
 
   /* ---------- Große Karte im Navi (Antippen = Ziel) ---------- */
   const big = $('navmap'), bctx = big.getContext('2d'); let mapView = { cx: 0, cz: 0, s: 0.25 };   // s = Bildpunkte je Meter
-  function drawBig() {
+  function drawBig(cv = big, view = mapView) { const big = cv, bctx = cv.getContext('2d'), mapView = view;
     const w = big.clientWidth, h = big.clientHeight, dpr = Math.min(2, devicePixelRatio || 1); if (!w || !h) return; if (big.width !== Math.round(w * dpr)) { big.width = Math.round(w * dpr); big.height = Math.round(h * dpr); }
     const s = mapView.s * dpr; bctx.setTransform(1, 0, 0, 1, 0, 0); bctx.fillStyle = '#cfc9bd'; bctx.fillRect(0, 0, big.width, big.height);
     bctx.save(); bctx.translate(big.width / 2, big.height / 2); bctx.scale(s / PX, s / PX); bctx.translate(-toBase(mapView.cx), -toBase(mapView.cz)); bctx.imageSmoothingEnabled = true; bctx.drawImage(base, 0, 0);
@@ -322,6 +322,34 @@ export async function createNavi({ THREE, scene, D, city, CHUNKED, car, view, pl
     big.addEventListener('pointerup', (e) => { pts.delete(e.pointerId); if (dragM && moved < 6 && pts.size === 0) { const r = big.getBoundingClientRect(), hit = sights.find((g) => Math.hypot(r.left + r.width / 2 + (g.x - mapView.cx) * mapView.s - e.clientX, r.top + r.height / 2 + (g.z - mapView.cz) * mapView.s - e.clientY) < 16); if (hit) { pts.delete(e.pointerId); dragM = null; openSight(hit); return; } const x = mapView.cx + (e.clientX - r.left - r.width / 2) / mapView.s, z = mapView.cz + (e.clientY - r.top - r.height / 2) / mapView.s, n = nearest(x, z); if (n) setDest({ name: nameOfWay(n.w) || 'Kartenpunkt', x: n.x, z: n.z, kind: 'map' }); } if (!pts.size) dragM = null; });
     big.addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); const r = big.getBoundingClientRect(), mx = (e.clientX - r.left - r.width / 2), my = (e.clientY - r.top - r.height / 2), wx = mapView.cx + mx / mapView.s, wz = mapView.cz + my / mapView.s; mapView.s = Math.max(0.05, Math.min(3, mapView.s * (1 - e.deltaY * 0.0015))); mapView.cx = wx - mx / mapView.s; mapView.cz = wz - my / mapView.s; drawBig(); }, { passive: false });
   }
+
+  /* ---------- Stadtplan (Vollbild): Radar antippen oder M ---------- */
+  const cm = document.createElement('div'); cm.id = 'citymap'; cm.hidden = true;
+  cm.innerHTML = '<canvas></canvas><div class="cm-bar"><b>🗺️ Stadtplan</b><span>Ziehen: verschieben · Mausrad / zwei Finger: zoomen</span><button class="cm-me">📍 Ich</button><button class="cm-x">✕</button></div>';
+  document.body.append(cm);
+  const cmc = cm.querySelector('canvas'), cmView = { cx: 0, cz: 0, s: 0.6 };
+  const cmDraw = () => { if (!cm.hidden) drawBig(cmc, cmView); };
+  function openCity() { closePanel(); cm.hidden = false; Object.assign(cmView, { cx: car.x, cz: car.z, s: 0.6 }); requestAnimationFrame(cmDraw); }
+  function closeCity() { cm.hidden = true; }
+  mm.style.pointerEvents = 'auto'; mm.style.cursor = 'pointer'; mm.title = 'Stadtplan öffnen (M)';
+  mm.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); openCity(); });
+  cm.querySelector('.cm-x').addEventListener('click', closeCity);
+  cm.querySelector('.cm-me').addEventListener('click', () => { cmView.cx = car.x; cmView.cz = car.z; cmDraw(); });
+  addEventListener('keydown', (e) => {
+    if (document.activeElement === q || !modal.hidden) return;
+    if (e.code === 'KeyM') { e.preventDefault(); e.stopImmediatePropagation(); cm.hidden ? openCity() : closeCity(); }
+    else if (e.code === 'Escape' && !cm.hidden) { e.preventDefault(); e.stopImmediatePropagation(); closeCity(); }
+  }, true);
+  { const pts = new Map(); let last = null, pd = 0;
+    const d2 = () => { const a = [...pts.values()]; return a.length === 2 ? Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]) : 0; };
+    cmc.addEventListener('pointerdown', (e) => { cmc.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); last = [e.clientX, e.clientY]; pd = d2(); });
+    cmc.addEventListener('pointermove', (e) => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, [e.clientX, e.clientY]);
+      if (pts.size === 2) { const d = d2(); if (pd) cmView.s = Math.max(0.05, Math.min(4, cmView.s * d / pd)); pd = d; cmDraw(); return; }
+      cmView.cx -= (e.clientX - last[0]) / cmView.s; cmView.cz -= (e.clientY - last[1]) / cmView.s; last = [e.clientX, e.clientY]; cmDraw(); });
+    const up = (e) => { pts.delete(e.pointerId); pd = d2(); const a = [...pts.values()]; if (a.length) last = a[0]; };
+    cmc.addEventListener('pointerup', up); cmc.addEventListener('pointercancel', up);
+    cmc.addEventListener('wheel', (e) => { e.preventDefault(); const r = cmc.getBoundingClientRect(), mx = e.clientX - r.left - r.width / 2, my = e.clientY - r.top - r.height / 2, wx = cmView.cx + mx / cmView.s, wz = cmView.cz + my / cmView.s; cmView.s = Math.max(0.05, Math.min(4, cmView.s * (1 - e.deltaY * 0.0015))); cmView.cx = wx - mx / cmView.s; cmView.cz = wz - my / cmView.s; cmDraw(); }, { passive: false });
+    addEventListener('resize', cmDraw); }
 
   /* ---------- Anzeige der nächsten Anweisung ---------- */
   const ARROWS = { 'links': '⬅', 'rechts': '➡', 'leicht links': '⬉', 'leicht rechts': '⬈', 'geradeaus': '⬆', 'wenden': '⮌', 'ziel': '🏁' };
@@ -351,7 +379,8 @@ export async function createNavi({ THREE, scene, D, city, CHUNKED, car, view, pl
       beam.material.opacity = 0.22 + 0.08 * Math.sin(time * 3); goalRing.scale.setScalar(1 + 0.15 * Math.sin(time * 3));
     }
     for (const sp of pins) { const d = Math.hypot(sp.position.x - car.x, sp.position.z - car.z), air = view().view === 'air', k = air ? Math.max(1, view().orbit.dist / 160) : Math.min(2.2, Math.max(0.6, d / 250)); sp.scale.set(14 * k, 14 * k, 1); sp.position.y = air ? 20 : 26 + Math.min(20, d / 40); sp.visible = air || d < 1600; }
-    if ((miniT += dt) > 1 / 20) { miniT = 0; drawMini(); if (!panel.hidden) drawBig(); }
+    if ((miniT += dt) > 1 / 20) { miniT = 0; drawMini(); if (!panel.hidden) drawBig(); if (!cm.hidden && (cmT = (cmT || 0) + 1) % 2 === 0) cmDraw(); }
   }
-  return { update, route, search, setDest, clearDest, open: openPanel, close: closePanel, state: () => ({ R, prog, dest }), openSight, sights, pins, entries, nearest, comp, mainComp, typing: () => document.activeElement === q };
+  let cmT = 0;
+  return { cityMap: { open: openCity, close: closeCity, isOpen: () => !cm.hidden, view: cmView }, update, route, search, setDest, clearDest, open: openPanel, close: closePanel, state: () => ({ R, prog, dest }), openSight, sights, pins, entries, nearest, comp, mainComp, typing: () => document.activeElement === q };
 }

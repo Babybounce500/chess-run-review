@@ -128,8 +128,100 @@ export const MISSIONS = {
       { id: 'verloren', type: 'say', mode: 'karte', lines: [{ who: 'jojo', t: 'Zu spät! Aber nicht schlecht für einen im Auto. Revanche? Komm zur Zentrale zurück.' }], next: '@fail' }
     ],
     reward: { euro: 150, unlock: ['jojo-spaeherin'] }
+  },
+
+  /* ----- Nebenaufträge: starten im Gespräch mit der Figur (zu Fuß, E) ----- */
+  'n-kalle': {
+    id: 'n-kalle', title: 'Fass mit Gefühl', giver: 'kalle', side: { needs: 'm1-zentrale' }, rules: { navi: 'on' },
+    steps: [
+      { type: 'say', mode: 'karte', lines: [
+        { who: 'kalle', t: 'Daniel! Mein Lieferant hat \'n Fass am Medienhafen abgestellt. Falsche Adresse. Wieder mal.' },
+        { who: 'daniel', t: 'Und ich soll das holen?' },
+        { who: 'kalle', t: 'Holen und sanft herbringen. Über 50 km/h fängt dat an zu schäumen. Dreimal geschäumt, und et is hin.' }
+      ] },
+      { type: 'set', vars: { fehler: 0 } },
+      { type: 'goto', target: { sight: 'Medienhafen' }, r: 45, stop: true, obj: 'Hol das Fass am Medienhafen' },
+      { type: 'say', mode: 'funk', lines: [{ who: 'kalle', t: 'Fass is drin? Ab jetzt sanft. Unter 50!' }] },
+      { type: 'goto', target: { sight: 'Ratinger Straße – Brauhausmeile' }, r: 35, stop: true, maxKmh: 50, warn: 'Et schäumt! ({fehler}/3)', obj: 'Fass zur Ratinger Straße · höchstens 50 km/h' },
+      { type: 'branch', if: { gte: ['$fehler', 3] }, next: 'kaputt' },
+      { type: 'say', mode: 'karte', lines: [
+        { who: 'kalle', t: 'Dat Fass is ruhig wie \'n Sonntagmorgen. Respekt.' },
+        { who: 'kalle', t: 'Hier, für dich. Und dat Wasser geht ab jetzt immer aufs Haus.' }
+      ], next: '@success' },
+      { id: 'kaputt', type: 'say', mode: 'karte', lines: [{ who: 'kalle', t: 'Dat schäumt ja wie \'ne Waschmaschine. Nee, Jung. Nochmal, mit Gefühl.' }], next: '@fail' }
+    ],
+    reward: { euro: 80, unlock: ['kalle-stammgast'] }
+  },
+  'n-kirchhoff': {
+    id: 'n-kirchhoff', title: 'Fußnoten zu Fuß', giver: 'kirchhoff', side: { needs: 'm1-zentrale' }, rules: { navi: 'on' },
+    steps: [
+      { type: 'say', mode: 'karte', lines: [
+        { who: 'kirchhoff', t: 'Junger Mann! Ein Navi kennt Straßen. Aber kennt es Geschichten?' },
+        { who: 'kirchhoff', t: 'Drei Stationen, zu Fuß, mit offenen Augen. Danach eine kleine Prüfung.' },
+        { who: 'daniel', t: 'Zu Fuß? Ich bin Fahrer, Professor.' },
+        { who: 'kirchhoff', t: 'Eben drum. Fußnote: Wer läuft, sieht mehr.' }
+      ] },
+      { type: 'set', vars: { fehler: 0 } },
+      { type: 'mode', want: 'foot', obj: 'Zu Fuß weiter: Steig aus (E)' },
+      { type: 'goto', target: { sight: 'St. Andreas' }, r: 25, foot: true, obj: 'Fußnote 1/3 zu Fuß: St. Andreas' },
+      { type: 'say', mode: 'funk', lines: [{ who: 'kirchhoff', t: 'St. Andreas, die Hofkirche. Im Mausoleum daneben ruht Kurfürst Johann Wilhelm.' }] },
+      { type: 'goto', target: { sight: 'Jan-Wellem-Reiterdenkmal' }, r: 25, foot: true, obj: 'Fußnote 2/3 zu Fuß: Reiterdenkmal am Rathaus' },
+      { type: 'say', mode: 'funk', lines: [{ who: 'kirchhoff', t: 'Da reitet er. Die Düsseldorfer sagen nicht Johann Wilhelm, sie sagen Jan Wellem.' }] },
+      { type: 'goto', target: { sight: 'St. Lambertus' }, r: 25, foot: true, obj: 'Fußnote 3/3 zu Fuß: St. Lambertus' },
+      { type: 'say', mode: 'funk', lines: [{ who: 'kirchhoff', t: 'Der verdrehte Turmhelm! Legenden gibt es viele. Die Wahrheit: feuchtes Holz.' }] },
+      { type: 'quiz', who: 'kirchhoff', q: 'Prüfung 1: Wo ruht Kurfürst Johann Wilhelm?', options: ['St. Andreas', 'St. Lambertus', 'Im Rathaus', 'Im Schlossturm'], answer: 'St. Andreas', onWrong: { fehler: 1 },
+        right: [{ who: 'kirchhoff', t: 'Korrekt! Fußnote bestanden.' }], wrong: [{ who: 'kirchhoff', t: 'Leider nein. Bei St. Andreas.' }] },
+      { type: 'quiz', who: 'kirchhoff', q: 'Prüfung 2: Wie nennen die Düsseldorfer den Kurfürsten?', options: ['Jan Wellem', 'Schneider Wibbel', 'Radschläger', 'Kö-Willi'], answer: 'Jan Wellem', onWrong: { fehler: 1 },
+        right: [{ who: 'kirchhoff', t: 'Exzellent. Sie lernen schneller als meine Studenten.' }], wrong: [{ who: 'kirchhoff', t: 'Jan Wellem, junger Mann. Jan Wellem.' }] },
+      { type: 'branch', if: { gte: ['$fehler', 2] }, next: 'durch' },
+      { type: 'say', mode: 'karte', lines: [{ who: 'kirchhoff', t: 'Hervorragend. Hier, ein kleines Honorar. Und meine Fußnoten zu jeder Tafel gehören ab jetzt Ihnen.' }], next: '@success' },
+      { id: 'durch', type: 'say', mode: 'karte', lines: [{ who: 'kirchhoff', t: 'Hm. Das war nichts. Kommen Sie wieder, wenn Sie die Tafeln gelesen haben.' }], next: '@fail' }
+    ],
+    reward: { euro: 60, unlock: ['kirchhoff-fussnoten'] }
+  },
+  'n-wanda': {
+    id: 'n-wanda', title: 'Die vergessene Tasche', giver: 'wanda', side: { needs: 'm2-ortskunde' }, rules: { navi: 'off' },
+    steps: [
+      { type: 'say', mode: 'karte', lines: [
+        { who: 'wanda', t: 'Daniel, du bist doch der mit der Kladde?' },
+        { who: 'wanda', t: 'Ein älterer Herr hat seine Tasche in meiner Bahn liegen lassen. Die liegt jetzt am Hauptbahnhof.' },
+        { who: 'wanda', t: 'Er wartet auf der Kö. Ohne Navi findest du dat doch, oder?' }
+      ] },
+      { type: 'goto', target: { sight: 'Hauptbahnhof Düsseldorf' }, r: 55, stop: true, limit: 240, obj: 'Tasche abholen: Hauptbahnhof' },
+      { type: 'say', mode: 'funk', lines: [{ who: 'wanda', t: 'Hast se? Jetzt zur Kö. Er steht da und guckt nervös auf die Uhr.' }] },
+      { type: 'goto', target: { sight: 'Königsallee (Kö)' }, r: 50, stop: true, limit: 200, obj: 'Tasche zur Königsallee bringen' },
+      { type: 'say', mode: 'karte', lines: [
+        { who: 'fahrgast', name: 'Herr mit Hut', t: 'Meine Tasche! Da sind die Zeichnungen meiner Enkelin drin. Danke, junger Mann!' },
+        { who: 'wanda', t: 'Pünktlich wie ich. Fast.' }
+      ], next: '@success' }
+    ],
+    reward: { euro: 90, unlock: ['wanda-fahrplan'] }
+  },
+  'n-jojo': {
+    id: 'n-jojo', title: 'Die Zwillinge', giver: 'jojo', side: { needs: 'm3-rallye' }, rules: { navi: 'on' },
+    steps: [
+      { type: 'say', mode: 'karte', lines: [
+        { who: 'jojo', t: 'Daniel! Die Zwillinge sind wieder da. Jeden Abend nach acht, vor der Zentrale.' },
+        { who: 'jojo', t: 'Wenn die losfahren: dranbleiben. Aber nicht zu nah, sonst merken die dat.' },
+        { who: 'daniel', t: 'Beschatten. Wie im Film.' },
+        { who: 'jojo', t: 'Wie im Film, nur mit Taxi.' }
+      ] },
+      { type: 'when', if: { any: [{ gte: ['@hour', 20] }, { lt: ['@hour', 5] }] }, obj: 'Warte bis zum Abend (ab 20 Uhr) · Tageszeit im Pausemenü oder mit T' },
+      { type: 'goto', target: { corner: ['Bilker Allee', 'Friedrichstraße'] }, r: 40, stop: true, obj: 'Fahr zur Zentrale und warte' },
+      { type: 'say', mode: 'funk', lines: [{ who: 'jojo', t: 'Da! Der dunkle Wagen fährt los. Hinterher!' }] },
+      { type: 'follow', from: { corner: ['Bilker Allee', 'Friedrichstraße'] }, to: { sight: 'Medienhafen' }, speed: 11, lose: 170, onLost: 'weg', obj: 'Bleib am dunklen Wagen dran' },
+      { type: 'say', mode: 'karte', lines: [
+        { who: 'daniel', t: 'Medienhafen. Die zwei steigen aus und gehen in das Glashaus mit der Leuchtschrift.' },
+        { who: 'jojo', t: 'GLANZ! Die Fahrdienst-App. Die beobachten Trudes Zentrale!' },
+        { who: 'daniel', t: 'Dann wissen wir jetzt, gegen wen wir fahren.' }
+      ], next: '@success' },
+      { id: 'weg', type: 'say', mode: 'karte', lines: [{ who: 'jojo', t: 'Weg sind se. Morgen Abend nochmal, ja?' }], next: '@fail' }
+    ],
+    reward: { euro: 120, unlock: ['glanz-spur'] }
   }
 };
+// Nebenaufträge in der Reihenfolge, in der sie im Menü stehen
+export const SIDE = ['n-kalle', 'n-kirchhoff', 'n-wanda', 'n-jojo'];
 // Reihenfolge der Story-Aufträge, die an der Zentrale starten
 export const STORY = ['m2-ortskunde', 'm3-rallye'];
 
@@ -144,4 +236,11 @@ export const PERSONAS = [
   { name: 'Pflegekraft nach der Nachtschicht', hours: [5, 9], hi: '{ziel}, bitte. Ganz sanft, ich bin seit zwölf Stunden auf den Beinen.', bye: 'Danke. Dat war die ruhigste Fahrt seit Wochen.' },
   { name: 'Tourist aus Hamburg', hours: [9, 22], hi: 'Moin! Zur {ziel}, wenn\'s geht. Ist das hier schon Köln?', bye: 'Na denn. Hier ist es ja fast so schön wie bei uns.' }
 ];
+// Arten von Funkaufträgen: Taxi (Fahrgast), Kurier (Paket), Eilfahrt (knappe Zeit, mehr Geld), Stadtrundfahrt (über eine Sehenswürdigkeit)
+export const JOB_KINDS = {
+  taxi: { name: 'Taxifahrt', icon: '🚕', w: 4, mult: 1 },
+  kurier: { name: 'Kurierfahrt', icon: '📦', w: 2, mult: 1.2, calls: ['Paket an der {start}, muss zur {ziel}. Wer nimmt?', 'Kurier gesucht: {start}, Ablieferung {ziel}. Vorsichtig, steht „zerbrechlich“ drauf.'] },
+  eil: { name: 'Eilfahrt', icon: '⏱️', w: 1, mult: 1.9, calls: ['Eilig! {start}, Fahrgast muss sofort zur {ziel}. Wer is schnell?', 'Notfall-Fuhre: {start} zur {ziel}, und zwar zackig!'] },
+  rund: { name: 'Stadtrundfahrt', icon: '📸', w: 1, mult: 1.5, calls: ['Tourist an der {start} will über die {via} zur {ziel}. Wer macht den Fremdenführer?'] }
+};
 export const FUNK_CALLS = ['Fuhre {start} nach {ziel}, wer is frei?', 'Zentrale an alle: {start}, Fahrgast will zur {ziel}. Wer kann?', 'Wer is in der Nähe {start}? Geht zur {ziel}.'];
