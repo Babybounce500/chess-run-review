@@ -99,7 +99,7 @@ try {
     await tap(p, '#rf-act'); await w(500);
     ok(tag + ': einsteigen per Knopf', !(await p.evaluate(() => window.__eu.game.onFoot())));
     // Quiz/Auswahl: Knöpfe groß genug und lesbar
-    await p.evaluate(() => { window.__eu.game.forceOffer(); window.__eu.game.acceptOffer(); }); await w(500);
+    await p.evaluate(() => { window.__eu.game.choice('Wie fährst du?', ['Mit Navi (×1,0)', 'Ohne Navi – Ortskunde (×1,5)']); }); await w(500);
     const qb = await p.evaluate(() => [...document.querySelectorAll('#rf-card .opts button')].map((b) => { const r = b.getBoundingClientRect(); return { h: Math.round(r.height), in: r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, c: getComputedStyle(b).color }; }));
     ok(tag + ': Antwortknöpfe passen, ≥ 40 px, dunkle Schrift', qb.length >= 2 && qb.every((b) => b.in && b.h >= 40 && b.c === 'rgb(34, 28, 20)'), qb);
     await p.screenshot({ path: path.join(out, dev + '-spiel-4-auswahl.png') });
