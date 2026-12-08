@@ -231,5 +231,63 @@
   "wiki": "Urdenbacher Altrhein",
   "icon": "🌿",
   "desc": "Bach im einstigen Hauptbett des Rheins: Bis zum Hochwasser von 1374 floss hier der Strom, dann verlagerte er sich in sein heutiges Bett."
+ },
+ {
+  "name": "Kaiserpfalz Kaiserswerth",
+  "wiki": "Kaiserpfalz Kaiserswerth",
+  "icon": "🏰",
+  "desc": "Ruine der staufischen Kaiserpfalz direkt am Rhein, um 1184 unter Friedrich Barbarossa ausgebaut. Die mächtigen Mauern aus Basalt und Tuff stehen bis heute am Ufer von Kaiserswerth."
+ },
+ {
+  "fix": "St. Suitbertus (Kaiserswerth)",
+  "wiki": "St. Suitbertus (Düsseldorf-Kaiserswerth)",
+  "pos": true
+ },
+ {
+  "name": "Schloss Kalkum",
+  "wiki": "Schloss Kalkum",
+  "icon": "🏰",
+  "desc": "Wasserschloss im Norden der Stadt mit vier Flügeln um einen Innenhof, umgeben von Gräben und einem englischen Landschaftspark."
+ },
+ {
+  "name": "Flughafen Düsseldorf",
+  "wiki": "Flughafen Düsseldorf",
+  "icon": "✈️",
+  "desc": "Größter Flughafen Nordrhein-Westfalens. Von der Besucherterrasse und den Zufahrtsstraßen sieht man die Maschinen über Lohausen starten und landen."
+ },
+ {
+  "fix": "Nordpark & Japanischer Garten",
+  "wiki": "Nordpark Düsseldorf",
+  "pos": true
+ },
+ {
+  "name": "Aquazoo Löbbecke Museum",
+  "wiki": "Aquazoo – Löbbecke Museum",
+  "icon": "🐠",
+  "desc": "Naturkundemuseum mit Aquarien und Terrarien am Nordpark: von Korallenriffen über Haie und Krokodile bis zu Insekten und Fossilien."
+ },
+ {
+  "name": "Fußballarena Stockum",
+  "wiki": "Merkur Spiel-Arena",
+  "icon": "⚽",
+  "desc": "Multifunktionsarena mit schließbarem Dach auf dem Gelände des alten Rheinstadions; Heimat der Fortuna und Bühne für große Konzerte."
+ },
+ {
+  "name": "Messegelände Stockum",
+  "wiki": "Messe Düsseldorf",
+  "icon": "🏛️",
+  "desc": "Weitläufiges Messegelände am Rhein mit Hallen für Weltleitmessen wie boot, drupa und MEDICA."
+ },
+ {
+  "name": "Nordfriedhof",
+  "wiki": "Nordfriedhof (Düsseldorf)",
+  "icon": "🕯️",
+  "desc": "Größter Friedhof der Stadt, angelegt 1884 als parkartige Anlage mit alten Bäumen und Gräbern bekannter Künstler und Persönlichkeiten."
+ },
+ {
+  "name": "Lantz’scher Park",
+  "wiki": "Lantz’scher Park",
+  "icon": "🌳",
+  "desc": "Ehemaliger Landschaftsgarten eines Herrenhauses in Lohausen mit altem Baumbestand und dem Herrenhaus, heute ein ruhiger öffentlicher Park."
  }
 ]

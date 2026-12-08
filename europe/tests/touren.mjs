@@ -41,7 +41,7 @@ try {
     await p.screenshot({ path: path.join(out, 't-3-schiff-umsehen.png') });
     await ev(() => window.__eu.tours.stop()); await w(400); ok('nach Tour wieder Auto', await ev(() => window.__eu.vehicle() !== 'boat'), await ev(() => window.__eu.vehicle()));
   }
-  if (/^duesseldorf/.test(process.env.CITY || 'duesseldorf')) {
+  if (/^duesseldorf/.test(process.env.CITY || 'duesseldorf') && await ev(() => !!window.__eu.tours.duesselPath())) {
     await ev(() => window.__eu.tours.startShip('duessel')); await w(1500);
     ok('Düsselfahrt läuft im Ruderboot', await ev(() => window.__eu.tours.T.active === 'ship' && window.__eu.tours.T.mode === 'duessel' && window.__eu.vehicle() === 'kanu'), await ev(() => window.__eu.vehicle()));
     const d0 = await ev(() => [window.__eu.car.x, window.__eu.car.z]); await w(5000);

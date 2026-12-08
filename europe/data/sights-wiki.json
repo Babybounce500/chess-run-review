@@ -230,5 +230,65 @@
   "page": "https://commons.wikimedia.org/wiki/File:Rathaus_Benrath_V-19.jpg",
   "lat": 51.1639579,
   "lon": 6.8648862
+ },
+ "Flughafen Düsseldorf": {
+  "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b4/Aerial_image_of_the_D%C3%BCsseldorf_Airport.jpg/960px-Aerial_image_of_the_D%C3%BCsseldorf_Airport.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Aerial_image_of_the_D%C3%BCsseldorf_Airport.jpg",
+  "lat": 51.280925,
+  "lon": 6.75731111
+ },
+ "Merkur Spiel-Arena": {
+  "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/61/Merkur-Spiel-Arena.jpg/960px-Merkur-Spiel-Arena.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Merkur-Spiel-Arena.jpg",
+  "lat": 51.261635,
+  "lon": 6.733163
+ },
+ "Messe Düsseldorf": {
+  "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/Messe_D%C3%BCsseldorf_Logo_2024.svg/960px-Messe_D%C3%BCsseldorf_Logo_2024.svg.png?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Messe_D%C3%BCsseldorf_Logo_2024.svg",
+  "lat": 51.26,
+  "lon": 6.74083333
+ },
+ "Lantz’scher Park": {
+  "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/46/Lantzscher_Park_D%C3%BCsseldorf_Torhaus.jpg/960px-Lantzscher_Park_D%C3%BCsseldorf_Torhaus.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Lantzscher_Park_D%C3%BCsseldorf_Torhaus.jpg",
+  "lat": 51.27194444,
+  "lon": 6.735
+ },
+ "Kaiserpfalz Kaiserswerth": {
+  "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/Panopfalz-innen.jpg/960px-Panopfalz-innen.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Panopfalz-innen.jpg",
+  "lat": 51.29955556,
+  "lon": 6.73138889
+ },
+ "Nordfriedhof (Düsseldorf)": {
+  "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a3/D-Nordfriedhof-02.jpg/960px-D-Nordfriedhof-02.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:D-Nordfriedhof-02.jpg",
+  "lat": 51.258,
+  "lon": 6.772
+ },
+ "Schloss Kalkum": {
+  "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/D%C3%BCsseldorf%2C_Schloss_Kalkum%2C_2011-10_CN-13_v2.jpg/960px-D%C3%BCsseldorf%2C_Schloss_Kalkum%2C_2011-10_CN-13_v2.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:D%C3%BCsseldorf%2C_Schloss_Kalkum%2C_2011-10_CN-13_v2.jpg",
+  "lat": 51.30423194,
+  "lon": 6.75764306
+ },
+ "St. Suitbertus (Düsseldorf-Kaiserswerth)": {
+  "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/29/D%C3%BCsseldorf-Kaiserswerth%3B_St._Suitbertus_a.JPG/960px-D%C3%BCsseldorf-Kaiserswerth%3B_St._Suitbertus_a.JPG?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:D%C3%BCsseldorf-Kaiserswerth%3B_St._Suitbertus_a.JPG",
+  "lat": 51.30045833,
+  "lon": 6.73318889
+ },
+ "Aquazoo – Löbbecke Museum": {
+  "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b6/Au%C3%9Fenansicht_PS_%2882%29.jpg/960px-Au%C3%9Fenansicht_PS_%2882%29.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Au%C3%9Fenansicht_PS_(82).jpg",
+  "lat": 51.25638889,
+  "lon": 6.74972222
+ },
+ "Nordpark Düsseldorf": {
+  "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c2/Nordpark_Wasserspiel.jpg/960px-Nordpark_Wasserspiel.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Nordpark_Wasserspiel.jpg",
+  "lat": 51.25665111,
+  "lon": 6.74918889
  }
 }

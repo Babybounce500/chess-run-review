@@ -12,6 +12,7 @@ const city = params.get('city') || 'koeln';
 // Daten: gekachelt (data/<stadt>/meta.json + Kacheln, für große Städte) oder ein Block (data/<stadt>.json)
 let D, CHUNKED = false;
 { const IDX = await (await fetch('data/index.json')).json(); CHUNKED = IDX[city] === 'chunked'; D = await (await fetch(CHUNKED ? `data/${city}/meta.json` : `data/${city}.json`)).json(); }
+document.getElementById('street').textContent = D.name || '';   // bis eine benannte Straße erreicht ist
 const HALF = D.half, LOD = CHUNKED || !!(D.lod2 && D.lod2.length);
 for (const a of document.querySelectorAll('#cities a')) a.classList.toggle('on', a.dataset.city === city);
 
