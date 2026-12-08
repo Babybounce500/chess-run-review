@@ -1,0 +1,222 @@
+{
+ "St. Lambertus": [
+  51.228244,
+  6.771606,
+  "amenity=place_of_worship"
+ ],
+ "St. Andreas": [
+  51.227439,
+  6.775156,
+  "amenity=place_of_worship"
+ ],
+ "Burgplatz & Schlossturm": [],
+ "Marktplatz & Rathaus": [
+  51.225976,
+  6.771395,
+  "amenity=townhall"
+ ],
+ "Ratinger Straße – Brauhausmeile": [
+  51.229176,
+  6.773832,
+  "highway=residential"
+ ],
+ "Carlsplatz": [
+  51.223426,
+  6.77357,
+  "amenity=marketplace"
+ ],
+ "St. Maximilian (Carlstadt)": [
+  51.223302,
+  6.771427,
+  "amenity=place_of_worship"
+ ],
+ "Schneider-Wibbel-Gasse": [
+  51.225699,
+  6.773391,
+  "highway=pedestrian"
+ ],
+ "Rheinturm": [],
+ "Neuer Zollhof (Gehry-Bauten)": [],
+ "Landtag Nordrhein-Westfalen": [
+  51.218959,
+  6.763393,
+  "office=government"
+ ],
+ "Königsallee (Kö)": [],
+ "Kö-Bogen": [
+  51.227069,
+  6.781054,
+  "building=retail"
+ ],
+ "Kunstsammlung NRW (K20)": [
+  51.228504,
+  6.775932,
+  "tourism=museum"
+ ],
+ "Hofgarten & Schloss Jägerhof": [
+  51.229574,
+  6.78419,
+  "leisure=park"
+ ],
+ "St. Mariä Empfängnis": [
+  51.225629,
+  6.789143,
+  "amenity=place_of_worship"
+ ],
+ "Ehrenhof (Tonhalle & Museum Kunstpalast)": [
+  51.234987,
+  6.772301,
+  "highway=pedestrian"
+ ],
+ "Schloss Benrath": [
+  51.161037,
+  6.870232,
+  "historic=castle"
+ ],
+ "St. Suitbertus (Kaiserswerth)": [
+  51.300519,
+  6.732965,
+  "amenity=place_of_worship"
+ ],
+ "St. Margareta (Gerresheim)": [
+  51.237205,
+  6.862885,
+  "amenity=place_of_worship"
+ ],
+ "Bunkerkirche Sankt Sakrament (Heerdt)": [
+  51.229347,
+  6.700142,
+  "amenity=place_of_worship"
+ ],
+ "Nordpark & Japanischer Garten": [
+  51.256626,
+  6.748801,
+  "leisure=park"
+ ],
+ "Alt St. Martin (Bilk)": [
+  51.207401,
+  6.765121,
+  "amenity=place_of_worship"
+ ],
+ "Café Hüftgold": [],
+ "Café Beethoven": [
+  51.228879,
+  6.803579,
+  "amenity=pub"
+ ],
+ "Café Rekord": [],
+ "Schvarz Kaffee": [],
+ "Waya Kitchen": [],
+ "Bistro Fatal": [],
+ "FlurKlinik": [],
+ "Kiefernstraße": [
+  51.219461,
+  6.809407,
+  "highway=pedestrian"
+ ],
+ "Wochenmarkt Hermannplatz": [
+  51.228057,
+  6.807696,
+  "amenity=marketplace"
+ ],
+ "Stadt-Natur-Park Flingern": [
+  51.231984,
+  6.82098,
+  "leisure=park"
+ ],
+ "Kölner Dom": [
+  50.941304,
+  6.958138,
+  "amenity=place_of_worship"
+ ],
+ "Fischmarkt & Altstadt-Gassen": [
+  50.938442,
+  6.962711,
+  "highway=pedestrian"
+ ],
+ "Heinzelmännchenbrunnen": [
+  50.93999,
+  6.957306,
+  "water=basin"
+ ],
+ "Groß St. Martin": [
+  50.938578,
+  6.961621,
+  "amenity=place_of_worship"
+ ],
+ "Alter Markt & Rathaus": [
+  50.938452,
+  6.959991,
+  "highway=footway"
+ ],
+ "St. Gereon": [
+  50.943237,
+  6.945893,
+  "amenity=place_of_worship"
+ ],
+ "St. Aposteln": [
+  50.936606,
+  6.944993,
+  "amenity=place_of_worship"
+ ],
+ "St. Ursula": [
+  50.945709,
+  6.954323,
+  "amenity=place_of_worship"
+ ],
+ "St. Pantaleon": [
+  50.928552,
+  6.947979,
+  "amenity=place_of_worship"
+ ],
+ "St. Maria im Kapitol": [
+  50.934601,
+  6.958406,
+  "amenity=place_of_worship"
+ ],
+ "St. Severin": [
+  50.923521,
+  6.959754,
+  "amenity=place_of_worship"
+ ],
+ "Schokoladenmuseum": [
+  50.931983,
+  6.964436,
+  "tourism=museum"
+ ],
+ "Severinsviertel": [
+  50.924362,
+  6.959509,
+  "place=neighbourhood"
+ ],
+ "St. Maria in Lyskirchen": [
+  50.933008,
+  6.962606,
+  "amenity=place_of_worship"
+ ],
+ "Hohenzollernbrücke (Liebesschlösser)": [
+  50.941438,
+  6.965704,
+  "man_made=bridge"
+ ],
+ "Museum Ludwig": [
+  50.940835,
+  6.960022,
+  "tourism=museum"
+ ],
+ "KölnTriangle": [
+  50.940383,
+  6.971836,
+  "tourism=viewpoint"
+ ],
+ "Rheinpark": [
+  50.949472,
+  6.976454,
+  "leisure=park"
+ ],
+ "Kölner Zoo & Flora": [
+  50.961292,
+  6.976571,
+  "tourism=zoo"
+ ]
+}
