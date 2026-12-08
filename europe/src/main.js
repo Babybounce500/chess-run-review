@@ -447,27 +447,62 @@ function moveTrains(dt) {
 
 /* ---------- Auto ---------- */
 let SOLID = params.has('solid');   // Kollision mit Gebäuden: standardmäßig aus (Taste K schaltet um)
-const car = { x: 0, z: 0, y: 0, vy: 0, pitch: 0, h: 0, v: 0, steer: 0 }, carGroup = new THREE.Group();
-{
-  // Kompakter Kombi: Unterbau, abgeschrägte Haube und Heck, schmalere Kabine mit Scheiben, runde Räder, Lichter
-  const s = new Soup(), g = new Soup(), body = hex(0xc8323f), trim = hex(0x1d1a22), glass = hex(0x22324a), W = 0.88, Wt = 0.72;
-  s.box(-W, 0.28, -2.15, W, 0.78, 2.15, body); s.box(-W - 0.02, 0.24, -2.18, W + 0.02, 0.42, 2.18, trim);
-  // Haube und Heck leicht schräg, Kabine trapezförmig
-  s.quad([-W, 0.78, 2.15], [W, 0.78, 2.15], [W, 0.92, 1.1], [-W, 0.92, 1.1], body); s.quad([-W, 0.78, -2.15], [W, 0.78, -2.15], [W, 0.95, -1.55], [-W, 0.95, -1.55], body);
-  s.box(-W, 0.78, -1.55, W, 0.95, 1.1, body);
-  const c0 = [[-W, 0.95, 1.1], [W, 0.95, 1.1], [W, 0.95, -1.55], [-W, 0.95, -1.55]], c1 = [[-Wt, 1.52, 0.35], [Wt, 1.52, 0.35], [Wt, 1.52, -1.4], [-Wt, 1.52, -1.4]];
+const car = { x: 0, z: 0, y: 0, vy: 0, pitch: 0, roll: 0, h: 0, v: 0, steer: 0 }, carGroup = new THREE.Group(); scene.add(carGroup);
+/* ---------- Fuhrpark: Kombi, Sportwagen, SUV, Taxi, Bus, Hubschrauber ---------- */
+const VEHICLES = {
+  kombi: { name: 'Kombi', icon: '🚗', vmax: 38, acc: 11.5, brake: 26, steer: 0.55, wb: 2.7, cam: [7.2, 3.1], info: 'Der Alleskönner für die Stadt' },
+  sport: { name: 'Sportwagen', icon: '🏎️', vmax: 64, acc: 21, brake: 36, steer: 0.5, wb: 2.6, cam: [7, 2.5], info: 'Schnell, tief, giftig' },
+  suv: { name: 'SUV', icon: '🚙', vmax: 44, acc: 12.5, brake: 26, steer: 0.5, wb: 2.9, cam: [8, 3.6], info: 'Hoch sitzen, Überblick behalten' },
+  taxi: { name: 'Taxi', icon: '🚕', vmax: 40, acc: 12, brake: 27, steer: 0.57, wb: 2.7, cam: [7.2, 3.1], info: 'Hellelfenbein mit Dachschild' },
+  bus: { name: 'Stadtbus', icon: '🚌', vmax: 24, acc: 5.5, brake: 15, steer: 0.42, wb: 6.4, cam: [15, 5.8], info: 'Lang, träge, gemütlich' },
+  heli: { name: 'Hubschrauber', icon: '🚁', vmax: 60, fly: true, cam: [19, 6.5], info: 'Über die Stadt fliegen' }
+};
+let vkind = VEHICLES[localStorage.getItem('eu-vehicle')] ? localStorage.getItem('eu-vehicle') : 'kombi', V = VEHICLES[vkind], rotor = null, tailRotor = null;
+function carBody(o) {   // Karosserie wie der Kombi, mit Maßen je Modell
+  const s = new Soup(), g = new Soup(), { W, L, y0 = 0.28, y1 = 0.78, hz = 1.1, hy = 0.92, tz = -1.55, ty = 0.95, cf = 0.35, cb = -1.4, top = 1.52, col } = o, Wt = o.Wt || W - 0.16;
+  const body = hex(col), trim = hex(0x1d1a22), glass = hex(0x22324a), b = Math.max(hy, ty);
+  s.box(-W, y0, -L, W, y1, L, body); s.box(-W - 0.02, y0 - 0.04, -L - 0.03, W + 0.02, y0 + 0.14, L + 0.03, trim);
+  s.quad([-W, y1, L], [W, y1, L], [W, hy, hz], [-W, hy, hz], body); s.quad([-W, y1, -L], [W, y1, -L], [W, ty, tz], [-W, ty, tz], body);
+  s.box(-W, y1, tz, W, b, hz, body);
+  const c0 = [[-W, b, hz], [W, b, hz], [W, b, tz], [-W, b, tz]], c1 = [[-Wt, top, cf], [Wt, top, cf], [Wt, top, cb], [-Wt, top, cb]];
   for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; g.quad(c0[i], c0[j], c1[j], c1[i], glass); }
   s.quad(c1[0], c1[1], c1[2], c1[3], body);
-  for (const sx of [-1, 1]) { s.box(sx * W - 0.04, 0.95, -0.55, sx * W + 0.04, 1.4, -0.47, trim); s.box(sx * (W + 0.02) - 0.06, 1.0, 0.95, sx * (W + 0.02) + 0.06, 1.1, 1.08, body); }
-  for (const sx of [-1, 1]) { s.box(sx * 0.62 - 0.2, 0.56, 2.13, sx * 0.62 + 0.2, 0.7, 2.19, hex(0xfff6dc)); s.box(sx * 0.66 - 0.18, 0.58, -2.19, sx * 0.66 + 0.18, 0.72, -2.13, hex(0xb3121c)); }
-  s.box(-0.28, 0.46, 2.15, 0.28, 0.58, 2.2, trim); s.box(-0.3, 0.42, -2.21, 0.3, 0.52, -2.16, hex(0xe8e8e8));
-  const paint = s.mesh(PLAIN, {}, true, { shininess: 70, specular: 0x8a8a8a }), win = g.mesh(PLAIN, {}, true, { shininess: 140, specular: 0xd0d8e8 });
-  carGroup.add(paint, win);
-  const tyre = new THREE.CylinderGeometry(0.36, 0.36, 0.26, 18).rotateZ(Math.PI / 2), rim = new THREE.CylinderGeometry(0.22, 0.22, 0.28, 12).rotateZ(Math.PI / 2);
-  const tm = new THREE.MeshLambertMaterial({ color: 0x18161c }), rm = new THREE.MeshPhongMaterial({ color: 0xb9bec6, shininess: 90 });
-  for (const [x, z] of [[-0.8, -1.38], [0.8, -1.38], [-0.8, 1.38], [0.8, 1.38]]) { const t = new THREE.Mesh(tyre, tm), r = new THREE.Mesh(rim, rm); t.position.set(x, 0.36 - 0.32, z); r.position.copy(t.position); t.castShadow = SHADOWS; carGroup.add(t, r); }
-  scene.add(carGroup);
+  for (const sx of [-1, 1]) { s.box(sx * (W - 0.26) - 0.2, y1 - 0.22, L - 0.02, sx * (W - 0.26) + 0.2, y1 - 0.08, L + 0.04, hex(0xfff6dc)); s.box(sx * (W - 0.22) - 0.18, y1 - 0.2, -L - 0.04, sx * (W - 0.22) + 0.18, y1 - 0.06, -L + 0.02, hex(0xb3121c)); }
+  s.box(-0.28, y0 + 0.18, L, 0.28, y0 + 0.3, L + 0.05, trim); s.box(-0.3, y0 + 0.14, -L - 0.06, 0.3, y0 + 0.24, -L - 0.01, hex(0xe8e8e8));
+  return { s, g, top, W, L };
 }
+function addWheels(r, x, zs) {
+  const tyre = new THREE.CylinderGeometry(r, r, 0.28, 18).rotateZ(Math.PI / 2), rim = new THREE.CylinderGeometry(r * 0.6, r * 0.6, 0.3, 12).rotateZ(Math.PI / 2), tm = new THREE.MeshLambertMaterial({ color: 0x18161c }), rm = new THREE.MeshPhongMaterial({ color: 0xb9bec6, shininess: 90 });
+  for (const z of zs) for (const sx of [-1, 1]) { const t = new THREE.Mesh(tyre, tm), q = new THREE.Mesh(rim, rm); t.position.set(sx * x, r - 0.32, z); q.position.copy(t.position); carGroup.add(t, q); }
+}
+function buildVehicle(kind) {
+  for (const c of [...carGroup.children]) { carGroup.remove(c); c.traverse((o) => o.geometry && o.geometry.dispose()); }
+  vkind = kind; V = VEHICLES[kind]; rotor = tailRotor = null; try { localStorage.setItem('eu-vehicle', kind); } catch (e) {}
+  const finish = (s, g) => { carGroup.add(s.mesh(PLAIN, {}, true, { shininess: 70, specular: 0x8a8a8a })); if (g.p.length) carGroup.add(g.mesh(PLAIN, {}, true, { shininess: 140, specular: 0xd0d8e8 })); };
+  if (kind === 'kombi' || kind === 'taxi') { const k = carBody({ W: 0.88, L: 2.15, col: kind === 'taxi' ? 0xefe6c8 : 0xc8323f }); if (kind === 'taxi') { k.s.box(-0.32, 1.52, -0.65, 0.32, 1.78, -0.35, hex(0xffd23a)); k.s.box(-0.25, 1.58, -0.66, 0.25, 1.72, -0.34, hex(0x222222)); } finish(k.s, k.g); addWheels(0.36, 0.8, [-1.38, 1.38]); }
+  else if (kind === 'sport') { const k = carBody({ W: 0.94, L: 2.25, y0: 0.2, y1: 0.6, hz: 0.85, hy: 0.7, tz: -1.45, ty: 0.74, cf: 0.05, cb: -1.05, top: 1.12, Wt: 0.74, col: 0xf2b705 }); k.s.box(-0.18, 0.6, -2.25, 0.18, 0.76, 2.25, hex(0x1d1a22)); k.s.box(-0.9, 0.98, -2.3, 0.9, 1.04, -1.95, hex(0x1d1a22)); for (const sx of [-0.7, 0.7]) k.s.box(sx - 0.05, 0.74, -2.15, sx + 0.05, 0.98, -2.05, hex(0x1d1a22)); finish(k.s, k.g); addWheels(0.34, 0.86, [-1.45, 1.45]); }
+  else if (kind === 'suv') { const k = carBody({ W: 0.98, L: 2.35, y0: 0.42, y1: 1.05, hz: 1.25, hy: 1.15, tz: -2.15, ty: 1.2, cf: 0.6, cb: -2.15, top: 1.95, Wt: 0.92, col: 0x2f4f46 }); for (const sx of [-0.75, 0.75]) k.s.box(sx - 0.04, 1.95, -1.9, sx + 0.04, 2.02, 0.4, hex(0x9a9aa0)); finish(k.s, k.g); addWheels(0.46, 0.88, [-1.5, 1.5]); }
+  else if (kind === 'bus') {
+    const s = new Soup(), g = new Soup(), white = hex(0xeef0f2), red = hex(0xb0182a), dark = hex(0x1d1a22), glass = hex(0x22324a);
+    s.box(-1.25, 0.3, -6, 1.25, 3.05, 6, white); s.box(-1.27, 0.3, -6.02, 1.27, 0.55, 6.02, dark); s.box(-1.27, 0.85, -6.02, 1.27, 1.1, 6.02, red); s.box(-1.1, 3.05, -5, 1.1, 3.3, 3, hex(0xcfd3d8));
+    g.box(-1.28, 1.35, -5.6, 1.28, 2.75, 5.3, glass); g.box(-1.15, 1.1, 5.9, 1.15, 2.85, 6.04, glass); g.box(-1.1, 1.4, -6.04, 1.1, 2.6, -5.9, glass);
+    for (const z of [3.8, -0.2]) s.box(1.25, 0.4, z - 0.7, 1.29, 2.75, z + 0.7, dark);   // Türen rechts
+    s.box(-0.9, 2.86, 6.0, 0.9, 3.0, 6.06, hex(0xffb000));   // Zielanzeige ohne Text
+    for (const sx of [-1, 1]) { s.box(sx * 0.95 - 0.18, 0.62, 6.0, sx * 0.95 + 0.18, 0.8, 6.06, hex(0xfff6dc)); s.box(sx * 0.95 - 0.18, 0.62, -6.06, sx * 0.95 + 0.18, 0.8, -6.0, hex(0xb3121c)); }
+    finish(s, g); addWheels(0.5, 1.08, [4.1, -3.4]);
+  } else if (kind === 'heli') {
+    const s = new Soup(), g = new Soup(), col = hex(0x234a8c), white = hex(0xeef0f2), dark = hex(0x2a2730), glass = hex(0x2a3d55);
+    s.box(-0.95, 0.7, -1.7, 0.95, 2.3, 1.2, col); s.box(-0.97, 1.2, -1.72, 0.97, 1.4, 1.22, white); g.box(-0.9, 0.8, 1.2, 0.9, 2.15, 2.5, glass); s.box(-0.7, 2.3, -1.2, 0.7, 2.7, 0.6, dark);
+    s.box(-0.22, 1.55, -6.6, 0.22, 1.95, -1.7, col); s.box(-0.05, 1.6, -6.9, 0.05, 3.1, -6.2, col); s.box(-1.0, 1.65, -6.5, 1.0, 1.75, -6.1, col);
+    for (const sx of [-1, 1]) { s.box(sx * 1.05 - 0.06, 0.32, -1.9, sx * 1.05 + 0.06, 0.42, 1.9, dark); s.box(sx * 0.95 - 0.05, 0.42, -1.1, sx * 0.95 + 0.05, 0.75, -0.9, dark); s.box(sx * 0.95 - 0.05, 0.42, 0.7, sx * 0.95 + 0.05, 0.75, 0.9, dark); }
+    finish(s, g);
+    const rs = new Soup(); rs.box(-5.6, 0, -0.18, 5.6, 0.06, 0.18, dark); rs.box(-0.18, 0, -5.6, 0.18, 0.06, 5.6, dark); rotor = rs.mesh(PLAIN, {}, true); rotor.position.set(0, 2.78, -0.3); carGroup.add(rotor);
+    const ts = new Soup(); ts.box(-0.04, -0.9, -0.1, 0.04, 0.9, 0.1, dark); tailRotor = ts.mesh(PLAIN, {}, true); tailRotor.position.set(0.12, 2.4, -6.6); carGroup.add(tailRotor);
+  }
+  if (!V.fly) { car.roll = 0; }
+  const hud = document.getElementById('vehbadge'); if (hud) hud.textContent = V.icon + ' ' + V.name;
+}
+buildVehicle(vkind);
 const shadow = new THREE.Mesh(new THREE.CircleGeometry(1.7, 16), new THREE.MeshBasicMaterial({ color: 0x000000, opacity: 0.28, transparent: true })); shadow.rotation.x = -Math.PI / 2; shadow.scale.set(0.62, 1.25, 1); scene.add(shadow);
 function hits(x, z, h) {
   if (!SOLID) return false;
@@ -490,14 +525,16 @@ addEventListener('keydown', (e) => {
   if (e.target && e.target.tagName === 'INPUT') return;
   keys.add(e.code);
   if (e.code === 'KeyV') view = view === 'follow' ? 'air' : 'follow';
-  if (e.code === 'KeyR') spawn();
+  if (e.code === 'KeyR') { spawn(); car.vy = 0; }
+  if (e.code === 'KeyG') toggleGarage();
+  if (!garage.hidden) { const n = +e.key; if (n >= 1 && n <= 6) pickVehicle(Object.keys(VEHICLES)[n - 1]); if (e.code === 'Escape') toggleGarage(false); }
   if (e.code === 'KeyK') { SOLID = !SOLID; $('street').textContent = SOLID ? 'Kollision an' : 'Freie Fahrt (Kollision aus)'; hudT = -1.5; }
   if (e.code === 'KeyP') document.documentElement.classList.toggle('clean');
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
 let drag = null;
-addEventListener('pointerdown', (e) => { if (e.target.closest('#touch') || e.target.closest('#cities') || e.target.closest('#navpanel') || e.target.closest('#navbtn') || e.target.closest('#navcard')) return; drag = { x: e.clientX, y: e.clientY }; });
+addEventListener('pointerdown', (e) => { if (e.target.closest('#touch') || e.target.closest('#cities') || e.target.closest('#garage') || e.target.closest('#garbtn') || e.target.closest('#navpanel') || e.target.closest('#navbtn') || e.target.closest('#navcard')) return; drag = { x: e.clientX, y: e.clientY }; });
 addEventListener('pointerup', () => { drag = null; });
 addEventListener('pointermove', (e) => { if (!drag || view !== 'air') return; orbit.yaw -= (e.clientX - drag.x) * 0.006; orbit.pitch = Math.max(0.25, Math.min(1.5, orbit.pitch + (e.clientY - drag.y) * 0.005)); drag = { x: e.clientX, y: e.clientY }; });
 addEventListener('wheel', (e) => { if (e.target.closest && e.target.closest('#navpanel')) return; orbit.dist = Math.max(40, Math.min(1400, orbit.dist * (1 + e.deltaY * 0.001))); }, { passive: true });
@@ -505,16 +542,31 @@ addEventListener('wheel', (e) => { if (e.target.closest && e.target.closest('#na
   st.addEventListener('pointerdown', (e) => { id = e.pointerId; st.setPointerCapture(id); upd(e); }); st.addEventListener('pointermove', (e) => { if (e.pointerId === id) upd(e); }); st.addEventListener('pointerup', () => { id = null; stick = { x: 0, y: 0 }; st.firstElementChild.style.transform = ''; });
   $('brake').addEventListener('pointerdown', () => keys.add('Space')); $('brake').addEventListener('pointerup', () => keys.delete('Space')); $('cam').addEventListener('click', () => { view = view === 'follow' ? 'air' : 'follow'; }); }
 
+/* ---------- Garage ---------- */
+const garage = document.createElement('div'); garage.id = 'garage'; garage.hidden = true; document.body.append(garage);
+{ const b = document.createElement('button'); b.id = 'garbtn'; b.title = 'Garage (G)'; b.innerHTML = '<span id="vehbadge">' + V.icon + ' ' + V.name + '</span>'; b.addEventListener('click', () => toggleGarage()); document.body.append(b);
+  const sk = document.createElement('button'); sk.id = 'sink'; sk.textContent = 'Sinken'; sk.addEventListener('pointerdown', () => (touchSink = true)); sk.addEventListener('pointerup', () => (touchSink = false)); $('touch').append(sk); }
+const bar = (v) => '<s><u style="width:' + Math.round(Math.min(1, v) * 100) + '%"></u></s>';
+function renderGarage() {
+  garage.innerHTML = '<div id="garbox"><div id="garhead"><b>🔧 Garage</b><span>Wähle dein Fahrzeug · Tasten 1–6 · G/Esc schließen</span><button id="garclose">✕</button></div><div id="garlist"></div></div>';
+  const list = garage.querySelector('#garlist'); Object.entries(VEHICLES).forEach(([k, v], i) => { const c = document.createElement('button'); c.className = 'veh' + (k === vkind ? ' on' : ''); c.innerHTML = '<i>' + v.icon + '</i><b>' + (i + 1) + ' · ' + v.name + '</b><small>' + v.info + '</small>' + (v.fly ? '<em>Fliegen: W/S · A/D · Leertaste hoch · Shift runter</em>' : '<label>Tempo</label>' + bar(v.vmax / 64) + '<label>Antritt</label>' + bar(v.acc / 21) + '<label>Wendigkeit</label>' + bar((v.steer - 0.3) / 0.3)); c.addEventListener('click', () => pickVehicle(k)); list.append(c); });
+  garage.querySelector('#garclose').addEventListener('click', () => toggleGarage(false));
+}
+function toggleGarage(open = garage.hidden) { garage.hidden = !open; if (open) renderGarage(); }
+garage.addEventListener('pointerdown', (e) => { if (e.target === garage) toggleGarage(false); e.stopPropagation(); });
+function pickVehicle(k) { const wasFly = V.fly; buildVehicle(k); car.v = Math.min(car.v, V.vmax); if (V.fly && !wasFly) { car.vy = 6; } document.documentElement.classList.toggle('flying', !!V.fly); toggleGarage(false); }
+document.documentElement.classList.toggle('flying', !!V.fly);
 /* ---------- Fahren ---------- */
 function drive(dt) {
   const up = keys.has('KeyW') || keys.has('ArrowUp') || stick.y < -0.35, down = keys.has('KeyS') || keys.has('ArrowDown') || stick.y > 0.35;
   const left = keys.has('KeyA') || keys.has('ArrowLeft') || stick.x < -0.25, right = keys.has('KeyD') || keys.has('ArrowRight') || stick.x > 0.25, hand = keys.has('Space');
-  if (up) car.v += (car.v < 0 ? 22 : 11.5 * (1 - Math.max(0, car.v) / 38)) * dt; else if (down) car.v -= (car.v > 0 ? 26 : 8) * dt; else car.v -= Math.sign(car.v) * Math.min(Math.abs(car.v), 4.2 * dt);
+  if (V.fly) return fly(dt, up, down, left, right);
+  if (up) car.v += (car.v < 0 ? 22 : V.acc * (1 - Math.max(0, car.v) / V.vmax)) * dt; else if (down) car.v -= (car.v > 0 ? V.brake : 8) * dt; else car.v -= Math.sign(car.v) * Math.min(Math.abs(car.v), 4.2 * dt);
   if (hand) car.v -= Math.sign(car.v) * Math.min(Math.abs(car.v), 34 * dt);
-  car.v = Math.max(-9, Math.min(38, car.v));
-  const target = ((left ? 1 : 0) - (right ? 1 : 0) + (stick.x ? -stick.x * (Math.abs(stick.x) > 0.25 ? 1 : 0) : 0)) * (0.55 - Math.min(0.38, Math.abs(car.v) / 90));
+  car.v = Math.max(-9, Math.min(V.vmax, car.v));
+  const target = ((left ? 1 : 0) - (right ? 1 : 0) + (stick.x ? -stick.x * (Math.abs(stick.x) > 0.25 ? 1 : 0) : 0)) * (V.steer - Math.min(V.steer * 0.7, Math.abs(car.v) / 90));
   car.steer += (target - car.steer) * Math.min(1, dt * 7);
-  const dh = car.v / 2.7 * Math.tan(car.steer) * dt, nh = car.h + dh;
+  const dh = car.v / V.wb * Math.tan(car.steer) * dt, nh = car.h + dh;
   const nx = car.x + Math.sin(nh) * car.v * dt, nz = car.z + Math.cos(nh) * car.v * dt;
   if (!hits(nx, nz, nh)) { car.x = nx; car.z = nz; car.h = nh; }
   else if (!hits(nx, car.z, nh)) { car.x = nx; car.h = nh; car.v *= 0.82; }
@@ -527,31 +579,46 @@ function drive(dt) {
   const lim = HALF - 6; car.x = Math.max(-lim, Math.min(lim, car.x)); car.z = Math.max(-lim, Math.min(lim, car.z));
 }
 
+// Hubschrauber: W/S vor/zurück, A/D drehen, Leertaste/E steigen, Shift/Q sinken; am Boden landen
+function fly(dt, up, down, left, right) {
+  const rise = keys.has('Space') || keys.has('KeyE'), sink = keys.has('ShiftLeft') || keys.has('ShiftRight') || keys.has('KeyQ') || keys.has('KeyC') || touchSink;
+  const fwd = (up ? 1 : 0) - (down ? 0.5 : 0), turn = (left ? 1 : 0) - (right ? 1 : 0) + (Math.abs(stick.x) > 0.25 ? -stick.x : 0);
+  const grounded = car.y < 0.05 && !rise;
+  car.v += ((grounded ? 0 : fwd * V.vmax) - car.v) * Math.min(1, dt * (fwd ? 0.7 : 0.9));
+  car.h += turn * (grounded ? 0 : 1.15) * dt;
+  car.vy += ((rise ? 14 : sink ? -14 : 0) - car.vy) * Math.min(1, dt * 2.5);
+  car.y = Math.max(0, Math.min(700, car.y + car.vy * dt)); if (car.y === 0 && car.vy < 0) car.vy = 0;
+  car.x += Math.sin(car.h) * car.v * dt; car.z += Math.cos(car.h) * car.v * dt;
+  car.pitch += (-0.22 * car.v / V.vmax - car.pitch) * Math.min(1, dt * 3); car.roll += (-turn * 0.28 * Math.min(1, Math.abs(car.v) / 15) - car.roll) * Math.min(1, dt * 3);
+  const lim = HALF - 6; car.x = Math.max(-lim, Math.min(lim, car.x)); car.z = Math.max(-lim, Math.min(lim, car.z));
+}
+let touchSink = false;
 /* ---------- Kamera und Anzeige ---------- */
 const cam = new THREE.Vector3(), look = new THREE.Vector3(); let camInit = false, hudT = 0;
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 function place(dt) {
-  carGroup.position.set(car.x, 0.32 + car.y, car.z); carGroup.rotation.order = 'YXZ'; carGroup.rotation.y = car.h; carGroup.rotation.x = -car.pitch; shadow.position.set(car.x, 0.2 + car.y, car.z); shadow.rotation.z = -car.h;
+  carGroup.position.set(car.x, 0.32 + car.y, car.z); carGroup.rotation.order = 'YXZ'; carGroup.rotation.y = car.h; carGroup.rotation.x = -car.pitch; carGroup.rotation.z = car.roll; shadow.position.set(car.x, V.fly ? 0.2 : 0.2 + car.y, car.z); shadow.rotation.z = -car.h; shadow.scale.set((V.fly ? 1.6 : vkind === 'bus' ? 1.5 : 0.62) * Math.max(0.2, 1 - car.y / 120), (V.fly ? 4 : vkind === 'bus' ? 3.8 : 1.25) * Math.max(0.2, 1 - car.y / 120), 1);
+  if (rotor) { const spin = car.y > 0.05 || keys.has('Space') || keys.has('KeyE') ? 28 : 9; rotor.rotation.y += spin * dt; tailRotor.rotation.x += spin * 1.6 * dt; }
   let want, at;
-  if (view === 'follow') { const back = 7.2 + Math.min(3, Math.abs(car.v) / 12); want = new THREE.Vector3(car.x - Math.sin(car.h) * back, car.y + 3.1 + Math.abs(car.v) / 18, car.z - Math.cos(car.h) * back); at = new THREE.Vector3(car.x + Math.sin(car.h) * 6, car.y + 1.4, car.z + Math.cos(car.h) * 6); }
+  if (view === 'follow') { const back = V.cam[0] + Math.min(3, Math.abs(car.v) / 12), hgt = V.cam[1] + Math.abs(car.v) / 18 + (V.fly ? Math.min(14, car.y * 0.08) : 0); want = new THREE.Vector3(car.x - Math.sin(car.h) * back, car.y + hgt, car.z - Math.cos(car.h) * back); at = new THREE.Vector3(car.x + Math.sin(car.h) * 6, car.y + (V.fly ? 0.5 - Math.min(10, car.y * 0.05) : 1.4), car.z + Math.cos(car.h) * 6); }
   else { const d = orbit.dist, cy = Math.cos(orbit.pitch), sy = Math.sin(orbit.pitch); want = new THREE.Vector3(car.x + Math.sin(orbit.yaw) * cy * d, sy * d + 4, car.z + Math.cos(orbit.yaw) * cy * d); at = new THREE.Vector3(car.x, 0, car.z); }
   if (!camInit) { cam.copy(want); look.copy(at); camInit = true; }
   const k = view === 'follow' ? Math.min(1, dt * 5.5) : Math.min(1, dt * 4);
   cam.lerp(want, k); look.lerp(at, k); camera.position.copy(cam); camera.lookAt(look); scene.userData.sky.position.copy(cam);
   if (SHADOWS) { if (view === 'follow') aimSun(car.x + Math.sin(car.h) * 40, car.z + Math.cos(car.h) * 40, 110); else aimSun(look.x, look.z, Math.min(700, Math.max(120, orbit.dist * 0.9))); }
-  focus = view === 'follow' ? [car.x, car.z, 1000] : [look.x, look.z, Math.min(1700, 600 + orbit.dist)];
-  const fn = view === 'follow' ? 160 : orbit.dist * 2.2, ff = view === 'follow' ? 950 : orbit.dist * 7; scene.fog.near += (fn - scene.fog.near) * Math.min(1, dt * 3); scene.fog.far += (ff - scene.fog.far) * Math.min(1, dt * 3);
+  focus = view === 'follow' ? [car.x + Math.sin(car.h) * Math.min(400, car.y * 2), car.z + Math.cos(car.h) * Math.min(400, car.y * 2), Math.min(1700, 1000 + car.y * 3)] : [look.x, look.z, Math.min(1700, 600 + orbit.dist)];
+  const fn = view === 'follow' ? 160 + car.y * 2 : orbit.dist * 2.2, ff = view === 'follow' ? Math.min(3200, 950 + car.y * 6) : orbit.dist * 7; scene.fog.near += (fn - scene.fog.near) * Math.min(1, dt * 3); scene.fog.far += (ff - scene.fog.far) * Math.min(1, dt * 3);
 }
 let last = performance.now(), frames = 0, fpsT = 0, fps = 0;
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   drive(dt); moveTrains(dt); place(dt); navi.update(dt); stream(); renderer.render(scene, camera);
   frames++; fpsT += dt; if (fpsT > 1) { fps = frames / fpsT; frames = 0; fpsT = 0; }
-  hudT += dt; if (hudT > 0.2) { hudT = 0; $('kmh').textContent = Math.round(Math.abs(car.v) * 3.6); const s = streetAt(car.x, car.z); if (s) $('street').textContent = s; }
+  hudT += dt; if (hudT > 0.2) { hudT = 0; $('kmh').textContent = Math.round(Math.abs(car.v) * 3.6); $('speed').lastChild.textContent = V.fly ? ' km/h · ' + Math.round(car.y) + ' m Höhe' : ' km/h'; const s = streetAt(car.x, car.z); if (s) $('street').textContent = s; }
   requestAnimationFrame(frame);
 }
 let SIGHTS = []; try { const r = await fetch(CHUNKED ? `data/${city}/sights.json` : `data/${city}.sights.json`); if (r.ok) SIGHTS = await r.json(); } catch (e) {}
 const navi = await createNavi({ THREE, scene, D, city, CHUNKED, car, view: () => ({ view, orbit }), places: PLACES, sights: SIGHTS, camera });
 $('boot').remove(); requestAnimationFrame(frame);
-window.__eu = { roadsLoaded: () => [...loaded.values()].flatMap((ch) => ch.data.roads), blocked, chunked: CHUNKED, loaded: () => loaded.size, idle: () => !busy && missing().length === 0, stats: () => { let b = 0, r = 0, s = 0; for (const ch of loaded.values()) { b += (ch.data.buildings || []).length + (ch.data.lod2 || []).length; r += ch.data.roads.length; } for (const a of solidGrid.m.values()) s += a.length; return { b, r, solids: s }; }, surfaceAt, car, THREE, scene, camera, renderer, data: D, trains, setView: (v) => { view = v; }, orbit, spawn, fps: () => fps, calls: () => renderer.info.render.calls, tris: () => renderer.info.render.triangles, streetAt, keys, lod: LOD, navi };
+window.__eu = { roadsLoaded: () => [...loaded.values()].flatMap((ch) => ch.data.roads), blocked, chunked: CHUNKED, loaded: () => loaded.size, idle: () => !busy && missing().length === 0, stats: () => { let b = 0, r = 0, s = 0; for (const ch of loaded.values()) { b += (ch.data.buildings || []).length + (ch.data.lod2 || []).length; r += ch.data.roads.length; } for (const a of solidGrid.m.values()) s += a.length; return { b, r, solids: s }; }, surfaceAt, car, THREE, scene, camera, renderer, data: D, trains, setView: (v) => { view = v; }, orbit, spawn, fps: () => fps, calls: () => renderer.info.render.calls, tris: () => renderer.info.render.triangles, streetAt, keys, lod: LOD, navi, pickVehicle, vehicle: () => vkind };

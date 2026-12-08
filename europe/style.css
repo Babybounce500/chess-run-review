@@ -56,3 +56,19 @@ html.clean #navbtn,html.clean #minimap,html.clean #navcard{display:none}
 #sightgo{background:linear-gradient(180deg,#2aa0ff,#1170d8);color:#fff}#sightgo[hidden]{display:none}#sightback{background:rgba(255,255,255,.12);color:#fff}
 #sightcredit{opacity:.6;font-size:.72rem}#sightcredit a{color:#9fd3ff}
 #sightclose{position:absolute;top:10px;right:10px;z-index:2;width:38px;height:38px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:1.1rem;cursor:pointer}
+/* Garage */
+#garbtn{position:fixed;left:14px;top:116px;z-index:6;font:700 .95rem system-ui,Segoe UI,sans-serif;color:#fff;background:rgba(26,20,38,.78);border:2px solid rgba(255,255,255,.45);border-radius:14px;padding:7px 13px;cursor:pointer}
+#garbtn:hover{border-color:#ff9f1c}
+#garage{position:fixed;inset:0;z-index:22;background:rgba(10,8,20,.5);display:flex;align-items:center;justify-content:center;padding:14px}#garage[hidden]{display:none}
+#garbox{width:min(900px,96vw);max-height:92vh;overflow:auto;background:#1d1a2a;border:1px solid rgba(255,255,255,.2);border-radius:20px;box-shadow:0 20px 60px rgba(0,0,0,.55);padding:14px}
+#garhead{display:flex;align-items:center;gap:12px;margin-bottom:12px}#garhead b{font-size:1.3rem}#garhead span{flex:1;opacity:.6;font-size:.85rem}
+#garclose{width:40px;height:40px;border-radius:12px;border:0;background:rgba(255,255,255,.1);color:#fff;font-size:1.1rem;cursor:pointer}
+#garlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.veh{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;padding:12px 14px;border-radius:16px;border:2px solid rgba(255,255,255,.12);background:#2a2640;color:#fff;cursor:pointer;font:inherit}
+.veh:hover{border-color:#ff9f1c}.veh.on{border-color:#2aa0ff;background:#22385a}
+.veh i{font-style:normal;font-size:2.2rem;line-height:1.1}.veh b{font-size:1.05rem}.veh small{opacity:.7;margin-bottom:4px}.veh em{font-style:normal;font-size:.8rem;color:#9fd3ff}
+.veh label{font-size:.72rem;opacity:.65}.veh s{display:block;width:100%;height:7px;border-radius:4px;background:rgba(255,255,255,.12);text-decoration:none}.veh s u{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#2aa0ff,#ff9f1c)}
+#sink{display:none}
+@media (pointer:coarse){html.flying #sink{display:block;bottom:168px}}
+html.clean #garbtn{display:none}
+@media (max-width:700px){#garbtn{top:104px;padding:6px 10px;font-size:.85rem}}

@@ -244,11 +244,11 @@ export async function createNavi({ THREE, scene, D, city, CHUNKED, car, view, pl
     $('sightcredit').innerHTML = g.img ? 'Bild: <a href="' + esc(g.page || g.img) + '" target="_blank" rel="noopener">Wikimedia Commons</a> (Urheber und Lizenz auf der Dateiseite)' : '';
     $('sightgo').hidden = here; setTimeout(() => (here ? $('sightback') : $('sightgo')).focus(), 30);
   }
-  function closeSight() { modal.hidden = true; cur = null; }
+  function closeSight() { modal.hidden = true; cur = null; if (document.activeElement && modal.contains(document.activeElement)) document.activeElement.blur(); }
   $('sightgo').addEventListener('click', () => { const g = cur; closeSight(); setDest(g); });
   $('sightback').addEventListener('click', closeSight); $('sightclose').addEventListener('click', closeSight);
   modal.addEventListener('pointerdown', (e) => { if (e.target === modal) closeSight(); e.stopPropagation(); });
-  modal.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') closeSight(); });
+  modal.addEventListener('keydown', (e) => { if (modal.hidden) return; e.stopPropagation(); if (e.key === 'Escape') closeSight(); });
   const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   function hl(name, v) { if (!v) return esc(name); const i = name.toLowerCase().indexOf(v.toLowerCase()); return i < 0 ? esc(name) : esc(name.slice(0, i)) + '<b>' + esc(name.slice(i, i + v.length)) + '</b>' + esc(name.slice(i + v.length)); }
   q.addEventListener('input', () => { sel = 0; render(); });
