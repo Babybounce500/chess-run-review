@@ -6,9 +6,9 @@ const id = process.argv[2] || 'koeln', C = CITIES[id]; if (!C) throw new Error('
 const dLat = C.half / 111320, dLon = C.half / (111320 * Math.cos(C.lat * Math.PI / 180));
 const bbox = [C.lat - dLat, C.lon - dLon, C.lat + dLat, C.lon + dLon].map((v) => v.toFixed(6)).join(',');
 // Große Städte: in Teilfenster von höchstens ~1,5 km aufteilen (Overpass-Grenzen), Ergebnisse nach Typ+ID zusammenführen
-if (process.env.BOX) { /* eigenes Fenster lat0,lon0,lat1,lon1 */ }
+if (process.env.BOX) { /* eigene Fenster lat0,lon0,lat1,lon1[;…] */ }
 const parts = process.env.BOX ? 0 : Math.max(1, Math.ceil(C.half * 2 / (C.part || 1500))), boxes = [];
-if (process.env.BOX) boxes.push(process.env.BOX);
+if (process.env.BOX) boxes.push(...process.env.BOX.split(';').filter(Boolean));   // mehrere Fenster mit ; getrennt
 for (let i = 0; i < parts; i++) for (let j = 0; j < parts; j++) { const la0 = C.lat - dLat + 2 * dLat * i / parts, lo0 = C.lon - dLon + 2 * dLon * j / parts; boxes.push([la0, lo0, la0 + 2 * dLat / parts, lo0 + 2 * dLon / parts].map((v) => v.toFixed(6)).join(',')); }
 // NRW: keine OSM-Gebäude abfragen, die kommen aus den Landesdaten (LoD2) - Abfrage bleibt leicht
 const Q = (bbox) => `[out:json][timeout:60][maxsize:67108864];(
