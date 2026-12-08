@@ -604,10 +604,11 @@ function place(dt) {
   if (view === 'follow') { const back = V.cam[0] + Math.min(3, Math.abs(car.v) / 12), hgt = V.cam[1] + Math.abs(car.v) / 18 + (V.fly ? Math.min(14, car.y * 0.08) : 0); want = new THREE.Vector3(car.x - Math.sin(car.h) * back, car.y + hgt, car.z - Math.cos(car.h) * back); at = new THREE.Vector3(car.x + Math.sin(car.h) * 6, car.y + (V.fly ? 0.5 - Math.min(10, car.y * 0.05) : 1.4), car.z + Math.cos(car.h) * 6); }
   else { const d = orbit.dist, cy = Math.cos(orbit.pitch), sy = Math.sin(orbit.pitch); want = new THREE.Vector3(car.x + Math.sin(orbit.yaw) * cy * d, sy * d + 4, car.z + Math.cos(orbit.yaw) * cy * d); at = new THREE.Vector3(car.x, 0, car.z); }
   if (!camInit) { cam.copy(want); look.copy(at); camInit = true; }
-  const k = view === 'follow' ? Math.min(1, dt * 5.5) : Math.min(1, dt * 4);
+  const k = view === 'follow' ? Math.min(1, dt * (V.fly ? 3 : 5.5)) : Math.min(1, dt * 4);
   cam.lerp(want, k); look.lerp(at, k); camera.position.copy(cam); camera.lookAt(look); scene.userData.sky.position.copy(cam);
   if (SHADOWS) { if (view === 'follow') aimSun(car.x + Math.sin(car.h) * 40, car.z + Math.cos(car.h) * 40, 110); else aimSun(look.x, look.z, Math.min(700, Math.max(120, orbit.dist * 0.9))); }
-  focus = view === 'follow' ? [car.x + Math.sin(car.h) * Math.min(400, car.y * 2), car.z + Math.cos(car.h) * Math.min(400, car.y * 2), Math.min(1700, 1000 + car.y * 3)] : [look.x, look.z, Math.min(1700, 600 + orbit.dist)];
+  const lead = V.fly ? Math.min(350, Math.abs(car.v) * 5) : 0;   // in der Luft: nur nahe Kacheln voll laden, in Flugrichtung voraus; Ferne zeigt die Skyline
+  focus = view === 'follow' ? [car.x + Math.sin(car.h) * lead, car.z + Math.cos(car.h) * lead, V.fly ? (car.y > 40 ? 600 : 800) : 1000] : [look.x, look.z, Math.min(1700, 600 + orbit.dist)];
   const fn = view === 'follow' ? 160 + car.y * 2 : orbit.dist * 2.2, ff = view === 'follow' ? Math.min(3200, 950 + car.y * 6) : orbit.dist * 7; scene.fog.near += (fn - scene.fog.near) * Math.min(1, dt * 3); scene.fog.far += (ff - scene.fog.far) * Math.min(1, dt * 3);
 }
 let last = performance.now(), frames = 0, fpsT = 0, fps = 0;
