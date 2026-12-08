@@ -15,6 +15,7 @@ try {
   await p.setViewport({ width: 1280, height: 720 }); await p.goto(base + '?test&time=22.5&city=' + (process.env.CITY || 'duesseldorf'), { waitUntil: 'domcontentloaded', timeout: 120000 });
   await p.waitForFunction(() => window.__eu && !document.getElementById('boot'), { timeout: 120000 });
   const w = (ms) => new Promise((r) => setTimeout(r, ms)), ev = (f, a) => p.evaluate(f, a);
+  if ((process.env.CITY || 'duesseldorf') === 'duesseldorf') ok('Detailmodelle Jan Wellem + Radschlägerbrunnen', await ev(() => window.__eu.landmarks().length === 2), await ev(() => window.__eu.landmarks()));
   ok('Nacht aktiv (time=22.5)', await ev(() => window.__eu.dn.st.night > 0.8));
   await p.screenshot({ path: path.join(out, 't-0-nacht.png') });
   await ev(() => window.__eu.tours.startHeli()); await w(1500);

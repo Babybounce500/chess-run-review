@@ -4,6 +4,7 @@ import * as THREE from '../vendor/three.module.js';
 import { createNavi } from './navi.js';
 import { createDayNight } from './daynight.js';
 import { createTours } from './tours.js';
+import { createLandmarks } from './landmarks.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search), TEST = params.has('test');
@@ -137,6 +138,17 @@ const flats = new Soup();
     crowns.computeBoundingSphere(); scene.add(crowns);   // im Wald ohne Stämme: Kronen bis zum Boden sparen Dreiecke
   }
 }
+let SIGHTS = []; try { const r = await fetch(CHUNKED ? `data/${city}/sights.json` : `data/${city}.sights.json`); if (r.ok) SIGHTS = await r.json(); } catch (e) {}
+/* ---------- Flutlicht: Wahrzeichen und Kirchen nachts angestrahlt (additive Kopie der Wände, unten hell, nach oben auslaufend) ---------- */
+const FLOODMAT = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
+FLOODMAT.userData.night = 0.6; MATS.set('flood', FLOODMAT);
+const FLOODSIGHTS = SIGHTS.filter((g) => /Rathaus|Schlossturm/.test(g.name) || !/straße|allee|gasse|meile|markt|park|wandbild|brunnen|promenade|carlsplatz|brücke|hafen|kiefern|denkmal/i.test(g.name));
+const LMSKIP = SIGHTS.filter((g) => /Jan-Wellem|Radschläger/.test(g.name)).map((g) => [g.x, g.z]);   // LoD2-Klötze an Stellen mit Detailmodell weglassen
+function floodMesh(P, y0, y1, warm = [1, 0.8, 0.55]) {
+  const C = new Float32Array(P.length); for (let i = 0; i < P.length; i += 3) { const t = Math.max(0, Math.min(1, (P[i + 1] - y0) / ((y1 - y0) || 1))), k = 0.95 - 0.6 * t; C[i] = warm[0] * k; C[i + 1] = warm[1] * k; C[i + 2] = warm[2] * k; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeBoundingSphere(); const m = new THREE.Mesh(g, FLOODMAT); m.renderOrder = 2; return m;
+}
+function footDist(fp, x, z) { let o = false, d = 1e9; for (let i = 0, j = fp.length - 1; i < fp.length; j = i++) { const [ax, az] = fp[j], [bx, bz] = fp[i]; if ((bz > z) !== (az > z) && x < (ax - bx) * (z - bz) / (az - bz) + bx) o = !o; const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); d = Math.min(d, Math.hypot(ax + dx * t - x, az + dz * t - z)); } return o ? 0 : d; }
 const waters = new Soup(); for (const w of D.water) flat(waters, w.p, null, 0.06, WATER);
 const waterMesh = waters.mesh(PLAIN, {}, false, { shininess: 120, specular: 0x9fb6cc }); waterMesh.receiveShadow = false; scene.add(waterMesh);
 
@@ -307,9 +319,12 @@ function buildChunk(C, key) {
     ring(o, false); for (const hole of holes || []) ring(hole, true);
     flat(bflat, o, holes, h, roof);
   }
+  const floodP = [];
   function addLod2(b) {
     const fcode = +(b.f || '').slice(6), sacred = (b.f || '').startsWith('31001_30') && ((fcode >= 3041 && fcode <= 3048 && fcode !== 3044) || (fcode === 3040 && b.h >= 10)), church = sacred && fcode !== 3042 && fcode !== 3046 && fcode !== 3047, copper = church && rnd() < 0.4;
+    if ((b.f || '').startsWith('51009') && b.p.length && LMSKIP.some((q) => Math.hypot(b.p[0] - q[0], b.p[1] - q[1]) < 14)) return;
     { const fp0 = pairs(b.p), tw = slimTower(fp0, b.h); if (tw) { tvTower(tw[0], tw[1], b.h); return; } }
+    let fl = false; if (b.h >= 8 && b.p.length) { const fp1 = pairs(b.p), fc = +(b.f || '').slice(6), pub = (b.f || '').startsWith('31001_3'); if (sacred && b.h >= 10) fl = true; else for (const g of FLOODSIGHTS) { if (Math.abs(g.x - fp1[0][0]) > 150 || Math.abs(g.z - fp1[0][1]) > 150) continue; const d = footDist(fp1, g.x, g.z); if ((pub && d <= 15) || (d <= 4 && b.h >= 15)) { fl = true; break; } } }
     const near = D.landmark && b.p.length ? pairs(b.p).some((q) => Math.hypot(q[0] - D.landmark[0], q[1] - D.landmark[1]) < 35) : false, cathedral = near && b.h > 35;
     const wall = cathedral ? STONE : sacred ? shade(pick(SACRED_WALLS), 0.95 + rnd() * 0.1) : shade(pick(WALLS), 0.92 + rnd() * 0.16), steep = rnd() < 0.55, roofCol = cathedral ? STONEDARK : sacred ? SACRED_ROOF : steep ? (rnd() < 0.6 ? pick(TILE) : pick(SLATE)) : pick(FLATC);
     const fp = pairs(b.p), pylon = b.c && b.h > 30 && fp.length, pcx = pylon ? fp.reduce((s, q) => s + q[0], 0) / fp.length : 0, pcz = pylon ? fp.reduce((s, q) => s + q[1], 0) / fp.length : 0, PS = 0.4;
@@ -320,6 +335,7 @@ function buildChunk(C, key) {
       let nx = uy * vz - uz * vy, nz = ux * vy - uy * vx; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l;
       const tx = -nz, tz = nx;
       if (pylon) { bflat.tri(p0, p1, p2, CONCRETE); continue; }
+      if (fl) floodP.push(...p0, ...p1, ...p2);
       target.tri(p0, p1, p2, wall, [(p0[0] * tx + p0[2] * tz) / cellW, p0[1] / flH, (p1[0] * tx + p1[2] * tz) / cellW, p1[1] / flH, (p2[0] * tx + p2[2] * tz) / cellW, p2[1] / flH]);
     }
     for (let k = 0; k + 8 < R.length; k += 9) {
@@ -333,6 +349,7 @@ function buildChunk(C, key) {
     const foot = pairs(b.p), f = b.f || '', minor = f.startsWith('51009'); if (foot.length >= 3) { if (!b.c && !(minor && b.h < 2.5)) addSolid(foot, bboxOf(foot), b.h); if (!cathedral && !minor && (!f || f.startsWith('31001_1') || f.startsWith('31001_2'))) groundFloor(foot, b.h); }
   }
   for (const b of C.lod2 || NONE) addLod2(b);
+  if (floodP.length) { let y1 = 0; for (let i = 1; i < floodP.length; i += 3) y1 = Math.max(y1, floodP[i]); const fm = floodMesh(floodP, 0, Math.max(20, y1 * 1.1)); fm.frustumCulled = CHUNKED; owner.group.add(fm); }
   const hasLod = !!(C.lod2 && C.lod2.length);
   let dom = null;
   for (const b of C.buildings || NONE) {
@@ -428,9 +445,15 @@ function churchSpire(t, i) {
   else { const top = t.h, N = 8, ring = (y, rr) => Array.from({ length: N }, (_, k) => { const a = (k + 0.5) / N * Math.PI * 2; return [t.x + Math.cos(a) * rr, y, t.z + Math.sin(a) * rr]; });
     const r0 = ring(b0, rs * 1.08), r1 = ring(b0 + 1.2, rs), apex = [t.x, top, t.z];
     for (let k = 1; k < fp.length - 1; k++) s.tri([fp[0][0], b0, fp[0][1]], [fp[k][0], b0, fp[k][1]], [fp[k + 1][0], b0, fp[k + 1][1]], SACRED_ROOF);
-    for (let k = 0; k < N; k++) { const n = (k + 1) % N; s.quad(r0[k], r0[n], r1[n], r1[k], SHAFT); s.tri(r1[k], r1[n], apex, HELM); }
+    if (/Lambertus/.test(t.n || '')) {   // berühmter verdrehter Turmhelm (Holz beim Trocknen verzogen)
+      const L = 9, H0 = b0 + 1.2, ringT = (j) => { const y = H0 + (top - H0) * j / L, rr = rs * Math.pow(1 - j / L, 0.85), tw = j * 0.13 + Math.sin(j / L * Math.PI) * 0.12; return Array.from({ length: N }, (_, k) => { const a = (k + 0.5) / N * Math.PI * 2 + tw; return [t.x + Math.cos(a) * rr, y, t.z + Math.sin(a) * rr]; }); };
+      for (let k = 0; k < N; k++) { const n = (k + 1) % N; s.quad(r0[k], r0[n], r1[n], r1[k], SHAFT); }
+      for (let j = 0; j < L - 1; j++) { const A = ringT(j), B = ringT(j + 1); for (let k = 0; k < N; k++) { const n = (k + 1) % N; s.quad(A[k], A[n], B[n], B[k], HELM); } }
+      const last = ringT(L - 1); for (let k = 0; k < N; k++) s.tri(last[k], last[(k + 1) % N], apex, HELM);
+    } else for (let k = 0; k < N; k++) { const n = (k + 1) % N; s.quad(r0[k], r0[n], r1[n], r1[k], SHAFT); s.tri(r1[k], r1[n], apex, HELM); }
     if (t.cross !== 0) { const cs = Math.min(1.8, 0.8 + top / 70); s.box(t.x - 0.13 * cs, top - 0.3, t.z - 0.13 * cs, t.x + 0.13 * cs, top + 2.8 * cs, t.z + 0.13 * cs, GOLD); s.box(t.x - 0.85 * cs, top + 1.7 * cs, t.z - 0.1 * cs, t.x + 0.85 * cs, top + 1.95 * cs, t.z + 0.1 * cs, GOLD); } }
   const m = s.mesh(PLAIN, {}, true); m.frustumCulled = false; scene.add(m);
+  const fm = floodMesh(s.p, 0, t.h * 1.3, [0.62, 0.48, 0.3]); fm.frustumCulled = false; scene.add(fm);
 }
 const PLACES = [];
 if (D.towers) try { const T = await (await fetch(CHUNKED ? `data/${city}/towers.json` : `data/${city}.towers.json`)).json(); T.forEach(churchSpire); for (const t of T) if (t.n) PLACES.push({ name: t.n, x: t.x, z: t.z, kind: 'church' }); } catch (e) { console.warn('Türme', e); }
@@ -682,11 +705,11 @@ function frame(now) {
   hudT += dt; if (hudT > 0.2) { hudT = 0; $('kmh').textContent = Math.round(Math.abs(car.v) * 3.6); $('speed').lastChild.textContent = V.fly ? ' km/h · ' + Math.round(car.y) + ' m Höhe' : ' km/h'; const s = streetAt(car.x, car.z); if (s) $('street').textContent = s; }
   requestAnimationFrame(frame);
 }
-let SIGHTS = []; try { const r = await fetch(CHUNKED ? `data/${city}/sights.json` : `data/${city}.sights.json`); if (r.ok) SIGHTS = await r.json(); } catch (e) {}
 let tours = null;
+const LM = createLandmarks({ THREE, scene, sights: SIGHTS, MATS, addSolid: (poly) => { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const q of poly) { x0 = Math.min(x0, q[0]); z0 = Math.min(z0, q[1]); x1 = Math.max(x1, q[0]); z1 = Math.max(z1, q[1]); } const bb = [x0, z0, x1, z1]; solidGrid.add(bb, { p: poly, bb, top: 999 }, { key: 'lm', keys: new Set(), group: null }); } });
 const navi = await createNavi({ THREE, scene, D, city, CHUNKED, car, view: () => ({ view, orbit }), places: PLACES, sights: SIGHTS, camera, onTour: (k) => (k === 'ship' ? tours.startShip() : tours.startHeli()) });
 const toast = (t) => { const el = document.getElementById('navtoast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (el.hidden = true), 2600); };
 tours = createTours({ THREE, car, D, sights: SIGHTS, pickVehicle: (k) => { buildVehicle(k); document.documentElement.classList.toggle('flying', !!V.fly); }, toast });
 const dn = createDayNight({ THREE, scene, sun, hemi, sky: scene.userData.sky, MATS });
 $('boot').remove(); requestAnimationFrame(frame);
-window.__eu = { roadsLoaded: () => [...loaded.values()].flatMap((ch) => ch.data.roads), blocked, chunked: CHUNKED, loaded: () => loaded.size, idle: () => !busy && missing().length === 0, stats: () => { let b = 0, r = 0, s = 0; for (const ch of loaded.values()) { b += (ch.data.buildings || []).length + (ch.data.lod2 || []).length; r += ch.data.roads.length; } for (const a of solidGrid.m.values()) s += a.length; return { b, r, solids: s }; }, surfaceAt, car, THREE, scene, camera, renderer, data: D, trains, setView: (v) => { view = v; }, orbit, spawn, fps: () => fps, calls: () => renderer.info.render.calls, tris: () => renderer.info.render.triangles, streetAt, keys, lod: LOD, navi, pickVehicle, tours, dn, vehicle: () => vkind };
+window.__eu = { landmarks: () => LM.built.map((b) => b[0]), roadsLoaded: () => [...loaded.values()].flatMap((ch) => ch.data.roads), blocked, chunked: CHUNKED, loaded: () => loaded.size, idle: () => !busy && missing().length === 0, stats: () => { let b = 0, r = 0, s = 0; for (const ch of loaded.values()) { b += (ch.data.buildings || []).length + (ch.data.lod2 || []).length; r += ch.data.roads.length; } for (const a of solidGrid.m.values()) s += a.length; return { b, r, solids: s }; }, surfaceAt, car, THREE, scene, camera, renderer, data: D, trains, setView: (v) => { view = v; }, orbit, spawn, fps: () => fps, calls: () => renderer.info.render.calls, tris: () => renderer.info.render.triangles, streetAt, keys, lod: LOD, navi, pickVehicle, tours, dn, vehicle: () => vkind };
