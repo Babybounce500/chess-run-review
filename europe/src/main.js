@@ -5,6 +5,8 @@ import { createNavi } from './navi.js';
 import { createDayNight } from './daynight.js';
 import { createTours } from './tours.js';
 import { createAirport } from './airport.js';
+import { heroCar, SHAPES } from './nb/vehiclemodels.js';
+import { createLife } from './life.js';   // Automodelle aus Neon Bay
 import { createLandmarks, replaceList } from './landmarks.js';
 
 const $ = (id) => document.getElementById(id);
@@ -15,7 +17,7 @@ let D, CHUNKED = false;
 { const IDX = await (await fetch('data/index.json')).json(); CHUNKED = IDX[city] === 'chunked'; D = await (await fetch(CHUNKED ? `data/${city}/meta.json` : `data/${city}.json`)).json(); }
 document.getElementById('street').textContent = D.name || '';   // bis eine benannte Straße erreicht ist
 const HALF = D.half, LOD = CHUNKED || !!(D.lod2 && D.lod2.length);
-for (const a of document.querySelectorAll('#cities a')) a.classList.toggle('on', a.dataset.city === city);
+for (const a of document.querySelectorAll('#cities a')) a.classList.toggle('on', a.dataset.city === city && a.hasAttribute('data-game') === params.has('spiel'));
 
 /* ---------- Szene ---------- */
 const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: !TEST, logarithmicDepthBuffer: true, powerPreference: 'high-performance' });
@@ -531,15 +533,24 @@ let SOLID = params.has('solid');   // Kollision mit Gebäuden: standardmäßig a
 const car = { x: 0, z: 0, y: 0, vy: 0, pitch: 0, roll: 0, h: 0, v: 0, steer: 0 }, carGroup = new THREE.Group(); scene.add(carGroup);
 /* ---------- Fuhrpark: Kombi, Sportwagen, SUV, Taxi, Bus, Hubschrauber ---------- */
 const VEHICLES = {
-  kombi: { name: 'Kombi', icon: '🚗', vmax: 38, acc: 11.5, brake: 26, steer: 0.55, wb: 2.7, cam: [7.2, 3.1], info: 'Der Alleskönner für die Stadt' },
-  sport: { name: 'Sportwagen', icon: '🏎️', vmax: 64, acc: 21, brake: 36, steer: 0.5, wb: 2.6, cam: [7, 2.5], info: 'Schnell, tief, giftig' },
-  suv: { name: 'SUV', icon: '🚙', vmax: 44, acc: 12.5, brake: 26, steer: 0.5, wb: 2.9, cam: [8, 3.6], info: 'Hoch sitzen, Überblick behalten' },
-  taxi: { name: 'Taxi', icon: '🚕', vmax: 40, acc: 12, brake: 27, steer: 0.57, wb: 2.7, cam: [7.2, 3.1], info: 'Hellelfenbein mit Dachschild' },
+  kombi: { name: 'Kombi', icon: '🚗', nb: 'kombi', paint: '#c8323f', vmax: 38, acc: 11.5, brake: 26, steer: 0.55, wb: 2.7, cam: [7.2, 3.1], info: 'Der Alleskönner für die Stadt' },
+  sport: { name: 'Sportwagen', icon: '🏎️', nb: 'sport', paint: '#f2b705', vmax: 64, acc: 21, brake: 36, steer: 0.5, wb: 2.6, cam: [7, 2.5], info: 'Schnell, tief, giftig' },
+  suv: { name: 'SUV', icon: '🚙', nb: 'suv', paint: '#2f4f46', vmax: 44, acc: 12.5, brake: 26, steer: 0.5, wb: 2.9, cam: [8, 3.6], info: 'Hoch sitzen, Überblick behalten' },
+  taxi: { name: 'Taxi', icon: '🚕', nb: 'taxi', paint: '#efe6c8', vmax: 40, acc: 12, brake: 27, steer: 0.57, wb: 2.7, cam: [7.2, 3.1], info: 'Hellelfenbein mit Dachschild' },
   bus: { name: 'Stadtbus', icon: '🚌', vmax: 24, acc: 5.5, brake: 15, steer: 0.42, wb: 6.4, cam: [15, 5.8], info: 'Lang, träge, gemütlich' },
   heli: { name: 'Hubschrauber', icon: '🚁', vmax: 60, fly: true, cam: [19, 6.5], info: 'Über die Stadt fliegen' },
+  kompakt: { name: 'Kleinwagen', icon: '🚘', nb: 'kompakt', paint: '#3fb8c9', vmax: 34, acc: 11, brake: 26, steer: 0.62, wb: 2.2, cam: [6.6, 2.9], info: 'Passt in jede Lücke' },
+  limo: { name: 'Limousine', icon: '🚖', nb: 'limo', paint: '#2b2f3a', vmax: 46, acc: 13, brake: 28, steer: 0.52, wb: 3, cam: [7.6, 3.1], info: 'Lang, ruhig, elegant' },
+  van: { name: 'Transporter', icon: '🚐', nb: 'van', paint: '#e9e4ee', vmax: 32, acc: 8.5, brake: 22, steer: 0.48, wb: 3.4, cam: [9, 3.8], info: 'Für Umzüge und Lieferungen' },
+  volt: { name: 'E-Auto', icon: '🔋', nb: 'volt', paint: '#e9e4ee', vmax: 44, acc: 17, brake: 28, steer: 0.55, wb: 2.8, cam: [7.2, 3], info: 'Leise und spritzig' },
+  roadster: { name: 'Cabrio', icon: '🌞', nb: 'roadster', paint: '#d6455c', vmax: 52, acc: 16, brake: 32, steer: 0.58, wb: 2.4, cam: [6.8, 2.6], info: 'Offen durch die Altstadt' },
+  oldie: { name: 'Oldtimer', icon: '🕰️', nb: 'oldie', paint: '#3fb8c9', vmax: 30, acc: 7, brake: 18, steer: 0.5, wb: 2.6, cam: [7, 3], info: 'Chrom und Charme' },
+  hyper: { name: 'Supersportler', icon: '⚡', nb: 'hyper', paint: '#e8b83c', vmax: 72, acc: 24, brake: 38, steer: 0.5, wb: 2.7, cam: [7, 2.4], info: 'Nur für die Nacht' },
   kanu: { name: 'Ruderboot', icon: '🛶', vmax: 4, acc: 1, brake: 2, steer: 0.5, wb: 3, cam: [9, 4], info: 'Düsselfahrt', hidden: true },
   boat: { name: 'Ausflugsschiff', icon: '🚢', vmax: 10, acc: 1.5, brake: 3, steer: 0.2, wb: 20, cam: [32, 11], info: 'Schiffstour auf dem Rhein', hidden: true }
 };
+SHAPES.kombi = { ...SHAPES.wacht, bar: null };   // Kombi ohne Lichtbalken
+let hero = null, LIFE = null, GAME = null, MENU = null;   // Stadtleben und Spielbereich (werden unten geladen)   // Neon-Bay-Modell mit drehenden Rädern
 let vkind = VEHICLES[localStorage.getItem('eu-vehicle')] ? localStorage.getItem('eu-vehicle') : 'kombi', V = VEHICLES[vkind], rotor = null, tailRotor = null;
 function carBody(o) {   // Karosserie wie der Kombi, mit Maßen je Modell
   const s = new Soup(), g = new Soup(), { W, L, y0 = 0.28, y1 = 0.78, hz = 1.1, hy = 0.92, tz = -1.55, ty = 0.95, cf = 0.35, cb = -1.4, top = 1.52, col } = o, Wt = o.Wt || W - 0.16;
@@ -560,9 +571,10 @@ function addWheels(r, x, zs) {
 }
 function buildVehicle(kind) {
   for (const c of [...carGroup.children]) { carGroup.remove(c); c.traverse((o) => o.geometry && o.geometry.dispose()); }
-  vkind = kind; V = VEHICLES[kind]; rotor = tailRotor = null; try { localStorage.setItem('eu-vehicle', kind); } catch (e) {}
+  vkind = kind; V = VEHICLES[kind]; rotor = tailRotor = hero = null; try { localStorage.setItem('eu-vehicle', kind); } catch (e) {}
   const finish = (s, g) => { carGroup.add(s.mesh(PLAIN, {}, true, { shininess: 70, specular: 0x8a8a8a })); if (g.p.length) carGroup.add(g.mesh(PLAIN, {}, true, { shininess: 140, specular: 0xd0d8e8 })); };
-  if (kind === 'kombi' || kind === 'taxi') { const k = carBody({ W: 0.88, L: 2.15, col: kind === 'taxi' ? 0xefe6c8 : 0xc8323f }); if (kind === 'taxi') { k.s.box(-0.32, 1.52, -0.65, 0.32, 1.78, -0.35, hex(0xffd23a)); k.s.box(-0.25, 1.58, -0.66, 0.25, 1.72, -0.34, hex(0x222222)); } finish(k.s, k.g); addWheels(0.36, 0.8, [-1.38, 1.38]); }
+  if (V.nb) { hero = heroCar(V.nb, V.paint); hero.group.position.y = -0.32; carGroup.add(hero.group); }
+  else if (kind === 'kombi' || kind === 'taxi') { const k = carBody({ W: 0.88, L: 2.15, col: kind === 'taxi' ? 0xefe6c8 : 0xc8323f }); if (kind === 'taxi') { k.s.box(-0.32, 1.52, -0.65, 0.32, 1.78, -0.35, hex(0xffd23a)); k.s.box(-0.25, 1.58, -0.66, 0.25, 1.72, -0.34, hex(0x222222)); } finish(k.s, k.g); addWheels(0.36, 0.8, [-1.38, 1.38]); }
   else if (kind === 'sport') { const k = carBody({ W: 0.94, L: 2.25, y0: 0.2, y1: 0.6, hz: 0.85, hy: 0.7, tz: -1.45, ty: 0.74, cf: 0.05, cb: -1.05, top: 1.12, Wt: 0.74, col: 0xf2b705 }); k.s.box(-0.18, 0.6, -2.25, 0.18, 0.76, 2.25, hex(0x1d1a22)); k.s.box(-0.9, 0.98, -2.3, 0.9, 1.04, -1.95, hex(0x1d1a22)); for (const sx of [-0.7, 0.7]) k.s.box(sx - 0.05, 0.74, -2.15, sx + 0.05, 0.98, -2.05, hex(0x1d1a22)); finish(k.s, k.g); addWheels(0.34, 0.86, [-1.45, 1.45]); }
   else if (kind === 'suv') { const k = carBody({ W: 0.98, L: 2.35, y0: 0.42, y1: 1.05, hz: 1.25, hy: 1.15, tz: -2.15, ty: 1.2, cf: 0.6, cb: -2.15, top: 1.95, Wt: 0.92, col: 0x2f4f46 }); for (const sx of [-0.75, 0.75]) k.s.box(sx - 0.04, 1.95, -1.9, sx + 0.04, 2.02, 0.4, hex(0x9a9aa0)); finish(k.s, k.g); addWheels(0.46, 0.88, [-1.5, 1.5]); }
   else if (kind === 'bus') {
@@ -634,8 +646,9 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyV') view = view === 'follow' ? 'air' : 'follow';
   if (e.code === 'KeyR') { spawn(); car.vy = 0; }
   if (e.code === 'KeyG') toggleGarage();
-  if (!garage.hidden) { const n = +e.key; if (n >= 1 && n <= 6) pickVehicle(Object.keys(VEHICLES)[n - 1]); if (e.code === 'Escape') toggleGarage(false); }
+  if (!garage.hidden) { const n = +e.key; { const vis = Object.keys(VEHICLES).filter((k) => !VEHICLES[k].hidden); if (n >= 1 && n <= Math.min(9, vis.length)) pickVehicle(vis[n - 1]); } if (e.code === 'Escape') toggleGarage(false); }
   if (e.code === 'KeyK') { SOLID = !SOLID; $('street').textContent = SOLID ? 'Kollision an' : 'Freie Fahrt (Kollision aus)'; hudT = -1.5; }
+  if (e.code === 'KeyL' && LIFE) { LIFE.setOn(!LIFE.on()); $('street').textContent = LIFE.on() ? 'Stadtleben an' : 'Stadtleben aus'; hudT = -1.5; }
   if (e.code === 'KeyP') document.documentElement.classList.toggle('clean');
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
 });
@@ -655,7 +668,7 @@ const garage = document.createElement('div'); garage.id = 'garage'; garage.hidde
   const sk = document.createElement('button'); sk.id = 'sink'; sk.textContent = 'Sinken'; sk.addEventListener('pointerdown', () => (touchSink = true)); sk.addEventListener('pointerup', () => (touchSink = false)); $('touch').append(sk); }
 const bar = (v) => '<s><u style="width:' + Math.round(Math.min(1, v) * 100) + '%"></u></s>';
 function renderGarage() {
-  garage.innerHTML = '<div id="garbox"><div id="garhead"><b>🔧 Garage</b><span>Wähle dein Fahrzeug · Tasten 1–6 · G/Esc schließen</span><button id="garclose">✕</button></div><div id="garlist"></div></div>';
+  garage.innerHTML = '<div id="garbox"><div id="garhead"><b>🔧 Garage</b><span>Wähle dein Fahrzeug · Tasten 1–9 oder klicken · G/Esc schließen</span><button id="garclose">✕</button></div><div id="garlist"></div></div>';
   const list = garage.querySelector('#garlist'); Object.entries(VEHICLES).filter(([, v]) => !v.hidden).forEach(([k, v], i) => { const c = document.createElement('button'); c.className = 'veh' + (k === vkind ? ' on' : ''); c.innerHTML = '<i>' + v.icon + '</i><b>' + (i + 1) + ' · ' + v.name + '</b><small>' + v.info + '</small>' + (v.fly ? '<em>Fliegen: W/S · A/D · Leertaste hoch · Shift runter</em>' : '<label>Tempo</label>' + bar(v.vmax / 64) + '<label>Antritt</label>' + bar(v.acc / 21) + '<label>Wendigkeit</label>' + bar((v.steer - 0.3) / 0.3)); c.addEventListener('click', () => pickVehicle(k)); list.append(c); });
   garage.querySelector('#garclose').addEventListener('click', () => toggleGarage(false));
 }
@@ -667,6 +680,8 @@ document.documentElement.classList.toggle('flying', !!V.fly);
 function drive(dt) {
   const up = keys.has('KeyW') || keys.has('ArrowUp') || stick.y < -0.35, down = keys.has('KeyS') || keys.has('ArrowDown') || stick.y > 0.35;
   const left = keys.has('KeyA') || keys.has('ArrowLeft') || stick.x < -0.25, right = keys.has('KeyD') || keys.has('ArrowRight') || stick.x > 0.25, hand = keys.has('Space');
+  if (MENU && MENU.paused()) { car.v = 0; return; }   // Rheinfunk-Menü offen
+  if (GAME) { if (GAME.onFoot()) return GAME.walk(dt); if (GAME.frozen()) car.v *= 1 - Math.min(1, dt * 1.5); }   // Spielbereich: zu Fuß / Dialog offen
   if (tours && tours.T.active && tours.step(dt, up || down || left || right)) return;
   if (vkind === 'boat' || vkind === 'kanu') { buildVehicle('kombi'); car.y = 0; }
   if (V.fly) return fly(dt, up, down, left, right);
@@ -708,13 +723,16 @@ const cam = new THREE.Vector3(), look = new THREE.Vector3(); let camInit = false
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 function place(dt) {
-  carGroup.position.set(car.x, 0.32 + car.y, car.z); carGroup.rotation.order = 'YXZ'; carGroup.rotation.y = car.h; carGroup.rotation.x = -car.pitch; carGroup.rotation.z = car.roll; shadow.position.set(car.x, V.fly ? 0.2 : 0.2 + car.y, car.z); shadow.rotation.z = -car.h; shadow.scale.set((V.fly ? 1.6 : vkind === 'bus' ? 1.5 : 0.62) * Math.max(0.2, 1 - car.y / 120), (V.fly ? 4 : vkind === 'bus' ? 3.8 : 1.25) * Math.max(0.2, 1 - car.y / 120), 1);
-  { const n = dn ? dn.st.night : 0; headlight.intensity = n * (V.fly ? 6 : 3.2); headlight.visible = n > 0.05; if (V.fly) { headlight.position.set(car.x + Math.sin(car.h) * 2, car.y + 0.6, car.z + Math.cos(car.h) * 2); headlight.target.position.set(car.x + Math.sin(car.h) * 25, Math.max(0, car.y - 40), car.z + Math.cos(car.h) * 25); headlight.distance = 60 + car.y * 1.5; } else { headlight.position.set(car.x + Math.sin(car.h) * 2.2, car.y + 1.2, car.z + Math.cos(car.h) * 2.2); headlight.target.position.set(car.x + Math.sin(car.h) * 30, car.y, car.z + Math.cos(car.h) * 30); headlight.distance = 75; } }
+  const cp = (GAME && GAME.parked()) || car;   // zu Fuß bleibt das Auto stehen
+  if (hero) for (const w of hero.wheels) { w.spin.rotation.x += car.v * dt / hero.radius; if (w.front) w.pivot.rotation.y = car.steer * 0.6; }
+  carGroup.position.set(cp.x, 0.32 + cp.y, cp.z); carGroup.rotation.order = 'YXZ'; carGroup.rotation.y = cp.h; carGroup.rotation.x = -car.pitch; carGroup.rotation.z = car.roll; shadow.position.set(cp.x, V.fly ? 0.2 : 0.2 + cp.y, cp.z); shadow.rotation.z = -cp.h; shadow.scale.set((V.fly ? 1.6 : vkind === 'bus' ? 1.5 : 0.62) * Math.max(0.2, 1 - car.y / 120), (V.fly ? 4 : vkind === 'bus' ? 3.8 : 1.25) * Math.max(0.2, 1 - car.y / 120), 1);
+  { const n = dn ? dn.st.night : 0; headlight.intensity = n * (V.fly ? 6 : 3.2); headlight.visible = n > 0.05 && cp === car; if (V.fly) { headlight.position.set(car.x + Math.sin(car.h) * 2, car.y + 0.6, car.z + Math.cos(car.h) * 2); headlight.target.position.set(car.x + Math.sin(car.h) * 25, Math.max(0, car.y - 40), car.z + Math.cos(car.h) * 25); headlight.distance = 60 + car.y * 1.5; } else { headlight.position.set(car.x + Math.sin(car.h) * 2.2, car.y + 1.2, car.z + Math.cos(car.h) * 2.2); headlight.target.position.set(car.x + Math.sin(car.h) * 30, car.y, car.z + Math.cos(car.h) * 30); headlight.distance = 75; } }
   if (rotor) { const spin = car.y > 0.05 || keys.has('Space') || keys.has('KeyE') ? 28 : 9; rotor.rotation.y += spin * dt; tailRotor.rotation.x += spin * 1.6 * dt; }
   let want, at;
   if (view === 'follow') { const back = V.cam[0] + Math.min(3, Math.abs(car.v) / 12), hgt = V.cam[1] + Math.abs(car.v) / 18 + (V.fly ? Math.min(14, car.y * 0.08) : 0); want = new THREE.Vector3(car.x - Math.sin(car.h) * back, car.y + hgt, car.z - Math.cos(car.h) * back); at = new THREE.Vector3(car.x + Math.sin(car.h) * 6, car.y + (V.fly ? 0.5 - Math.min(10, car.y * 0.05) : 1.4), car.z + Math.cos(car.h) * 6); }
   else { const d = orbit.dist, cy = Math.cos(orbit.pitch), sy = Math.sin(orbit.pitch); want = new THREE.Vector3(car.x + Math.sin(orbit.yaw) * cy * d, sy * d + 4, car.z + Math.cos(orbit.yaw) * cy * d); at = new THREE.Vector3(car.x, 0, car.z); }
-  const tc = view === 'follow' && tours ? tours.cam() : null; if (tc) { want = tc.want; at = tc.at; }
+  let tc = view === 'follow' && tours ? tours.cam() : null; if (tc) { want = tc.want; at = tc.at; }
+  const gc = GAME && view === 'follow' ? GAME.cam() : null; if (gc) { want = gc.want; at = gc.at; tc = gc; }
   if (!camInit) { cam.copy(want); look.copy(at); camInit = true; }
   const k = tc ? Math.min(1, dt * tc.k) : view === 'follow' ? Math.min(1, dt * (V.fly ? 3 : 5.5)) : Math.min(1, dt * 4);
   cam.lerp(want, k); look.lerp(at, k); camera.position.copy(cam); camera.lookAt(look); scene.userData.sky.position.copy(cam);
@@ -727,7 +745,7 @@ let last = performance.now(), frames = 0, fpsT = 0, fps = 0;
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   dn.update(dt); LM.update(performance.now() / 1000); AP.update(dt, dn.st.night, performance.now() / 1000); updateClocks(dn.st.hours, dn.st.night); { const on = dn.st.night > 0.2 && (now % 1500) < 750; for (const b of BLINK) b.visible = on; }
-  drive(dt); moveTrains(dt); place(dt); navi.update(dt); stream(); renderer.render(scene, camera);
+  drive(dt); if (GAME) GAME.update(dt); if (LIFE && !V.fly) LIFE.update(dt, !(GAME && GAME.onFoot()) && !(tours && tours.T.active)); moveTrains(dt); place(dt); navi.update(dt); stream(); renderer.render(scene, camera);
   frames++; fpsT += dt; if (fpsT > 1) { fps = frames / fpsT; frames = 0; fpsT = 0; }
   hudT += dt; if (hudT > 0.2) { hudT = 0; $('kmh').textContent = Math.round(Math.abs(car.v) * 3.6); $('speed').lastChild.textContent = V.fly ? ' km/h · ' + Math.round(car.y) + ' m Höhe' : ' km/h'; const s = streetAt(car.x, car.z); if (s) $('street').textContent = s; }
   requestAnimationFrame(frame);
@@ -739,5 +757,9 @@ const navi = await createNavi({ THREE, scene, D, city, CHUNKED, car, view: () =>
 const toast = (t) => { const el = document.getElementById('navtoast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (el.hidden = true), 2600); };
 tours = createTours({ THREE, car, D, sights: SIGHTS, pickVehicle: (k) => { buildVehicle(k); document.documentElement.classList.toggle('flying', !!V.fly); }, toast });
 const dn = createDayNight({ THREE, scene, sun, hemi, sky: scene.userData.sky, MATS });
+// Stadtleben: Verkehr und Passanten (Taste L schaltet um, ?leer startet ohne)
+if (CHUNKED) { try { const N = await (await fetch('data/' + city + '/nav.json')).json(); LIFE = createLife({ THREE, scene, N, car, blocked, surfaceAt }); if (params.has('leer')) LIFE.setOn(false); } catch (e) { console.warn('Stadtleben:', e); } }
+// Spielbereich RHEINFUNK (?spiel): zu Fuß, Funk, Aufträge, Story – lädt nur auf Wunsch
+if (params.has('spiel')) { try { const { createGame } = await import('./game/index.js'); GAME = await createGame({ autostart: false, THREE, scene, camera, car, keys, blocked, surfaceAt, streetAt, D, city, SIGHTS, navi, dn, toast, tours, getV: () => V, stick: { get x() { return stick.x; }, get y() { return stick.y; } } }); const { createMenu } = await import('./game/menu.js'); MENU = createMenu({ game: GAME, life: LIFE, dn, toggleGarage }); GAME.setPause(MENU.paused); } catch (e) { console.error('Rheinfunk:', e); } }
 $('boot').remove(); requestAnimationFrame(frame);
-window.__eu = { airport: AP, landmarks: () => LM.built.map((b) => b[0]), roadsLoaded: () => [...loaded.values()].flatMap((ch) => ch.data.roads), blocked, chunked: CHUNKED, loaded: () => loaded.size, idle: () => !busy && missing().length === 0, stats: () => { let b = 0, r = 0, s = 0; for (const ch of loaded.values()) { b += (ch.data.buildings || []).length + (ch.data.lod2 || []).length; r += ch.data.roads.length; } for (const a of solidGrid.m.values()) s += a.length; return { b, r, solids: s }; }, surfaceAt, car, THREE, scene, camera, renderer, data: D, trains, setView: (v) => { view = v; }, orbit, spawn, fps: () => fps, calls: () => renderer.info.render.calls, tris: () => renderer.info.render.triangles, streetAt, keys, lod: LOD, navi, pickVehicle, tours, dn, vehicle: () => vkind };
+window.__eu = { menu: MENU, life: LIFE, game: GAME, airport: AP, landmarks: () => LM.built.map((b) => b[0]), roadsLoaded: () => [...loaded.values()].flatMap((ch) => ch.data.roads), blocked, chunked: CHUNKED, loaded: () => loaded.size, idle: () => !busy && missing().length === 0, stats: () => { let b = 0, r = 0, s = 0; for (const ch of loaded.values()) { b += (ch.data.buildings || []).length + (ch.data.lod2 || []).length; r += ch.data.roads.length; } for (const a of solidGrid.m.values()) s += a.length; return { b, r, solids: s }; }, surfaceAt, car, THREE, scene, camera, renderer, data: D, trains, setView: (v) => { view = v; }, orbit, spawn, fps: () => fps, calls: () => renderer.info.render.calls, tris: () => renderer.info.render.triangles, streetAt, keys, lod: LOD, navi, pickVehicle, tours, dn, vehicle: () => vkind };
