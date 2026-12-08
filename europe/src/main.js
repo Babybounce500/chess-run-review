@@ -2,6 +2,8 @@
 // Kartendaten © OpenStreetMap-Mitwirkende (ODbL). Gebäudemodelle (Köln, Düsseldorf): Geobasis NRW, Datenlizenz Deutschland – Zero 2.0.
 import * as THREE from '../vendor/three.module.js';
 import { createNavi } from './navi.js';
+import { createDayNight } from './daynight.js';
+import { createTours } from './tours.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search), TEST = params.has('test');
@@ -24,7 +26,7 @@ scene.background = new THREE.Color(SKY); scene.fog = new THREE.Fog(SKY, 160, 950
 }` }));
   sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky); scene.userData.sky = sky;
 }
-scene.add(new THREE.HemisphereLight(0xdfe9f7, 0x6a6470, 1.25));
+const hemi = new THREE.HemisphereLight(0xdfe9f7, 0x6a6470, 1.25); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffe2bd, 2.1), SUNDIR = new THREE.Vector3(-260, 340, 180).normalize(); sun.position.copy(SUNDIR).multiplyScalar(500); scene.add(sun, sun.target);
 if (SHADOWS) { sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.5; sun.shadow.camera.near = 10; sun.shadow.camera.far = 1600; }
 function aimSun(x, z, size) { const c = sun.shadow.camera; if (c.right !== size) { c.left = -size; c.right = size; c.top = size; c.bottom = -size; c.updateProjectionMatrix(); } const snap = size / 512; x = Math.round(x / snap) * snap; z = Math.round(z / snap) * snap; sun.target.position.set(x, 0, z); sun.position.set(x + SUNDIR.x * 700, SUNDIR.y * 700, z + SUNDIR.z * 700); }
@@ -61,6 +63,21 @@ const GOTHIC = canvasTex(128, 256, (x) => {   // Spitzbogenfenster mit Maßwerk,
   lancet(68, 34, 40, 236, 'rgba(0,0,0,.18)'); lancet(68, 28, 46, 230, '#3b4352'); x.fillStyle = 'rgba(150,170,200,.35)'; x.fillRect(46, 90, 18, 136); x.fillRect(72, 90, 18, 136);
   x.fillStyle = '#9d978b'; x.fillRect(66, 60, 4, 170); for (const y of [110, 160]) x.fillRect(40, y, 56, 3); x.beginPath(); x.arc(68, 70, 11, 0, Math.PI * 2); x.lineWidth = 3; x.strokeStyle = '#9d978b'; x.stroke();
 });
+// Nacht: leuchtende Fenster als eigene Leuchttextur (4 x 4 Felder, damit nicht alle Fenster gleich an sind)
+function nightTex(w, h, rects, o = {}) {
+  const N = 4, c = document.createElement('canvas'); c.width = w * N; c.height = h * N; const x = c.getContext('2d'); x.fillStyle = o.wash || '#000'; x.fillRect(0, 0, c.width, c.height);
+  let sd = o.seed || 7; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) for (const [rx, ry, rw, rh] of rects) { if (r() > (o.p || 0.45)) continue; const k = r(); x.fillStyle = o.cols ? o.cols[Math.floor(r() * o.cols.length)] : k < 0.12 ? '#aac6ff' : k < 0.32 ? '#ffe7bd' : k < 0.86 ? '#ffc36e' : '#d98c45'; x.fillRect(i * w + rx, j * h + ry, rw, rh); if (o.glow) { x.globalAlpha = 0.35; x.fillRect(i * w + rx - 2, j * h + ry - 2, rw + 4, rh + 4); x.globalAlpha = 1; } }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / N, 1 / N); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO; return t;
+}
+const NIGHT = new Map([
+  [WINDOWS.uuid, nightTex(128, 128, [[40, 34, 48, 64]], { p: 0.42, seed: 3 })],
+  [MODERN.uuid, nightTex(128, 128, [0, 1, 2, 3].map((i) => [i * 32 + 3, 38, 26, 50]), { p: 0.38, seed: 5, cols: ['#e8f0ff', '#cfe0ff', '#fff3d6', '#bcd4ff'] })],
+  [OLDTOWN.uuid, nightTex(128, 128, [[20, 40, 24, 64], [84, 40, 24, 64]], { p: 0.5, seed: 9 })],
+  [GOTHIC.uuid, nightTex(128, 256, [[44, 50, 48, 182]], { p: 0.85, seed: 11, wash: '#4a3217', cols: ['#ffb45c', '#ffcf86', '#ff9f4a'] })],
+  [SHOPS.uuid, nightTex(256, 128, [0, 1, 2, 3].flatMap((i) => [[i * 64 + 6, 34, 34, 80], [i * 64 + 4, 8, 56, 18]]), { p: 0.8, seed: 13, glow: 1, cols: ['#fff1cf', '#ffe0a0', '#ff6b8a', '#6be3ff', '#ffd24a', '#b58cff'] })],
+  [PLINTH.uuid, nightTex(128, 128, [[12, 40, 22, 40], [94, 40, 22, 40]], { p: 0.4, seed: 17 })]
+]);
 const PLAIN = canvasTex(4, 4, (x) => { x.fillStyle = '#fff'; x.fillRect(0, 0, 4, 4); });
 
 /* ---------- Geometrie-Sammler ---------- */
@@ -76,7 +93,7 @@ class Soup {
   mesh(map = PLAIN, extra = {}, cast = false, phong = null) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); g.computeVertexNormals();
     const mk = map.uuid + JSON.stringify(extra) + JSON.stringify(phong); let mat = MATS.get(mk);   // Materialien teilen (keine neuen Shader je Kachel)
-    if (!mat) { mat = phong ? new THREE.MeshPhongMaterial({ vertexColors: true, side: THREE.DoubleSide, map, ...phong, ...extra }) : new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map, ...extra }); MATS.set(mk, mat); }
+    if (!mat) { mat = phong ? new THREE.MeshPhongMaterial({ vertexColors: true, side: THREE.DoubleSide, map, ...phong, ...extra }) : new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map, ...extra }); const nm = NIGHT.get(map.uuid); if (nm) { mat.emissiveMap = nm; mat.emissive = new THREE.Color(0xffffff); mat.emissiveIntensity = 0; } MATS.set(mk, mat); }
     const m = new THREE.Mesh(g, mat); m.frustumCulled = CHUNKED; m.receiveShadow = SHADOWS; m.castShadow = SHADOWS && cast; return m;
   }
 }
@@ -181,7 +198,19 @@ const railPieces = new Map();
 
 /* ---------- Eine Kachel bauen: Straßen, Brücken, Gleise, Gebäude, Bäume, Kollision ---------- */
 /* ---------- Fernsehturm (schlanker LoD2-Zylinder über 150 m): Schaft, Kanzel mit Glasbändern, Antenne, Lichtzeitpegel ---------- */
-const TOWERS = [];
+const TOWERS = [], BLINK = [], CLOCKS = [];
+// Lichtzeitpegel: von unten Einer- und Zehner-Sekunden, -Minuten, -Stunden (9, 5, 9, 5, 9, 2 Lampen), dazwischen rote Trennlichter
+function towerClock(cx, cz, S) {
+  const s = new Soup(), groups = [9, 5, 9, 5, 9, 2], lamps = []; let y = 36, k = 0;
+  const lamp = (yy, col) => { const r = 9 - (yy - 8) / 142 * 2.8 + 0.12, w = 0.95; for (const sg of [-1, 1]) { const x = cx + sg * r; s.quad([x, (yy - w) * S, cz - w], [x, (yy - w) * S, cz + w], [x, (yy + w) * S, cz + w], [x, (yy + w) * S, cz - w], col); } return k++; };
+  groups.forEach((n, gi) => { const g = []; for (let i = 0; i < n; i++) { g.push(lamp(y, [0.5, 0.48, 0.42])); y += 2.6; } lamps.push(g); if (gi < groups.length - 1) { lamp(y, [1, 0.16, 0.1]); y += 2.6; } });
+  const m = s.mesh(PLAIN, {}, false); m.material = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }); m.frustumCulled = false; scene.add(m); CLOCKS.push({ m, lamps, last: '' });
+}
+function updateClocks(hours, night) {
+  const h = Math.floor(hours), mi = Math.floor((hours - h) * 60), se = new Date().getSeconds(), digits = [se % 10, Math.floor(se / 10), mi % 10, Math.floor(mi / 10), h % 10, Math.floor(h / 10)], key = digits.join('') + (night > 0.5);
+  for (const c of CLOCKS) { if (c.last === key) continue; c.last = key; const col = c.m.geometry.attributes.color, on = [1, 0.95, 0.75], off = night > 0.5 ? [0.12, 0.1, 0.08] : [0.55, 0.53, 0.47];
+    c.lamps.forEach((g, gi) => g.forEach((li, j) => { const v = j < digits[gi] ? on : off; for (let q = 0; q < 12; q++) col.setXYZ(li * 12 + q, v[0], v[1], v[2]); })); col.needsUpdate = true; }
+}
 function slimTower(pts, h) { if (h < 150 || pts.length < 3) return null; let cx = 0, cz = 0; for (const q of pts) { cx += q[0]; cz += q[1]; } cx /= pts.length; cz /= pts.length; let r = 0; for (const q of pts) r = Math.max(r, Math.hypot(q[0] - cx, q[1] - cz)); return r < 20 ? [cx, cz] : null; }
 function tvTower(cx, cz, top) {
   if (TOWERS.some((t) => Math.hypot(t[0] - cx, t[1] - cz) < 60)) return; TOWERS.push([cx, cz]);
@@ -194,8 +223,12 @@ function tvTower(cx, cz, top) {
   // Antenne bis 240 m, rot-weiß gestreift, mit Flugwarnlicht
   for (let y = 196.4, k = 0; y < 238; y += 6, k++) ring(y, 1.7 - (y - 196) * 0.025, Math.min(238, y + 6), 1.7 - (Math.min(238, y + 6) - 196) * 0.025, k % 2 ? WHITE : RED);
   ring(238, 0.65, 240.5, 0, RED);
-  // Lichtzeitpegel: Leuchtpunkte am Schaft zur Rheinseite (Westen)
-  for (let i = 0; i < 39; i++) { const y = 40 + i * 3, r = 9 - (y - 8) / 142 * 2.8 + 0.08, a = Math.PI, w = 0.55; if (i === 6 || i === 13 || i === 20 || i === 27 || i === 34) continue; s.quad([cx + Math.cos(a) * r, (y - w) * S, cz - w], [cx + Math.cos(a) * r, (y - w) * S, cz + w], [cx + Math.cos(a) * r, (y + w) * S, cz + w], [cx + Math.cos(a) * r, (y + w) * S, cz - w], LAMP); }
+  // Lichtzeitpegel (echte Uhr, siehe towerClock) und leuchtende Glasbänder der Kanzel
+  towerClock(cx, cz, S); { const gs = new Soup(); for (const [y0, r0, y1, r1] of [[167.5, 14.25, 170.5, 14.65], [171.5, 14.65, 175, 14.15]]) for (let i = 0; i < SEG; i++) { const a = i / SEG * Math.PI * 2, b = (i + 1) / SEG * Math.PI * 2, P = (y, r, t) => [cx + Math.cos(t) * r, y * S, cz + Math.sin(t) * r]; gs.quad(P(y0, r0, a), P(y0, r0, b), P(y1, r1, b), P(y1, r1, a), hex(0x2a3d55)); } const gm = gs.mesh(PLAIN, { emissive: 0xffbe6a }); gm.material.userData.glow = 1.1; gm.frustumCulled = false; scene.add(gm); }
+  { const ws = new Soup(); for (let y = 0; y < 150; y += 10) for (let i = 0; i < SEG; i++) { const a = i / SEG * Math.PI * 2, b = (i + 1) / SEG * Math.PI * 2, rr = (yy) => (yy < 8 ? 9 : 8.2 - (yy - 8) / 142 * 2.8) + 0.06, P = (yy, t) => [cx + Math.cos(t) * rr(yy), yy * S, cz + Math.sin(t) * rr(yy)]; const v = Math.max(0.15, 1 - y / 150) ; ws.quad(P(y, a), P(y, b), P(y + 10, b), P(y + 10, a), [v, v * 0.92, v * 0.8]); }
+    const wm = ws.mesh(PLAIN, {}, false); wm.material = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }); wm.material.userData.night = 0.45; MATS.set('towerwash' + TOWERS.length, wm.material); wm.frustumCulled = false; scene.add(wm); }
+  { const red = new THREE.Mesh(new THREE.SphereGeometry(1.1, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff2a1a, fog: false })); red.position.set(cx, 241 * S, cz); scene.add(red); BLINK.push(red); const r2 = red.clone(); r2.position.y = 182 * S; r2.position.x += 6.6; scene.add(r2); BLINK.push(r2); }
+  for (let i = 0; i < 0; i++) { const y = 40 + i * 3, r = 9 - (y - 8) / 142 * 2.8 + 0.08, a = Math.PI, w = 0.55; if (i === 6 || i === 13 || i === 20 || i === 27 || i === 34) continue; s.quad([cx + Math.cos(a) * r, (y - w) * S, cz - w], [cx + Math.cos(a) * r, (y - w) * S, cz + w], [cx + Math.cos(a) * r, (y + w) * S, cz + w], [cx + Math.cos(a) * r, (y + w) * S, cz - w], LAMP); }
   const m = s.mesh(PLAIN, {}, true); m.frustumCulled = false; scene.add(m);
 }
 
@@ -333,10 +366,27 @@ function buildChunk(C, key) {
     trunk.castShadow = crown.castShadow = SHADOWS; trunk.computeBoundingSphere(); crown.computeBoundingSphere(); owner.group.add(trunk, crown); owner.instanced = [trunk, crown];
   }
   for (const msh of [roads.mesh(), marks.mesh(), bridgeSoup.mesh(PLAIN, {}, true), rails.mesh(), bwalls.mesh(WINDOWS, {}, true), bmodern.mesh(MODERN, {}, true), bold.mesh(OLDTOWN, {}, true), bstone.mesh(GOTHIC, {}, true), bshops.mesh(SHOPS, OFFSET), bplinth.mesh(PLINTH, OFFSET), broofs.mesh(ROOFTEX, {}, true), bflat.mesh(PLAIN, {}, true)]) if (msh) owner.group.add(msh);
+  // Straßenlaternen: Mast, Leuchte, Lichtschein und Lichtkegel auf der Straße (nachts)
+  { const poles = new Soup(), heads = new Soup(), glow = [], pool = [], pu = [], idx = []; let acc = 0, side = 1;
+    for (const r of C.roads) { if (r.c > 3 || r.w < 5 || r.p.length < 2) continue; const hw = r.w / 2 + 0.7;
+      for (let k = 0; k < r.p.length - 1; k++) { const a = r.p[k], b = r.p[k + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 0.1) continue; const ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l;
+        for (let t = (34 - acc) % 34; t < l; t += 34) { const yb = (a[2] || 0) + ((b[2] || 0) - (a[2] || 0)) * t / l, x = a[0] + ux * t - uz * hw * side, z = a[1] + uz * t + ux * hw * side; side = -side;
+          poles.box(x - 0.09, yb, z - 0.09, x + 0.09, yb + 6.2, z + 0.09, [0.28, 0.29, 0.32]); heads.box(x - 0.35, yb + 6.0, z - 0.25, x + 0.35, yb + 6.25, z + 0.25, [0.95, 0.85, 0.6]); glow.push(x, yb + 5.9, z);
+          const R = 7.5, y = yb + 0.36, o = pool.length / 3; pool.push(x - R, y, z - R, x + R, y, z - R, x + R, y, z + R, x - R, y, z + R); pu.push(0, 0, 1, 0, 1, 1, 0, 1); idx.push(o, o + 2, o + 1, o, o + 3, o + 2); }
+        acc = (acc + l) % 34; } }
+    if (glow.length) {
+      owner.group.add(poles.mesh(PLAIN), (() => { const m = heads.mesh(PLAIN, { emissive: 0xffd9a0 }); m.material.userData.glow = 1.6; return m; })());
+      const gp = new THREE.BufferGeometry(); gp.setAttribute('position', new THREE.Float32BufferAttribute(glow, 3)); const pts = new THREE.Points(gp, LAMPGLOW); pts.frustumCulled = CHUNKED; owner.group.add(pts);
+      const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(pool, 3)); pg.setAttribute('uv', new THREE.Float32BufferAttribute(pu, 2)); pg.setIndex(idx); pg.computeBoundingSphere(); const pm = new THREE.Mesh(pg, LAMPPOOL); pm.renderOrder = 2; pm.frustumCulled = CHUNKED; owner.group.add(pm); }
+  }
   scene.add(owner.group);
   return owner;
 }
 
+const radial = (inner, outer) => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, inner); g.addColorStop(0.35, outer); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+const LAMPGLOW = new THREE.PointsMaterial({ map: radial('rgba(255,236,190,1)', 'rgba(255,190,110,.35)'), size: 7, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, fog: true });
+const LAMPPOOL = new THREE.MeshBasicMaterial({ map: radial('rgba(255,214,150,.9)', 'rgba(255,190,120,.35)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+LAMPGLOW.userData.night = 1; LAMPPOOL.userData.night = 0.55; LAMPGLOW.visible = LAMPPOOL.visible = false; MATS.set('lampglow', LAMPGLOW); MATS.set('lamppool', LAMPPOOL);
 /* ---------- Kacheln laden und entladen, Skyline für die Ferne ---------- */
 const loaded = new Map(), pending = new Set(), lite = new Map(); let busy = false, focus = [0, 0, 1000];
 const chunkCenter = (k) => { const [i, j] = k.split('_').map(Number); return [-HALF + (i + 0.5) * D.chunk, -HALF + (j + 0.5) * D.chunk]; };
@@ -357,13 +407,13 @@ function stream() {
   for (const k of [...loaded.keys()]) { const [cx, cz] = chunkCenter(k); if (Math.hypot(cx - focus[0], cz - focus[1]) > focus[2] + 500) unloadChunk(k); }
 }
 if (CHUNKED) {
-  const L = await (await fetch(`data/${city}/lite.json`)).json(), mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const L = await (await fetch(`data/${city}/lite.json`)).json(), mat = new THREE.MeshLambertMaterial({ vertexColors: true, map: WINDOWS, emissiveMap: NIGHT.get(WINDOWS.uuid), emissive: 0xffffff, emissiveIntensity: 0 }); MATS.set('lite', mat);
   for (const [k, arr] of Object.entries(L)) {
     const s = new Soup(); seed = 99; for (const ch of k) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
     for (let i = 0; i < arr.length;) { const h = arr[i], n = arr[i + 1], pts = []; for (let j = 0; j < n; j++) pts.push([arr[i + 2 + j * 2], arr[i + 3 + j * 2]]); i += 2 + n * 2;
       { const tw = slimTower(pts, h); if (tw) { tvTower(tw[0], tw[1], h); continue; } }
-      const wc = shade(pick(WALLS), 0.85), rc = pick(FLATC); for (let j = 0; j < n; j++) { const a = pts[j], b = pts[(j + 1) % n]; s.quad([a[0], 0, a[1]], [b[0], 0, b[1]], [b[0], h, b[1]], [a[0], h, a[1]], wc); } for (let j = 1; j < n - 1; j++) s.tri([pts[0][0], h, pts[0][1]], [pts[j][0], h, pts[j][1]], [pts[j + 1][0], h, pts[j + 1][1]], rc); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(s.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(s.c, 3)); g.computeVertexNormals();
+      const wc = shade(pick(WALLS), 0.85), rc = pick(FLATC); for (let j = 0; j < n; j++) { const a = pts[j], b = pts[(j + 1) % n]; s.wall(a, b, h, wc); } for (let j = 1; j < n - 1; j++) s.tri([pts[0][0], h, pts[0][1]], [pts[j][0], h, pts[j][1]], [pts[j + 1][0], h, pts[j + 1][1]], rc); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(s.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(s.c, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(s.u, 2)); g.computeVertexNormals();
     const m = new THREE.Mesh(g, mat); m.material.side = THREE.DoubleSide; scene.add(m); lite.set(k, m);
   }
   focus = [D.spawn[0], D.spawn[1], 750]; for (const k of missing()) await loadChunk(k);   // Start: Kacheln um den Startpunkt sofort
@@ -455,7 +505,8 @@ const VEHICLES = {
   suv: { name: 'SUV', icon: '🚙', vmax: 44, acc: 12.5, brake: 26, steer: 0.5, wb: 2.9, cam: [8, 3.6], info: 'Hoch sitzen, Überblick behalten' },
   taxi: { name: 'Taxi', icon: '🚕', vmax: 40, acc: 12, brake: 27, steer: 0.57, wb: 2.7, cam: [7.2, 3.1], info: 'Hellelfenbein mit Dachschild' },
   bus: { name: 'Stadtbus', icon: '🚌', vmax: 24, acc: 5.5, brake: 15, steer: 0.42, wb: 6.4, cam: [15, 5.8], info: 'Lang, träge, gemütlich' },
-  heli: { name: 'Hubschrauber', icon: '🚁', vmax: 60, fly: true, cam: [19, 6.5], info: 'Über die Stadt fliegen' }
+  heli: { name: 'Hubschrauber', icon: '🚁', vmax: 60, fly: true, cam: [19, 6.5], info: 'Über die Stadt fliegen' },
+  boat: { name: 'Ausflugsschiff', icon: '🚢', vmax: 10, acc: 1.5, brake: 3, steer: 0.2, wb: 20, cam: [32, 11], info: 'Schiffstour auf dem Rhein', hidden: true }
 };
 let vkind = VEHICLES[localStorage.getItem('eu-vehicle')] ? localStorage.getItem('eu-vehicle') : 'kombi', V = VEHICLES[vkind], rotor = null, tailRotor = null;
 function carBody(o) {   // Karosserie wie der Kombi, mit Maßen je Modell
@@ -490,6 +541,12 @@ function buildVehicle(kind) {
     s.box(-0.9, 2.86, 6.0, 0.9, 3.0, 6.06, hex(0xffb000));   // Zielanzeige ohne Text
     for (const sx of [-1, 1]) { s.box(sx * 0.95 - 0.18, 0.62, 6.0, sx * 0.95 + 0.18, 0.8, 6.06, hex(0xfff6dc)); s.box(sx * 0.95 - 0.18, 0.62, -6.06, sx * 0.95 + 0.18, 0.8, -6.0, hex(0xb3121c)); }
     finish(s, g); addWheels(0.5, 1.08, [4.1, -3.4]);
+  } else if (kind === 'boat') {
+    const s = new Soup(), g = new Soup(), white = hex(0xf2f2ee), blue = hex(0x1f3f73), dark = hex(0x2a2730), glass = hex(0x2a3d55), wood = hex(0x9a6b45);
+    s.box(-4.2, -0.6, -19, 4.2, 1.4, 16, white); s.box(-4.25, -0.6, -19.05, 4.25, 0.2, 16.05, blue); s.quad([-4.2, 1.4, 16], [4.2, 1.4, 16], [0, 1.4, 22], [0, 1.4, 22], white); s.tri([-4.2, -0.6, 16], [0, -0.6, 22], [0, 1.4, 22], white); s.tri([4.2, -0.6, 16], [4.2, 1.4, 16], [0, 1.4, 22], white); s.tri([-4.2, -0.6, 16], [-4.2, 1.4, 16], [0, 1.4, 22], white); s.tri([4.2, -0.6, 16], [0, -0.6, 22], [0, 1.4, 22], white);
+    s.box(-3.6, 1.4, -15, 3.6, 4.2, 9, white); g.box(-3.65, 2.1, -14.5, 3.65, 3.7, 8.5, glass); s.box(-3.8, 4.2, -15.5, 3.8, 4.45, 9.5, blue); s.box(-2.4, 4.45, 3, 2.4, 6.6, 7.5, white); g.box(-2.45, 5.2, 3.3, 2.45, 6.2, 7.55, glass); s.box(-2.6, 6.6, 2.8, 2.6, 6.85, 7.7, blue);
+    s.box(-3.7, 4.45, -15, 3.7, 4.6, 2.5, wood); for (const sx of [-3.75, 3.75]) s.box(sx - 0.05, 4.6, -15, sx + 0.05, 5.6, 2.5, dark); s.box(-0.4, 6.85, 5, 0.4, 8.4, 5.8, dark);
+    finish(s, g);
   } else if (kind === 'heli') {
     const s = new Soup(), g = new Soup(), col = hex(0x234a8c), white = hex(0xeef0f2), dark = hex(0x2a2730), glass = hex(0x2a3d55);
     s.box(-0.95, 0.7, -1.7, 0.95, 2.3, 1.2, col); s.box(-0.97, 1.2, -1.72, 0.97, 1.4, 1.22, white); g.box(-0.9, 0.8, 1.2, 0.9, 2.15, 2.5, glass); s.box(-0.7, 2.3, -1.2, 0.7, 2.7, 0.6, dark);
@@ -549,7 +606,7 @@ const garage = document.createElement('div'); garage.id = 'garage'; garage.hidde
 const bar = (v) => '<s><u style="width:' + Math.round(Math.min(1, v) * 100) + '%"></u></s>';
 function renderGarage() {
   garage.innerHTML = '<div id="garbox"><div id="garhead"><b>🔧 Garage</b><span>Wähle dein Fahrzeug · Tasten 1–6 · G/Esc schließen</span><button id="garclose">✕</button></div><div id="garlist"></div></div>';
-  const list = garage.querySelector('#garlist'); Object.entries(VEHICLES).forEach(([k, v], i) => { const c = document.createElement('button'); c.className = 'veh' + (k === vkind ? ' on' : ''); c.innerHTML = '<i>' + v.icon + '</i><b>' + (i + 1) + ' · ' + v.name + '</b><small>' + v.info + '</small>' + (v.fly ? '<em>Fliegen: W/S · A/D · Leertaste hoch · Shift runter</em>' : '<label>Tempo</label>' + bar(v.vmax / 64) + '<label>Antritt</label>' + bar(v.acc / 21) + '<label>Wendigkeit</label>' + bar((v.steer - 0.3) / 0.3)); c.addEventListener('click', () => pickVehicle(k)); list.append(c); });
+  const list = garage.querySelector('#garlist'); Object.entries(VEHICLES).filter(([, v]) => !v.hidden).forEach(([k, v], i) => { const c = document.createElement('button'); c.className = 'veh' + (k === vkind ? ' on' : ''); c.innerHTML = '<i>' + v.icon + '</i><b>' + (i + 1) + ' · ' + v.name + '</b><small>' + v.info + '</small>' + (v.fly ? '<em>Fliegen: W/S · A/D · Leertaste hoch · Shift runter</em>' : '<label>Tempo</label>' + bar(v.vmax / 64) + '<label>Antritt</label>' + bar(v.acc / 21) + '<label>Wendigkeit</label>' + bar((v.steer - 0.3) / 0.3)); c.addEventListener('click', () => pickVehicle(k)); list.append(c); });
   garage.querySelector('#garclose').addEventListener('click', () => toggleGarage(false));
 }
 function toggleGarage(open = garage.hidden) { garage.hidden = !open; if (open) renderGarage(); }
@@ -560,6 +617,8 @@ document.documentElement.classList.toggle('flying', !!V.fly);
 function drive(dt) {
   const up = keys.has('KeyW') || keys.has('ArrowUp') || stick.y < -0.35, down = keys.has('KeyS') || keys.has('ArrowDown') || stick.y > 0.35;
   const left = keys.has('KeyA') || keys.has('ArrowLeft') || stick.x < -0.25, right = keys.has('KeyD') || keys.has('ArrowRight') || stick.x > 0.25, hand = keys.has('Space');
+  if (tours && tours.T.active && tours.step(dt, up || down || left || right)) return;
+  if (vkind === 'boat') { buildVehicle('kombi'); car.y = 0; }
   if (V.fly) return fly(dt, up, down, left, right);
   if (up) car.v += (car.v < 0 ? 22 : V.acc * (1 - Math.max(0, car.v) / V.vmax)) * dt; else if (down) car.v -= (car.v > 0 ? V.brake : 8) * dt; else car.v -= Math.sign(car.v) * Math.min(Math.abs(car.v), 4.2 * dt);
   if (hand) car.v -= Math.sign(car.v) * Math.min(Math.abs(car.v), 34 * dt);
@@ -593,18 +652,21 @@ function fly(dt, up, down, left, right) {
   const lim = HALF - 6; car.x = Math.max(-lim, Math.min(lim, car.x)); car.z = Math.max(-lim, Math.min(lim, car.z));
 }
 let touchSink = false;
+const headlight = new THREE.SpotLight(0xfff1d6, 0, 75, 0.5, 0.6, 0); scene.add(headlight, headlight.target);
 /* ---------- Kamera und Anzeige ---------- */
 const cam = new THREE.Vector3(), look = new THREE.Vector3(); let camInit = false, hudT = 0;
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 function place(dt) {
   carGroup.position.set(car.x, 0.32 + car.y, car.z); carGroup.rotation.order = 'YXZ'; carGroup.rotation.y = car.h; carGroup.rotation.x = -car.pitch; carGroup.rotation.z = car.roll; shadow.position.set(car.x, V.fly ? 0.2 : 0.2 + car.y, car.z); shadow.rotation.z = -car.h; shadow.scale.set((V.fly ? 1.6 : vkind === 'bus' ? 1.5 : 0.62) * Math.max(0.2, 1 - car.y / 120), (V.fly ? 4 : vkind === 'bus' ? 3.8 : 1.25) * Math.max(0.2, 1 - car.y / 120), 1);
+  { const n = dn ? dn.st.night : 0; headlight.intensity = n * (V.fly ? 6 : 3.2); headlight.visible = n > 0.05; if (V.fly) { headlight.position.set(car.x + Math.sin(car.h) * 2, car.y + 0.6, car.z + Math.cos(car.h) * 2); headlight.target.position.set(car.x + Math.sin(car.h) * 25, Math.max(0, car.y - 40), car.z + Math.cos(car.h) * 25); headlight.distance = 60 + car.y * 1.5; } else { headlight.position.set(car.x + Math.sin(car.h) * 2.2, car.y + 1.2, car.z + Math.cos(car.h) * 2.2); headlight.target.position.set(car.x + Math.sin(car.h) * 30, car.y, car.z + Math.cos(car.h) * 30); headlight.distance = 75; } }
   if (rotor) { const spin = car.y > 0.05 || keys.has('Space') || keys.has('KeyE') ? 28 : 9; rotor.rotation.y += spin * dt; tailRotor.rotation.x += spin * 1.6 * dt; }
   let want, at;
   if (view === 'follow') { const back = V.cam[0] + Math.min(3, Math.abs(car.v) / 12), hgt = V.cam[1] + Math.abs(car.v) / 18 + (V.fly ? Math.min(14, car.y * 0.08) : 0); want = new THREE.Vector3(car.x - Math.sin(car.h) * back, car.y + hgt, car.z - Math.cos(car.h) * back); at = new THREE.Vector3(car.x + Math.sin(car.h) * 6, car.y + (V.fly ? 0.5 - Math.min(10, car.y * 0.05) : 1.4), car.z + Math.cos(car.h) * 6); }
   else { const d = orbit.dist, cy = Math.cos(orbit.pitch), sy = Math.sin(orbit.pitch); want = new THREE.Vector3(car.x + Math.sin(orbit.yaw) * cy * d, sy * d + 4, car.z + Math.cos(orbit.yaw) * cy * d); at = new THREE.Vector3(car.x, 0, car.z); }
+  const tc = view === 'follow' && tours ? tours.cam() : null; if (tc) { want = tc.want; at = tc.at; }
   if (!camInit) { cam.copy(want); look.copy(at); camInit = true; }
-  const k = view === 'follow' ? Math.min(1, dt * (V.fly ? 3 : 5.5)) : Math.min(1, dt * 4);
+  const k = tc ? Math.min(1, dt * tc.k) : view === 'follow' ? Math.min(1, dt * (V.fly ? 3 : 5.5)) : Math.min(1, dt * 4);
   cam.lerp(want, k); look.lerp(at, k); camera.position.copy(cam); camera.lookAt(look); scene.userData.sky.position.copy(cam);
   if (SHADOWS) { if (view === 'follow') aimSun(car.x + Math.sin(car.h) * 40, car.z + Math.cos(car.h) * 40, 110); else aimSun(look.x, look.z, Math.min(700, Math.max(120, orbit.dist * 0.9))); }
   const lead = V.fly ? Math.min(350, Math.abs(car.v) * 5) : 0;   // in der Luft: nur nahe Kacheln voll laden, in Flugrichtung voraus; Ferne zeigt die Skyline
@@ -614,12 +676,17 @@ function place(dt) {
 let last = performance.now(), frames = 0, fpsT = 0, fps = 0;
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  dn.update(dt); updateClocks(dn.st.hours, dn.st.night); { const on = dn.st.night > 0.2 && (now % 1500) < 750; for (const b of BLINK) b.visible = on; }
   drive(dt); moveTrains(dt); place(dt); navi.update(dt); stream(); renderer.render(scene, camera);
   frames++; fpsT += dt; if (fpsT > 1) { fps = frames / fpsT; frames = 0; fpsT = 0; }
   hudT += dt; if (hudT > 0.2) { hudT = 0; $('kmh').textContent = Math.round(Math.abs(car.v) * 3.6); $('speed').lastChild.textContent = V.fly ? ' km/h · ' + Math.round(car.y) + ' m Höhe' : ' km/h'; const s = streetAt(car.x, car.z); if (s) $('street').textContent = s; }
   requestAnimationFrame(frame);
 }
 let SIGHTS = []; try { const r = await fetch(CHUNKED ? `data/${city}/sights.json` : `data/${city}.sights.json`); if (r.ok) SIGHTS = await r.json(); } catch (e) {}
-const navi = await createNavi({ THREE, scene, D, city, CHUNKED, car, view: () => ({ view, orbit }), places: PLACES, sights: SIGHTS, camera });
+let tours = null;
+const navi = await createNavi({ THREE, scene, D, city, CHUNKED, car, view: () => ({ view, orbit }), places: PLACES, sights: SIGHTS, camera, onTour: (k) => (k === 'ship' ? tours.startShip() : tours.startHeli()) });
+const toast = (t) => { const el = document.getElementById('navtoast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (el.hidden = true), 2600); };
+tours = createTours({ THREE, car, D, sights: SIGHTS, pickVehicle: (k) => { buildVehicle(k); document.documentElement.classList.toggle('flying', !!V.fly); }, toast });
+const dn = createDayNight({ THREE, scene, sun, hemi, sky: scene.userData.sky, MATS });
 $('boot').remove(); requestAnimationFrame(frame);
-window.__eu = { roadsLoaded: () => [...loaded.values()].flatMap((ch) => ch.data.roads), blocked, chunked: CHUNKED, loaded: () => loaded.size, idle: () => !busy && missing().length === 0, stats: () => { let b = 0, r = 0, s = 0; for (const ch of loaded.values()) { b += (ch.data.buildings || []).length + (ch.data.lod2 || []).length; r += ch.data.roads.length; } for (const a of solidGrid.m.values()) s += a.length; return { b, r, solids: s }; }, surfaceAt, car, THREE, scene, camera, renderer, data: D, trains, setView: (v) => { view = v; }, orbit, spawn, fps: () => fps, calls: () => renderer.info.render.calls, tris: () => renderer.info.render.triangles, streetAt, keys, lod: LOD, navi, pickVehicle, vehicle: () => vkind };
+window.__eu = { roadsLoaded: () => [...loaded.values()].flatMap((ch) => ch.data.roads), blocked, chunked: CHUNKED, loaded: () => loaded.size, idle: () => !busy && missing().length === 0, stats: () => { let b = 0, r = 0, s = 0; for (const ch of loaded.values()) { b += (ch.data.buildings || []).length + (ch.data.lod2 || []).length; r += ch.data.roads.length; } for (const a of solidGrid.m.values()) s += a.length; return { b, r, solids: s }; }, surfaceAt, car, THREE, scene, camera, renderer, data: D, trains, setView: (v) => { view = v; }, orbit, spawn, fps: () => fps, calls: () => renderer.info.render.calls, tris: () => renderer.info.render.triangles, streetAt, keys, lod: LOD, navi, pickVehicle, tours, dn, vehicle: () => vkind };

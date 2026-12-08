@@ -1,0 +1,113 @@
+// Touren: Rundflug im Hubschrauber über alle Sehenswürdigkeiten und Schiffstour auf dem Rhein.
+// Der Autopilot steuert das Fahrzeug, an jedem Ort erscheint eine Infokarte; eigene Steuerung (WASD) beendet die Tour.
+export function createTours({ THREE, car, D, sights, pickVehicle, toast }) {
+  const $ = (id) => document.getElementById(id);
+  const T = { active: null, list: [], i: 0, phase: 'go', t: 0, ang: 0, paused: false, path: null, s: 0, shown: new Set() };
+  const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
+
+  /* ---------- Infokarte unten links ---------- */
+  const card = document.createElement('div'); card.id = 'tourcard'; card.hidden = true;
+  card.innerHTML = '<div id="tourimg"></div><div id="tourtxt"><small id="tourstep"></small><b id="tourname"></b><p id="tourdesc"></p><div id="tourbtns"><button id="tourpause">⏸ Pause</button><button id="tournext">⏭ Weiter</button><button id="tourstop">✕ Beenden</button></div></div>';
+  document.body.append(card);
+  const showCard = (g, step) => {
+    card.hidden = false; $('tourstep').textContent = step; $('tourname').textContent = (g.icon ? g.icon + ' ' : '') + g.name; $('tourdesc').textContent = g.desc || '';
+    const im = $('tourimg'); im.innerHTML = ''; im.hidden = !g.img; if (g.img) { const i = new Image(); i.referrerPolicy = 'no-referrer'; i.src = g.img; i.alt = g.name; i.onerror = () => (im.hidden = true); im.append(i); }
+  };
+  const info = (text) => { card.hidden = false; $('tourimg').hidden = true; $('tourstep').textContent = T.active === 'ship' ? '🚢 Schiffstour' : '🚁 Rundflug'; $('tourname').textContent = text; $('tourdesc').textContent = ''; };
+  $('tourpause').addEventListener('click', () => { T.paused = !T.paused; $('tourpause').textContent = T.paused ? '▶ Weiter fahren' : '⏸ Pause'; });
+  $('tournext').addEventListener('click', () => next());
+  $('tourstop').addEventListener('click', () => stop('Tour beendet'));
+  for (const ev of ['pointerdown', 'keydown']) card.addEventListener(ev, (e) => e.stopPropagation());
+
+  /* ---------- Rhein-Mittellinie für die Schiffstour (aus der größten Wasserfläche) ---------- */
+  function rhinePath() {
+    const big = (D.water || []).filter((w) => w.p && w.p.length > 3).map((w) => { let a = 0; for (let i = 0, n = w.p.length; i < n; i++) { const p = w.p[i], q = w.p[(i + 1) % n]; a += p[0] * q[1] - q[0] * p[1]; } return { w, a: Math.abs(a / 2) }; }).sort((a, b) => b.a - a.a)[0];
+    if (!big || big.a < 200000) return null;
+    const P = big.w.p, G = 24; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const q of P) { x0 = Math.min(x0, q[0]); z0 = Math.min(z0, q[1]); x1 = Math.max(x1, q[0]); z1 = Math.max(z1, q[1]); }
+    const W = Math.ceil((x1 - x0) / G), H = Math.ceil((z1 - z0) / G), inside = new Uint8Array(W * H);
+    for (let j = 0; j < H; j++) { const z = z0 + (j + 0.5) * G, xs = []; for (let a = 0, c = P.length - 1; a < P.length; c = a++) if ((P[a][1] > z) !== (P[c][1] > z)) xs.push(P[c][0] + (P[a][0] - P[c][0]) * (z - P[c][1]) / (P[a][1] - P[c][1])); xs.sort((a, b) => a - b); for (let k = 0; k + 1 < xs.length; k += 2) for (let i = Math.max(0, Math.ceil((xs[k] - x0) / G - 0.5)); i < W && x0 + (i + 0.5) * G < xs[k + 1]; i++) inside[j * W + i] = 1; }
+    // Abstand zum Ufer (Rasterschritte), dann Weg zwischen den beiden entferntesten Wasserzellen mit Vorliebe für die Flussmitte
+    const dist = new Float32Array(W * H).fill(0), q = []; for (let i = 0; i < W * H; i++) if (inside[i]) { const x = i % W, y = (i / W) | 0; if (x === 0 || y === 0 || x === W - 1 || y === H - 1 || !inside[i - 1] || !inside[i + 1] || !inside[i - W] || !inside[i + W]) { dist[i] = 1; q.push(i); } }
+    for (let h = 0; h < q.length; h++) { const i = q[h]; for (const n of [i - 1, i + 1, i - W, i + W]) if (n >= 0 && n < W * H && inside[n] && !dist[n]) { dist[n] = dist[i] + 1; q.push(n); } }
+    const bfs = (s) => { const d = new Int32Array(W * H).fill(-1), Q = [s]; d[s] = 0; let last = s; for (let h = 0; h < Q.length; h++) { const i = Q[h]; last = i; for (const n of [i - 1, i + 1, i - W, i + W]) if (n >= 0 && n < W * H && inside[n] && d[n] < 0 && dist[n] >= 2) { d[n] = d[i] + 1; Q.push(n); } } return last; };
+    let seed = -1, best = 0; for (let i = 0; i < W * H; i++) if (dist[i] > best) { best = dist[i]; seed = i; } if (seed < 0) return null;
+    const A = bfs(seed), B = bfs(A);
+    // Dijkstra von A nach B, Kosten niedrig in der Mitte
+    const g = new Float64Array(W * H).fill(Infinity), from = new Int32Array(W * H).fill(-1), heap = [[0, A]]; g[A] = 0;
+    const push = (f, i) => { heap.push([f, i]); let k = heap.length - 1; while (k) { const p = (k - 1) >> 1; if (heap[p][0] <= heap[k][0]) break; [heap[p], heap[k]] = [heap[k], heap[p]]; k = p; } };
+    const pop = () => { const t = heap[0], l = heap.pop(); if (heap.length) { heap[0] = l; let k = 0; for (;;) { const a = 2 * k + 1, b = a + 1; let m = k; if (a < heap.length && heap[a][0] < heap[m][0]) m = a; if (b < heap.length && heap[b][0] < heap[m][0]) m = b; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return t; };
+    while (heap.length) { const [f, i] = pop(); if (f > g[i]) continue; if (i === B) break; for (const n of [i - 1, i + 1, i - W, i + W, i - W - 1, i - W + 1, i + W - 1, i + W + 1]) { if (n < 0 || n >= W * H || !inside[n] || dist[n] < 2) continue; const c = f + (Math.abs(n - i) === 1 || Math.abs(n - i) === W ? 1 : 1.414) * (1 + 6 / dist[n]); if (c < g[n]) { g[n] = c; from[n] = i; push(c, n); } } }
+    if (from[B] < 0) return null;
+    let pts = []; for (let i = B; i >= 0; i = from[i]) pts.push([x0 + (i % W + 0.5) * G, z0 + (((i / W) | 0) + 0.5) * G]);
+    for (let it = 0; it < 6; it++) pts = pts.map((p, k) => k === 0 || k === pts.length - 1 ? p : [(pts[k - 1][0] + p[0] * 2 + pts[k + 1][0]) / 4, (pts[k - 1][1] + p[1] * 2 + pts[k + 1][1]) / 4]);   // glätten
+    // Fahrtrichtung: wie der Rhein fließt, von Süden nach Norden (z nimmt ab)
+    if (pts[0][1] < pts[pts.length - 1][1]) pts.reverse();
+    const cum = [0]; for (let k = 1; k < pts.length; k++) cum.push(cum[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]));
+    return { pts, cum, len: cum[cum.length - 1] };
+  }
+  const at = (P, s) => { s = Math.max(0, Math.min(P.len - 0.01, s)); let k = 1; while (k < P.cum.length - 1 && P.cum[k] < s) k++; const a = P.pts[k - 1], b = P.pts[k], t = (s - P.cum[k - 1]) / ((P.cum[k] - P.cum[k - 1]) || 1); return { x: a[0] + (b[0] - a[0]) * t, z: a[1] + (b[1] - a[1]) * t, h: Math.atan2(b[0] - a[0], b[1] - a[1]) }; };
+
+  /* ---------- Start und Ende ---------- */
+  function startHeli() {
+    if (!sights.length) return toast('Keine Sehenswürdigkeiten in dieser Stadt');
+    const rest = sights.slice(), list = []; let x = car.x, z = car.z;
+    while (rest.length) { let bi = 0, bd = 1e9; rest.forEach((g, i) => { const d = Math.hypot(g.x - x, g.z - z); if (d < bd) { bd = d; bi = i; } }); const g = rest.splice(bi, 1)[0]; list.push(g); x = g.x; z = g.z; }
+    pickVehicle('heli'); Object.assign(T, { active: 'heli', list, i: 0, phase: 'go', t: 0, paused: false }); if (car.y < 5) car.vy = 8;
+    document.documentElement.classList.add('touring'); info('Start – erster Halt: ' + list[0].name); toast('🚁 Rundflug startet: ' + list.length + ' Orte');
+  }
+  function startShip() {
+    if (!T.rhine) T.rhine = rhinePath(); const P = T.rhine; if (!P) return toast('Hier gibt es keinen großen Fluss für eine Schiffstour');
+    // Startpunkt: nächster Punkt der Fahrrinne zum Auto, sonst Anfang
+    let s0 = 0, bd = 1e9; for (let k = 0; k < P.pts.length; k++) { const d = Math.hypot(P.pts[k][0] - car.x, P.pts[k][1] - car.z); if (d < bd) { bd = d; s0 = P.cum[k]; } } if (P.len - s0 < 600) s0 = 0;
+    pickVehicle('boat'); const p = at(P, s0); Object.assign(car, { x: p.x, z: p.z, h: p.h, y: 0, vy: 0, v: 6, pitch: 0, roll: 0 });
+    Object.assign(T, { active: 'ship', path: P, s: s0, paused: false, shown: new Set(), hold: 0, cur: null });
+    document.documentElement.classList.add('touring'); info('Leinen los! ' + Math.round((P.len - s0) / 1000 * 10) / 10 + ' km auf dem Rhein'); toast('🚢 Schiffstour auf dem Rhein');
+  }
+  function stop(msg) { if (!T.active) return; const was = T.active; T.active = null; card.hidden = true; document.documentElement.classList.remove('touring'); if (msg) toast(msg); if (was === 'ship') { car.v = 0; } }
+  function next() { if (T.active === 'heli') { T.i++; T.phase = 'go'; if (T.i >= T.list.length) { stop('🏁 Rundflug beendet – alle Orte gesehen!'); return; } info('Weiter zu: ' + T.list[T.i].name); } else if (T.active === 'ship') { T.hold = 0; T.cur = null; info('Weiter geht die Fahrt'); } }
+
+  /* ---------- Autopilot je Bild ---------- */
+  function step(dt, input) {
+    if (!T.active) return false;
+    if (input) { stop('Tour beendet – du steuerst selbst'); return false; }
+    if (T.paused) { car.v *= Math.max(0, 1 - dt * 2); if (T.active === 'heli') { car.x += Math.sin(car.h) * car.v * dt; car.z += Math.cos(car.h) * car.v * dt; } return true; }
+    return T.active === 'heli' ? heli(dt) : ship(dt);
+  }
+  function heli(dt) {
+    const g = T.list[T.i], tall = /rheinturm|fernseh/i.test(g.name), R = tall ? 130 : 85, alt = tall ? 200 : 95, dx = g.x - car.x, dz = g.z - car.z, d = Math.hypot(dx, dz);
+    let wantY;
+    if (T.phase === 'go') {
+      const want = Math.atan2(dx, dz), diff = angDiff(want, car.h), turn = Math.max(-0.75, Math.min(0.75, diff * 1.6));
+      car.h += turn * dt; const vt = Math.abs(diff) > 0.9 ? 12 : Math.min(48, 10 + (d - R) * 0.18); car.v += (vt - car.v) * Math.min(1, dt * 0.8);
+      car.x += Math.sin(car.h) * car.v * dt; car.z += Math.cos(car.h) * car.v * dt; car.roll += (-turn * 0.35 - car.roll) * Math.min(1, dt * 3);
+      wantY = alt + (d > 700 ? 40 : 0);
+      if (d < R + 12) { T.phase = 'orbit'; T.t = 0; T.ang = Math.atan2(car.x - g.x, car.z - g.z); showCard(g, '🚁 Station ' + (T.i + 1) + ' von ' + T.list.length); }
+    } else {
+      T.t += dt; const w = 13 / R; T.ang += w * dt; const px = g.x + Math.sin(T.ang) * R, pz = g.z + Math.cos(T.ang) * R;
+      const nh = Math.atan2(Math.cos(T.ang), -Math.sin(T.ang)); car.v = 13; car.x += (px - car.x) * Math.min(1, dt * 2); car.z += (pz - car.z) * Math.min(1, dt * 2); car.h += angDiff(nh, car.h) * Math.min(1, dt * 2); car.roll += (0.18 - car.roll) * Math.min(1, dt * 2);
+      wantY = alt - 20; if (T.t > 14) next();
+    }
+    car.y += (wantY - car.y) * Math.min(1, dt * 0.6); car.pitch += (-0.2 * car.v / 60 - car.pitch) * Math.min(1, dt * 3);
+    return true;
+  }
+  function ship(dt) {
+    const P = T.path; let vt = 11;
+    // Orte am Ufer: langsamer werden, Karte zeigen
+    if (!T.cur) for (const g of sights) { if (T.shown.has(g.name)) continue; const ahead = at(P, T.s + 120), d = Math.hypot(g.x - ahead.x, g.z - ahead.z); if (d < 650) { T.cur = g; T.shown.add(g.name); T.hold = 0; showCard(g, '🚢 Am Ufer · ' + T.shown.size + '. Halt'); break; } }
+    if (T.cur) { T.hold += dt; vt = 4.5; if (T.hold > 12) { T.cur = null; info('Weiter geht die Fahrt'); } }
+    car.v += (vt - car.v) * Math.min(1, dt * 0.5); T.s += car.v * dt;
+    if (T.s >= P.len - 5) { stop('⚓ Schiffstour beendet – angelegt!'); return true; }
+    const p = at(P, T.s), p2 = at(P, T.s + 25); car.x = p.x; car.z = p.z; car.h += angDiff(Math.atan2(p2.x - p.x, p2.z - p.z), car.h) * Math.min(1, dt * 1.2); car.y = 0;
+    car.pitch = Math.sin(performance.now() / 1300) * 0.012; car.roll = Math.sin(performance.now() / 1700) * 0.02;
+    return true;
+  }
+  // Kamera während der Tour: beim Umkreisen auf den Ort schauen, beim Schiff seitlich mit Blick aufs Ufer
+  function cam() {
+    if (!T.active) return null;
+    if (T.active === 'heli' && T.phase === 'orbit') { const g = T.list[T.i], dx = car.x - g.x, dz = car.z - g.z, l = Math.hypot(dx, dz) || 1; return { want: new THREE.Vector3(car.x + dx / l * 55, car.y + 22, car.z + dz / l * 55), at: new THREE.Vector3(g.x, 18, g.z), k: 1.2 }; }
+    if (T.active === 'heli') return { want: new THREE.Vector3(car.x - Math.sin(car.h) * 30, car.y + 12, car.z - Math.cos(car.h) * 30), at: new THREE.Vector3(car.x + Math.sin(car.h) * 40, car.y - 15, car.z + Math.cos(car.h) * 40), k: 1.5 };
+    if (T.cur) { const g = T.cur; return { want: new THREE.Vector3(car.x - Math.sin(car.h) * 26 + (car.x - g.x) * 0.06, 13, car.z - Math.cos(car.h) * 26 + (car.z - g.z) * 0.06), at: new THREE.Vector3(g.x, 12, g.z), k: 0.8 }; }
+    return { want: new THREE.Vector3(car.x - Math.sin(car.h) * 30, 11, car.z - Math.cos(car.h) * 30), at: new THREE.Vector3(car.x + Math.sin(car.h) * 30, 2, car.z + Math.cos(car.h) * 30), k: 1.5 };
+  }
+  return { T, startHeli, startShip, stop, step, cam, next, rhinePath };
+}
