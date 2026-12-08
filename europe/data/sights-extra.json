@@ -1,24 +1,235 @@
 [
- {"fix": "St. Lambertus", "wiki": "St. Lambertus (Düsseldorf)", "pos": false},
- {"fix": "Marktplatz & Rathaus", "wiki": "Rathaus Düsseldorf", "pos": true},
- {"name": "Rheinkniebrücke", "wiki": "Rheinkniebrücke", "icon": "🌉", "desc": "Schrägseilbrücke von 1969 zwischen Oberkassel und der Carlstadt, Teil der berühmten „Düsseldorfer Brückenfamilie“ mit nur einem Pylonpaar je Brücke."},
- {"name": "Oberkasseler Brücke", "wiki": "Oberkasseler Brücke", "icon": "🌉", "desc": "1973 eröffnete Schrägseilbrücke zur Altstadt; 1976 wurde sie in einem spektakulären Querverschub an ihren endgültigen Platz geschoben. Auf ihr fahren auch die Stadtbahnen."},
- {"name": "Medienhafen", "wiki": "Hafen (Düsseldorf)", "icon": "🏙️", "desc": "Umgebauter Handelshafen mit moderner Architektur von Gehry, Chipperfield und anderen – heute Büros, Agenturen, Restaurants und Promenaden direkt neben dem Rheinturm."},
- {"name": "Stadttor", "wiki": "Stadttor (Düsseldorf)", "icon": "🏢", "desc": "Gläsernes Hochhaus über dem Rheinufertunnel (1998), ein schräg gestelltes Parallelogramm mit großem Atrium; Sitz der Staatskanzlei NRW."},
- {"name": "Kunstakademie Düsseldorf", "wiki": "Kunstakademie Düsseldorf", "icon": "🎨", "desc": "Eine der ältesten und bekanntesten Kunsthochschulen Europas (gegründet 1773); hier lehrten und lernten Joseph Beuys, Gerhard Richter und viele mehr."},
- {"name": "Tonhalle", "wiki": "Tonhalle Düsseldorf", "icon": "🎵", "desc": "Konzerthaus mit markanter Kuppel am Rheinufer im Ehrenhof, ursprünglich 1926 als Planetarium gebaut – heute Heimat der Düsseldorfer Symphoniker."},
- {"name": "Schauspielhaus", "wiki": "Düsseldorfer Schauspielhaus", "icon": "🎭", "desc": "Weiß geschwungener Theaterbau von Bernhard Pfau (1970) am Gustaf-Gründgens-Platz, direkt neben Dreischeibenhaus und Kö-Bogen."},
- {"name": "Dreischeibenhaus", "wiki": "Dreischeibenhaus", "icon": "🏢", "desc": "Ikone der Nachkriegsmoderne (1960): drei schmale, gegeneinander versetzte Hochhausscheiben, 94 m hoch."},
- {"name": "Wilhelm-Marx-Haus", "wiki": "Wilhelm-Marx-Haus", "icon": "🏢", "desc": "Eines der ersten Hochhäuser Deutschlands (1924), expressionistischer Backsteinbau mit 57 m hohem Turm."},
- {"name": "Johanneskirche", "wiki": "Johanneskirche (Düsseldorf)", "icon": "⛪", "desc": "Größte evangelische Kirche der Stadt am Martin-Luther-Platz (1881), neuromanischer Bau mit 87 m hohem Turm."},
- {"name": "Hauptbahnhof Düsseldorf", "wiki": "Düsseldorf Hauptbahnhof", "icon": "🚉", "desc": "Einer der verkehrsreichsten Bahnhöfe Deutschlands, Empfangsgebäude von 1936 mit Uhrturm am Konrad-Adenauer-Platz."},
- {"name": "Rheinpark Golzheim", "wiki": "Rheinpark Golzheim", "icon": "🌳", "desc": "Weitläufige Wiesen am Rheinufer nördlich der Altstadt – beliebt zum Picknicken, Grillen und für den Blick auf Oberkassel."},
- {"name": "Urdenbacher Kämpe", "wiki": "Urdenbacher Kämpe", "lat": 51.1505, "lon": 6.878, "icon": "🌿", "desc": "Naturschutzgebiet mit Auenwald, Altrhein-Armen und Kopfweiden am südlichen Stadtrand – eine der letzten natürlichen Rheinauen."},
- {"name": "St. Cäcilia (Benrath)", "wiki": "St. Cäcilia (Düsseldorf-Benrath)", "icon": "⛪", "desc": "Katholische Pfarrkirche im Zentrum von Benrath, neugotischer Bau mit hohem Turm, wenige Schritte vom Schloss."},
- {"name": "Römisch-Germanisches Museum", "wiki": "Römisch-Germanisches Museum", "icon": "🏛️", "desc": "Museum zur römischen Vergangenheit Kölns direkt neben dem Dom, gebaut über dem berühmten Dionysos-Mosaik."},
- {"name": "Wallraf-Richartz-Museum", "wiki": "Wallraf-Richartz-Museum & Fondation Corboud", "icon": "🖼️", "desc": "Ältestes Museum Kölns mit Malerei vom Mittelalter bis zum Impressionismus, gegenüber dem Gürzenich."},
- {"name": "Gürzenich", "wiki": "Gürzenich", "icon": "🏰", "desc": "Spätgotisches Fest- und Tanzhaus der Stadt (1447), bis heute Ort großer Karnevalssitzungen und Feiern."},
- {"name": "Hauptbahnhof Köln", "wiki": "Köln Hauptbahnhof", "icon": "🚉", "desc": "Großer Durchgangsbahnhof direkt am Dom mit gläserner Bahnsteighalle, Tor zur Hohenzollernbrücke."},
- {"name": "Kolumba", "wiki": "Kolumba (Museum)", "icon": "🖼️", "desc": "Kunstmuseum des Erzbistums in einem Bau von Peter Zumthor (2007), errichtet über den Ruinen der Kirche St. Kolumba."},
- {"name": "Overstolzenhaus", "wiki": "Overstolzenhaus", "icon": "🏠", "desc": "Ältestes erhaltenes Wohnhaus Kölns (um 1230) mit romanischem Treppengiebel in der Rheingasse."}
+ {
+  "fix": "St. Lambertus",
+  "wiki": "St. Lambertus (Düsseldorf)",
+  "pos": false
+ },
+ {
+  "fix": "Marktplatz & Rathaus",
+  "wiki": "Rathaus Düsseldorf",
+  "pos": true
+ },
+ {
+  "name": "Rheinkniebrücke",
+  "wiki": "Rheinkniebrücke",
+  "icon": "🌉",
+  "desc": "Schrägseilbrücke von 1969 zwischen Oberkassel und der Carlstadt, Teil der berühmten „Düsseldorfer Brückenfamilie“ mit nur einem Pylonpaar je Brücke."
+ },
+ {
+  "name": "Oberkasseler Brücke",
+  "wiki": "Oberkasseler Brücke",
+  "icon": "🌉",
+  "desc": "1973 eröffnete Schrägseilbrücke zur Altstadt; 1976 wurde sie in einem spektakulären Querverschub an ihren endgültigen Platz geschoben. Auf ihr fahren auch die Stadtbahnen."
+ },
+ {
+  "name": "Medienhafen",
+  "wiki": "Hafen (Düsseldorf)",
+  "icon": "🏙️",
+  "desc": "Umgebauter Handelshafen mit moderner Architektur von Gehry, Chipperfield und anderen – heute Büros, Agenturen, Restaurants und Promenaden direkt neben dem Rheinturm."
+ },
+ {
+  "name": "Stadttor",
+  "wiki": "Stadttor (Düsseldorf)",
+  "icon": "🏢",
+  "desc": "Gläsernes Hochhaus über dem Rheinufertunnel (1998), ein schräg gestelltes Parallelogramm mit großem Atrium; Sitz der Staatskanzlei NRW."
+ },
+ {
+  "name": "Kunstakademie Düsseldorf",
+  "wiki": "Kunstakademie Düsseldorf",
+  "icon": "🎨",
+  "desc": "Eine der ältesten und bekanntesten Kunsthochschulen Europas (gegründet 1773); hier lehrten und lernten Joseph Beuys, Gerhard Richter und viele mehr."
+ },
+ {
+  "name": "Tonhalle",
+  "wiki": "Tonhalle Düsseldorf",
+  "icon": "🎵",
+  "desc": "Konzerthaus mit markanter Kuppel am Rheinufer im Ehrenhof, ursprünglich 1926 als Planetarium gebaut – heute Heimat der Düsseldorfer Symphoniker."
+ },
+ {
+  "name": "Schauspielhaus",
+  "wiki": "Düsseldorfer Schauspielhaus",
+  "icon": "🎭",
+  "desc": "Weiß geschwungener Theaterbau von Bernhard Pfau (1970) am Gustaf-Gründgens-Platz, direkt neben Dreischeibenhaus und Kö-Bogen."
+ },
+ {
+  "name": "Dreischeibenhaus",
+  "wiki": "Dreischeibenhaus",
+  "icon": "🏢",
+  "desc": "Ikone der Nachkriegsmoderne (1960): drei schmale, gegeneinander versetzte Hochhausscheiben, 94 m hoch."
+ },
+ {
+  "name": "Wilhelm-Marx-Haus",
+  "wiki": "Wilhelm-Marx-Haus",
+  "icon": "🏢",
+  "desc": "Eines der ersten Hochhäuser Deutschlands (1924), expressionistischer Backsteinbau mit 57 m hohem Turm."
+ },
+ {
+  "name": "Johanneskirche",
+  "wiki": "Johanneskirche (Düsseldorf)",
+  "icon": "⛪",
+  "desc": "Größte evangelische Kirche der Stadt am Martin-Luther-Platz (1881), neuromanischer Bau mit 87 m hohem Turm."
+ },
+ {
+  "name": "Hauptbahnhof Düsseldorf",
+  "wiki": "Düsseldorf Hauptbahnhof",
+  "icon": "🚉",
+  "desc": "Einer der verkehrsreichsten Bahnhöfe Deutschlands, Empfangsgebäude von 1936 mit Uhrturm am Konrad-Adenauer-Platz."
+ },
+ {
+  "name": "Rheinpark Golzheim",
+  "wiki": "Rheinpark Golzheim",
+  "icon": "🌳",
+  "desc": "Weitläufige Wiesen am Rheinufer nördlich der Altstadt – beliebt zum Picknicken, Grillen und für den Blick auf Oberkassel."
+ },
+ {
+  "name": "Urdenbacher Kämpe",
+  "wiki": "Urdenbacher Kämpe",
+  "lat": 51.1505,
+  "lon": 6.878,
+  "icon": "🌿",
+  "desc": "Naturschutzgebiet mit Auenwald, Altrhein-Armen und Kopfweiden am südlichen Stadtrand – eine der letzten natürlichen Rheinauen."
+ },
+ {
+  "name": "St. Cäcilia (Benrath)",
+  "wiki": "St. Cäcilia (Düsseldorf-Benrath)",
+  "icon": "⛪",
+  "desc": "Katholische Pfarrkirche im Zentrum von Benrath, neugotischer Bau mit hohem Turm, wenige Schritte vom Schloss."
+ },
+ {
+  "name": "Römisch-Germanisches Museum",
+  "wiki": "Römisch-Germanisches Museum",
+  "icon": "🏛️",
+  "desc": "Museum zur römischen Vergangenheit Kölns direkt neben dem Dom, gebaut über dem berühmten Dionysos-Mosaik."
+ },
+ {
+  "name": "Wallraf-Richartz-Museum",
+  "wiki": "Wallraf-Richartz-Museum & Fondation Corboud",
+  "icon": "🖼️",
+  "desc": "Ältestes Museum Kölns mit Malerei vom Mittelalter bis zum Impressionismus, gegenüber dem Gürzenich."
+ },
+ {
+  "name": "Gürzenich",
+  "wiki": "Gürzenich",
+  "icon": "🏰",
+  "desc": "Spätgotisches Fest- und Tanzhaus der Stadt (1447), bis heute Ort großer Karnevalssitzungen und Feiern."
+ },
+ {
+  "name": "Hauptbahnhof Köln",
+  "wiki": "Köln Hauptbahnhof",
+  "icon": "🚉",
+  "desc": "Großer Durchgangsbahnhof direkt am Dom mit gläserner Bahnsteighalle, Tor zur Hohenzollernbrücke."
+ },
+ {
+  "name": "Kolumba",
+  "wiki": "Kolumba (Museum)",
+  "icon": "🖼️",
+  "desc": "Kunstmuseum des Erzbistums in einem Bau von Peter Zumthor (2007), errichtet über den Ruinen der Kirche St. Kolumba."
+ },
+ {
+  "name": "Overstolzenhaus",
+  "wiki": "Overstolzenhaus",
+  "icon": "🏠",
+  "desc": "Ältestes erhaltenes Wohnhaus Kölns (um 1230) mit romanischem Treppengiebel in der Rheingasse."
+ },
+ {
+  "name": "Jan-Wellem-Reiterdenkmal",
+  "wiki": "Jan-Wellem-Reiterdenkmal",
+  "icon": "🐎",
+  "desc": "Barockes Reiterstandbild des Kurfürsten Johann Wilhelm („Jan Wellem“) von Gabriel de Grupello, 1711 gegossen – eines der bedeutendsten Reiterdenkmäler nördlich der Alpen, vor dem Rathaus am Marktplatz."
+ },
+ {
+  "fix": "Radschläger-Brunnen",
+  "wiki": "Radschlägerbrunnen",
+  "pos": true
+ },
+ {
+  "name": "Tritonenbrunnen",
+  "wiki": "Tritonenbrunnen (Düsseldorf)",
+  "icon": "⛲",
+  "desc": "Neobarocker Brunnen von 1902 am Nordende des Kö-Grabens: Ein Triton ringt mit einem großen Fisch, der einen weiten Wasserbogen in den Graben speit."
+ },
+ {
+  "name": "Schlosspark Benrath",
+  "wiki": "Naturschutzgebiet Schlosspark Benrath",
+  "icon": "🌳",
+  "desc": "Barocker Schlosspark hinter Schloss Benrath mit sternförmigen Alleen, Spiegelweiher und altem Baumbestand – heute Naturschutzgebiet."
+ },
+ {
+  "name": "Rathaus Benrath",
+  "wiki": "Rathaus Benrath",
+  "icon": "🏛️",
+  "desc": "Neorenaissance-Rathaus von 1905 bis 1907 (Architekt Walter Furthmann), gebaut für die damals noch selbstständige Bürgermeisterei Benrath."
+ },
+ {
+  "name": "Dankeskirche (Benrath)",
+  "wiki": "Dankeskirche (Benrath)",
+  "icon": "⛪",
+  "desc": "Die evangelische Kirche im Zentrum von Benrath; zusammen mit der Anbetungskirche bildet sie die Gemeinde Benrath/Hassels."
+ },
+ {
+  "name": "Herz-Jesu-Kirche (Urdenbach)",
+  "wiki": "Herz-Jesu-Kirche (Düsseldorf-Urdenbach)",
+  "icon": "⛪",
+  "desc": "Dreischiffige neuromanische Basilika, deren Bau 1893 begann – der markante Kirchturm prägt das Ortsbild von Urdenbach."
+ },
+ {
+  "name": "Dorfkirche Urdenbach",
+  "wiki": "Dorfkirche Urdenbach",
+  "icon": "⛪",
+  "desc": "1695 eingeweihte evangelische Kirche, eine der ältesten evangelischen Kirchen Düsseldorfs."
+ },
+ {
+  "name": "Schloss Mickeln",
+  "wiki": "Schloss Mickeln",
+  "icon": "🏰",
+  "desc": "Klassizistisches Anwesen in Himmelgeist nahe dem Rheinbogen, umgeben von Park und Wiesen."
+ },
+ {
+  "name": "Schloss Garath",
+  "wiki": "Schloss Garath",
+  "icon": "🏰",
+  "desc": "Ende des 13. Jahrhunderts erstmals urkundlich erwähntes Anwesen – namensgebend für den Stadtteil Garath."
+ },
+ {
+  "name": "Schloss Eller",
+  "wiki": "Schloss Eller",
+  "icon": "🏰",
+  "desc": "1826 an Stelle einer mittelalterlichen Wasserburg errichtetes Herrenhaus in Eller, umgeben vom Schlosspark."
+ },
+ {
+  "name": "Haus Bürgel",
+  "wiki": "Haus Bürgel",
+  "icon": "🏛️",
+  "desc": "Mittelalterliches Lehnsgut auf den Mauern eines römischen Kastells in der Urdenbacher Kämpe, nur gut 800 Meter vom Rhein entfernt."
+ },
+ {
+  "name": "St. Nikolaus (Himmelgeist)",
+  "wiki": "St. Nikolaus (Düsseldorf)",
+  "icon": "⛪",
+  "desc": "Romanische Dorfkirche in Himmelgeist und eine der drei ältesten Kirchen Düsseldorfs."
+ },
+ {
+  "name": "Botanischer Garten Düsseldorf",
+  "wiki": "Botanischer Garten Düsseldorf",
+  "icon": "🌺",
+  "desc": "Garten der Heinrich-Heine-Universität am Himmelgeister Rheinbogen, bekannt für sein großes Kuppelgewächshaus."
+ },
+ {
+  "name": "Elbsee",
+  "wiki": "Elbsee (Düsseldorf)",
+  "icon": "🏞️",
+  "desc": "Durch Kiesabbau entstandener See in Unterbach an der Stadtgrenze zu Hilden, mit Aussichtsturm am Ufer."
+ },
+ {
+  "name": "Unterbacher See",
+  "wiki": "Unterbacher See",
+  "icon": "🏞️",
+  "desc": "Großer Baggersee im Südosten Düsseldorfs – Badestrände, Segeln und Rundwege machen ihn zum beliebten Ausflugsziel."
+ },
+ {
+  "name": "Urdenbacher Altrhein",
+  "wiki": "Urdenbacher Altrhein",
+  "icon": "🌿",
+  "desc": "Bach im einstigen Hauptbett des Rheins: Bis zum Hochwasser von 1374 floss hier der Strom, dann verlagerte er sich in sein heutiges Bett."
+ }
 ]

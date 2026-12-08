@@ -4,7 +4,7 @@ import * as THREE from '../vendor/three.module.js';
 import { createNavi } from './navi.js';
 import { createDayNight } from './daynight.js';
 import { createTours } from './tours.js';
-import { createLandmarks, REPLACE } from './landmarks.js';
+import { createLandmarks, replaceList } from './landmarks.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search), TEST = params.has('test');
@@ -143,6 +143,7 @@ let SIGHTS = []; try { const r = await fetch(CHUNKED ? `data/${city}/sights.json
 const FLOODMAT = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
 FLOODMAT.userData.night = 0.6; MATS.set('flood', FLOODMAT);
 const FLOODSIGHTS = SIGHTS.filter((g) => /Rathaus|Schlossturm/.test(g.name) || !/straße|allee|gasse|meile|markt|park|wandbild|brunnen|promenade|carlsplatz|brücke|hafen|kiefern|denkmal/i.test(g.name));
+const RPL = replaceList(SIGHTS);
 const LMSKIP = SIGHTS.filter((g) => /Jan-Wellem|Radschläger/.test(g.name)).map((g) => [g.x, g.z]);   // LoD2-Klötze an Stellen mit Detailmodell weglassen
 function floodMesh(P, y0, y1, warm = [1, 0.8, 0.55]) {
   const C = new Float32Array(P.length); for (let i = 0; i < P.length; i += 3) { const t = Math.max(0, Math.min(1, (P[i + 1] - y0) / ((y1 - y0) || 1))), k = 0.95 - 0.6 * t; C[i] = warm[0] * k; C[i + 1] = warm[1] * k; C[i + 2] = warm[2] * k; }
@@ -150,6 +151,10 @@ function floodMesh(P, y0, y1, warm = [1, 0.8, 0.55]) {
 }
 function footDist(fp, x, z) { let o = false, d = 1e9; for (let i = 0, j = fp.length - 1; i < fp.length; j = i++) { const [ax, az] = fp[j], [bx, bz] = fp[i]; if ((bz > z) !== (az > z) && x < (ax - bx) * (z - bz) / (az - bz) + bx) o = !o; const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); d = Math.min(d, Math.hypot(ax + dx * t - x, az + dz * t - z)); } return o ? 0 : d; }
 const waters = new Soup(); for (const w of D.water) flat(waters, w.p, null, 0.06, WATER);
+{ const BANK = hex(0x5d6a48); for (const st of D.streams || []) { const p = st.p, n = p.length; if (n < 2) continue;
+  for (const [hw, y, col] of [[st.w / 2 + 1.3, 0.064, BANK], [st.w / 2, 0.078, WATER]]) { const L = [], R = [];
+    for (let k = 0; k < n; k++) { const a = p[Math.max(0, k - 1)], b = p[Math.min(n - 1, k + 1)]; let dx = b[0] - a[0], dz = b[1] - a[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; L.push([p[k][0] - dz * hw, y, p[k][1] + dx * hw]); R.push([p[k][0] + dz * hw, y, p[k][1] - dx * hw]); }
+    for (let k = 0; k < n - 1; k++) waters.quad(L[k], R[k], R[k + 1], L[k + 1], col); } } }
 const waterMesh = waters.mesh(PLAIN, {}, false, { shininess: 120, specular: 0x9fb6cc }); waterMesh.receiveShadow = false; scene.add(waterMesh);
 
 /* ---------- Raster mit Besitzer (Kacheln können wieder entfernt werden) ---------- */
@@ -322,7 +327,7 @@ function buildChunk(C, key) {
   const floodP = [];
   function addLod2(b) {
     const fcode = +(b.f || '').slice(6), sacred = (b.f || '').startsWith('31001_30') && ((fcode >= 3041 && fcode <= 3048 && fcode !== 3044) || (fcode === 3040 && b.h >= 10)), church = sacred && fcode !== 3042 && fcode !== 3046 && fcode !== 3047, copper = church && rnd() < 0.4;
-    if (b.p.length && (REPLACE[city] || []).some((q) => { let cx = 0, cz = 0; for (let i = 0; i < b.p.length; i += 2) { cx += b.p[i]; cz += b.p[i + 1]; } return Math.hypot(cx / (b.p.length / 2) - q[0], cz / (b.p.length / 2) - q[1]) < q[2]; })) return;
+    if (b.p.length && RPL.some((q) => { let cx = 0, cz = 0; for (let i = 0; i < b.p.length; i += 2) { cx += b.p[i]; cz += b.p[i + 1]; } return Math.hypot(cx / (b.p.length / 2) - q[0], cz / (b.p.length / 2) - q[1]) < q[2]; })) return;
     if ((b.f || '').startsWith('51009') && b.p.length && LMSKIP.some((q) => Math.hypot(b.p[0] - q[0], b.p[1] - q[1]) < 14)) return;
     { const fp0 = pairs(b.p), tw = slimTower(fp0, b.h); if (tw) { tvTower(tw[0], tw[1], b.h); return; } }
     let fl = false; if (b.h >= 8 && b.p.length) { const fp1 = pairs(b.p), fc = +(b.f || '').slice(6), pub = (b.f || '').startsWith('31001_3'); if (sacred && b.h >= 10) fl = true; else for (const g of FLOODSIGHTS) { if (Math.abs(g.x - fp1[0][0]) > 150 || Math.abs(g.z - fp1[0][1]) > 150) continue; const d = footDist(fp1, g.x, g.z); if ((pub && d <= 15) || (d <= 4 && b.h >= 15)) { fl = true; break; } } }
@@ -530,6 +535,7 @@ const VEHICLES = {
   taxi: { name: 'Taxi', icon: '🚕', vmax: 40, acc: 12, brake: 27, steer: 0.57, wb: 2.7, cam: [7.2, 3.1], info: 'Hellelfenbein mit Dachschild' },
   bus: { name: 'Stadtbus', icon: '🚌', vmax: 24, acc: 5.5, brake: 15, steer: 0.42, wb: 6.4, cam: [15, 5.8], info: 'Lang, träge, gemütlich' },
   heli: { name: 'Hubschrauber', icon: '🚁', vmax: 60, fly: true, cam: [19, 6.5], info: 'Über die Stadt fliegen' },
+  kanu: { name: 'Ruderboot', icon: '🛶', vmax: 4, acc: 1, brake: 2, steer: 0.5, wb: 3, cam: [9, 4], info: 'Düsselfahrt', hidden: true },
   boat: { name: 'Ausflugsschiff', icon: '🚢', vmax: 10, acc: 1.5, brake: 3, steer: 0.2, wb: 20, cam: [32, 11], info: 'Schiffstour auf dem Rhein', hidden: true }
 };
 let vkind = VEHICLES[localStorage.getItem('eu-vehicle')] ? localStorage.getItem('eu-vehicle') : 'kombi', V = VEHICLES[vkind], rotor = null, tailRotor = null;
@@ -565,6 +571,16 @@ function buildVehicle(kind) {
     s.box(-0.9, 2.86, 6.0, 0.9, 3.0, 6.06, hex(0xffb000));   // Zielanzeige ohne Text
     for (const sx of [-1, 1]) { s.box(sx * 0.95 - 0.18, 0.62, 6.0, sx * 0.95 + 0.18, 0.8, 6.06, hex(0xfff6dc)); s.box(sx * 0.95 - 0.18, 0.62, -6.06, sx * 0.95 + 0.18, 0.8, -6.0, hex(0xb3121c)); }
     finish(s, g); addWheels(0.5, 1.08, [4.1, -3.4]);
+  } else if (kind === 'kanu') {
+    const s = new Soup(), g = new Soup(), wood = hex(0x8a5a32), dark = hex(0x5a3a20), red = hex(0xb0302a), cream = hex(0xeee4cc);
+    s.box(-0.7, -0.25, -1.9, 0.7, 0.35, 1.9, wood); s.box(-0.72, 0.2, -1.92, 0.72, 0.32, 1.92, red);
+    for (const zz of [1.9, -1.9]) { const t = Math.sign(zz); s.tri([-0.7, -0.25, zz], [0.7, -0.25, zz], [0, 0.35, zz + t * 0.9], wood); s.tri([-0.7, 0.35, zz], [0, 0.35, zz + t * 0.9], [0.7, 0.35, zz], wood); s.tri([-0.7, -0.25, zz], [0, 0.35, zz + t * 0.9], [-0.7, 0.35, zz], wood); s.tri([0.7, -0.25, zz], [0.7, 0.35, zz], [0, 0.35, zz + t * 0.9], wood); }
+    s.box(-0.62, 0.33, -1.5, 0.62, 0.37, 1.5, dark); for (const zz of [-0.9, 0.5]) s.box(-0.66, 0.37, zz - 0.15, 0.66, 0.45, zz + 0.15, cream);
+    s.box(-0.2, 0.45, -0.3, 0.2, 1.05, 0.05, hex(0x2c5e8a)); s.box(-0.13, 1.05, -0.25, 0.13, 1.3, 0.0, hex(0xe0b896));   // Ruderer
+    for (const sx of [-1, 1]) s.box(sx * 0.7, 0.42, -0.2, sx * 1.9, 0.46, -0.12, dark);   // Ruder
+    s.box(-0.03, 0.45, 1.55, 0.03, 1.1, 1.61, dark); g.box(-0.1, 1.1, 1.48, 0.1, 1.3, 1.68, hex(0xffe2a0));   // Laterne
+    finish(s, g);
+    const lt = new Soup(); lt.box(-0.11, 1.09, 1.47, 0.11, 1.31, 1.69, hex(0xffe2a0)); const lm = lt.mesh(PLAIN, { emissive: 0xffc27a }); lm.material.userData.glow = 1.6; carGroup.add(lm);
   } else if (kind === 'boat') {
     const s = new Soup(), g = new Soup(), white = hex(0xf2f2ee), blue = hex(0x1f3f73), dark = hex(0x2a2730), glass = hex(0x2a3d55), wood = hex(0x9a6b45);
     s.box(-4.2, -0.6, -19, 4.2, 1.4, 16, white); s.box(-4.25, -0.6, -19.05, 4.25, 0.2, 16.05, blue); s.quad([-4.2, 1.4, 16], [4.2, 1.4, 16], [0, 1.4, 22], [0, 1.4, 22], white); s.tri([-4.2, -0.6, 16], [0, -0.6, 22], [0, 1.4, 22], white); s.tri([4.2, -0.6, 16], [4.2, 1.4, 16], [0, 1.4, 22], white); s.tri([-4.2, -0.6, 16], [-4.2, 1.4, 16], [0, 1.4, 22], white); s.tri([4.2, -0.6, 16], [0, -0.6, 22], [0, 1.4, 22], white);
@@ -650,7 +666,7 @@ function drive(dt) {
   const up = keys.has('KeyW') || keys.has('ArrowUp') || stick.y < -0.35, down = keys.has('KeyS') || keys.has('ArrowDown') || stick.y > 0.35;
   const left = keys.has('KeyA') || keys.has('ArrowLeft') || stick.x < -0.25, right = keys.has('KeyD') || keys.has('ArrowRight') || stick.x > 0.25, hand = keys.has('Space');
   if (tours && tours.T.active && tours.step(dt, up || down || left || right)) return;
-  if (vkind === 'boat') { buildVehicle('kombi'); car.y = 0; }
+  if (vkind === 'boat' || vkind === 'kanu') { buildVehicle('kombi'); car.y = 0; }
   if (V.fly) return fly(dt, up, down, left, right);
   if (up) car.v += (car.v < 0 ? 22 : V.acc * (1 - Math.max(0, car.v) / V.vmax)) * dt; else if (down) car.v -= (car.v > 0 ? V.brake : 8) * dt; else car.v -= Math.sign(car.v) * Math.min(Math.abs(car.v), 4.2 * dt);
   if (hand) car.v -= Math.sign(car.v) * Math.min(Math.abs(car.v), 34 * dt);
@@ -716,7 +732,7 @@ function frame(now) {
 }
 let tours = null;
 const LM = createLandmarks({ THREE, scene, sights: SIGHTS, MATS, addSolid: (poly) => { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const q of poly) { x0 = Math.min(x0, q[0]); z0 = Math.min(z0, q[1]); x1 = Math.max(x1, q[0]); z1 = Math.max(z1, q[1]); } const bb = [x0, z0, x1, z1]; solidGrid.add(bb, { p: poly, bb, top: 999 }, { key: 'lm', keys: new Set(), group: null }); } });
-const navi = await createNavi({ THREE, scene, D, city, CHUNKED, car, view: () => ({ view, orbit }), places: PLACES, sights: SIGHTS, camera, onTour: (k) => (k === 'ship' ? tours.startShip() : tours.startHeli()) });
+const navi = await createNavi({ THREE, scene, D, city, CHUNKED, car, view: () => ({ view, orbit }), places: PLACES, sights: SIGHTS, camera, onTour: (k) => (k === 'ship' ? tours.startShip() : k === 'duessel' ? tours.startShip('duessel') : tours.startHeli()) });
 const toast = (t) => { const el = document.getElementById('navtoast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (el.hidden = true), 2600); };
 tours = createTours({ THREE, car, D, sights: SIGHTS, pickVehicle: (k) => { buildVehicle(k); document.documentElement.classList.toggle('flying', !!V.fly); }, toast });
 const dn = createDayNight({ THREE, scene, sun, hemi, sky: scene.userData.sky, MATS });

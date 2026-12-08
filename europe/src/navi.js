@@ -232,7 +232,7 @@ export async function createNavi({ THREE, scene, D, city, CHUNKED, car, view, pl
   function renderTiles(show) {
     tiles.hidden = !show || !sights.length; if (tiles.hidden) return;
     const arr = sights.map((g) => ({ g, d: Math.hypot(g.x - car.x, g.z - car.z) })).sort((a, b) => a.d - b.d);
-    tiles.innerHTML = '<div class="hdr">Sehenswürdigkeiten<span class="tourbtns">' + (onTour ? '<button data-t="heli">🚁 Rundflug</button><button data-t="ship">🚢 Schiffstour</button>' : '') + '</span></div><div class="row"></div>'; const row = tiles.lastChild; for (const b of tiles.querySelectorAll('[data-t]')) b.addEventListener('click', () => { closePanel(); onTour(b.dataset.t); });
+    tiles.innerHTML = '<div class="hdr">Sehenswürdigkeiten<span class="tourbtns">' + (onTour ? '<button data-t="heli">🚁 Rundflug</button><button data-t="ship">🚢 Schiffstour</button>' + ((D.streams || []).some((w) => /Düssel/.test(w.n)) ? '<button data-t="duessel">🛶 Düsselfahrt</button>' : '') : '') + '</span></div><div class="row"></div>'; const row = tiles.lastChild; for (const b of tiles.querySelectorAll('[data-t]')) b.addEventListener('click', () => { closePanel(); onTour(b.dataset.t); });
     for (const { g, d } of arr) { const b = document.createElement('button'); b.className = 'tile'; if (g.img) b.style.backgroundImage = 'linear-gradient(180deg,rgba(0,0,0,0) 35%,rgba(0,0,0,.85)),url("' + g.img.replace(/"/g, '%22') + '")'; b.innerHTML = '<i>' + esc(g.icon || '⭐') + '</i><b>' + esc(g.name) + '</b><em>' + fmtDist(d) + '</em>'; b.addEventListener('click', () => openSight(g)); row.append(b); }
   }
   // Infokarte zu einer Sehenswürdigkeit: großes Bild, Text, Hinfahren
@@ -269,7 +269,7 @@ export async function createNavi({ THREE, scene, D, city, CHUNKED, car, view, pl
   let toastT = null; function toast(t) { const el = $('navtoast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (el.hidden = true), 2600); }
 
   /* ---------- Kartengrundlage (einmal gezeichnet) ---------- */
-  const PX = 1 / 3, SIZE = Math.ceil(2 * (HALF + 200) * PX), base = document.createElement('canvas'); base.width = base.height = SIZE;
+  const PX = Math.min(1 / 3, 4096 / (2 * (HALF + 200))), SIZE = Math.ceil(2 * (HALF + 200) * PX), base = document.createElement('canvas'); base.width = base.height = SIZE;
   { const x = base.getContext('2d'), T = (v) => (v + HALF + 200) * PX;
     x.fillStyle = '#e9e4da'; x.fillRect(0, 0, SIZE, SIZE);
     const poly = (p, col) => { x.beginPath(); p.forEach((q, i) => (i ? x.lineTo(T(q[0]), T(q[1])) : x.moveTo(T(q[0]), T(q[1])))); x.closePath(); x.fillStyle = col; x.fill(); };

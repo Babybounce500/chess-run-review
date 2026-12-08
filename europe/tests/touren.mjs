@@ -41,6 +41,14 @@ try {
     await p.screenshot({ path: path.join(out, 't-3-schiff-umsehen.png') });
     await ev(() => window.__eu.tours.stop()); await w(400); ok('nach Tour wieder Auto', await ev(() => window.__eu.vehicle() !== 'boat'), await ev(() => window.__eu.vehicle()));
   }
+  if (/^duesseldorf/.test(process.env.CITY || 'duesseldorf')) {
+    await ev(() => window.__eu.tours.startShip('duessel')); await w(1500);
+    ok('Düsselfahrt läuft im Ruderboot', await ev(() => window.__eu.tours.T.active === 'ship' && window.__eu.tours.T.mode === 'duessel' && window.__eu.vehicle() === 'kanu'), await ev(() => window.__eu.vehicle()));
+    const d0 = await ev(() => [window.__eu.car.x, window.__eu.car.z]); await w(5000);
+    ok('Boot fährt auf der Düssel', await ev((a) => Math.hypot(window.__eu.car.x - a[0], window.__eu.car.z - a[1]) > 6, d0));
+    await ev(() => window.__eu.dn.set(14, false)); await w(800); await p.screenshot({ path: path.join(out, 't-4-duessel.png') });
+    await ev(() => window.__eu.tours.stop()); await w(400);
+  }
   ok('keine Konsolenfehler', errors.length === 0, errors.slice(0, 3));
 } finally { await browser.close(); server.close(); }
 console.log(`\n${pass} bestanden, ${fail} fehlgeschlagen`); process.exit(fail ? 1 : 0);

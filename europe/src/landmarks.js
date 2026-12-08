@@ -1,7 +1,10 @@
 // Detailmodelle einzelner Sehenswürdigkeiten nach Originalfotos (Wikimedia Commons), aus einfachen Grundkörpern gebaut.
 // Jan-Wellem-Reiterdenkmal (Marktplatz) und Radschlägerbrunnen (Burgplatz). Nachts angestrahlt über userData.glow (daynight.js).
+// Lagen der Detailmodelle als Versatz zur jeweiligen Sehenswürdigkeit (in Metern, UTM) – gilt für jede Karte, egal welcher Nullpunkt
+const OFF = { jw: [-0.2, -4.4], schloss: [-40.1, -100.8], rathaus: [-6.2, -2.1] };
+const at = (sights, re, off) => { const g = sights.find((q) => re.test(q.name)); return g ? [g.x + off[0], g.z + off[1]] : null; };
 // LoD2-Bauwerke, die durch ein Detailmodell ersetzt werden: [x, z, Radius um den Grundriss-Mittelpunkt]
-export const REPLACE = { duesseldorf: [[-544.7, -283.0, 3]] };
+export function replaceList(sights) { const p = at(sights, /Burgplatz & Schlossturm/, OFF.schloss); return p ? [[p[0], p[1], 3]] : []; }
 export function createLandmarks({ THREE, scene, sights, MATS, addSolid }) {
   const built = [];
   const M = (key, Kind, o, glow, emissive) => { let m = MATS.get(key); if (!m) { m = new Kind({ ...o, ...(emissive ? { emissive } : {}) }); if (glow) m.userData.glow = glow; MATS.set(key, m); } return m; };
@@ -236,10 +239,10 @@ export function createLandmarks({ THREE, scene, sights, MATS, addSolid }) {
   const find = (re) => sights.find((g) => re.test(g.name));
   const jw = find(/Jan-Wellem/), rh = find(/Rathaus/);
   // genaue Lage aus dem LoD2-Bauwerk des Denkmals (Sockel + Figur), Pferd blickt nach Osten parallel zur Rathausfront
-  if (jw) { const sn = Math.hypot(jw.x + 484.7, jw.z + 110) < 15 ? [-484.7, -110, 0] : [jw.x, jw.z, rh ? Math.atan2(-(jw.z - rh.z), jw.x - rh.x) : 0]; built.push(['Jan-Wellem-Reiterdenkmal', janWellem(sn[0], sn[1], sn[2])]); }
+  if (jw) { const sn = [jw.x + OFF.jw[0], jw.z + OFF.jw[1], 0]; built.push(['Jan-Wellem-Reiterdenkmal', janWellem(sn[0], sn[1], sn[2])]); }
   const rb = find(/Radschläger/); if (rb) built.push(['Radschlägerbrunnen', radschlaeger(rb.x, rb.z, 0)]);
-  const bp = find(/Schlossturm/); if (bp && Math.hypot(bp.x + 544.7, bp.z + 283) < 200) built.push(['Schlossturm', schlossturm(-544.7, -283.0)]);
-  if (rh && Math.hypot(rh.x + 491.7, rh.z + 137.6) < 100) built.push(['Rathausturm', rathausTurm(-491.7, -137.4, 0.15)]);
+  const bp = at(sights, /Burgplatz & Schlossturm/, OFF.schloss); if (bp) built.push(['Schlossturm', schlossturm(bp[0], bp[1])]);
+  const rt = at(sights, /Marktplatz & Rathaus/, OFF.rathaus); if (rt) built.push(['Rathausturm', rathausTurm(rt[0], rt[1], 0.15)]);
   const tb = find(/Tritonenbrunnen/); if (tb) built.push(['Tritonenbrunnen', triton(tb.x, tb.z, 0)]);
   return { built, update };
 }

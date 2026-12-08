@@ -128,5 +128,107 @@
   "page": "https://commons.wikimedia.org/wiki/File:K%C3%B6ln-Altstadt-S%C3%BCd_Rheingasse_8_Overstolzenhaus_Denkmal_124.jpg",
   "lat": 50.93421,
   "lon": 6.960501
+ },
+ "Jan-Wellem-Reiterdenkmal": {
+  "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cd/Jan-Wellem-Reiterstandbild_auf_dem_Marktplatz_in_Duesseldorf-Altstadt%2C_von_Suedosten.jpg/960px-Jan-Wellem-Reiterstandbild_auf_dem_Marktplatz_in_Duesseldorf-Altstadt%2C_von_Suedosten.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Jan-Wellem-Reiterstandbild_auf_dem_Marktplatz_in_Duesseldorf-Altstadt%2C_von_Suedosten.jpg",
+  "lat": 51.225817,
+  "lon": 6.772021
+ },
+ "Radschlägerbrunnen": {
+  "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6e/D%C3%BCsseldorf_-_Radschl%C3%A4gerbrunnen_04.jpg/960px-D%C3%BCsseldorf_-_Radschl%C3%A4gerbrunnen_04.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:D%C3%BCsseldorf_-_Radschl%C3%A4gerbrunnen_04.jpg",
+  "lat": 51.22692306,
+  "lon": 6.77137611
+ },
+ "Tritonenbrunnen (Düsseldorf)": {
+  "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6f/Tritonenbrunnen_am_Stadtgraben_und_Kaufhof_an_der_K%C3%B6nigsallee_D%C3%BCsseldorf.jpg/960px-Tritonenbrunnen_am_Stadtgraben_und_Kaufhof_an_der_K%C3%B6nigsallee_D%C3%BCsseldorf.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Tritonenbrunnen_am_Stadtgraben_und_Kaufhof_an_der_K%C3%B6nigsallee_D%C3%BCsseldorf.jpg",
+  "lat": 51.225331,
+  "lon": 6.778932
+ },
+ "Unterbacher See": {
+  "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ce/D%C3%BCsseldorf-Unterbach_Unterbacher_See.jpg/960px-D%C3%BCsseldorf-Unterbach_Unterbacher_See.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:D%C3%BCsseldorf-Unterbach_Unterbacher_See.jpg",
+  "lat": 51.19472222,
+  "lon": 6.89166667
+ },
+ "Botanischer Garten Düsseldorf": {
+  "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d7/Kuppelgew%C3%A4chshaus_aus_S%C3%BCden%2C_Botanischer_Garten_%28D%C3%BCsseldorf%29.jpg/960px-Kuppelgew%C3%A4chshaus_aus_S%C3%BCden%2C_Botanischer_Garten_%28D%C3%BCsseldorf%29.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Kuppelgew%C3%A4chshaus_aus_S%C3%BCden%2C_Botanischer_Garten_(D%C3%BCsseldorf).jpg",
+  "lat": 51.18694444,
+  "lon": 6.8025
+ },
+ "Schloss Mickeln": {
+  "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9c/Schloss_Mickeln%2C_D%C3%BCsseldorf.jpg/960px-Schloss_Mickeln%2C_D%C3%BCsseldorf.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Schloss_Mickeln%2C_D%C3%BCsseldorf.jpg",
+  "lat": 51.16611111,
+  "lon": 6.80708333
+ },
+ "Schloss Garath": {
+  "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b3/D%C3%BCsseldorf_-_Schloss_Garath_02_ies.jpg/960px-D%C3%BCsseldorf_-_Schloss_Garath_02_ies.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:D%C3%BCsseldorf_-_Schloss_Garath_02_ies.jpg",
+  "lat": 51.13986111,
+  "lon": 6.90888889
+ },
+ "Schloss Eller": {
+  "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/09/2010-03-06_Schloss_Eller.jpg/960px-2010-03-06_Schloss_Eller.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:2010-03-06_Schloss_Eller.jpg",
+  "lat": 51.19527778,
+  "lon": 6.84944444
+ },
+ "Haus Bürgel": {
+  "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b4/Haus_B%C3%BCrgel_%28Monheim_am_Rhein%29_%284%29.jpg/960px-Haus_B%C3%BCrgel_%28Monheim_am_Rhein%29_%284%29.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Haus_B%C3%BCrgel_(Monheim_am_Rhein)_(4).jpg",
+  "lat": 51.12972222,
+  "lon": 6.87333333
+ },
+ "Elbsee (Düsseldorf)": {
+  "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5d/D%C3%BCsseldorf-Unterbach_Elbsee.jpg/960px-D%C3%BCsseldorf-Unterbach_Elbsee.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:D%C3%BCsseldorf-Unterbach_Elbsee.jpg",
+  "lat": 51.18362,
+  "lon": 6.90516
+ },
+ "St. Nikolaus (Düsseldorf)": {
+  "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/be/Himmelgeist_St._Nikolaus.JPG/960px-Himmelgeist_St._Nikolaus.JPG?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Himmelgeist_St._Nikolaus.JPG",
+  "lat": 51.16616667,
+  "lon": 6.80394444
+ },
+ "Dankeskirche (Benrath)": {
+  "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/77/Dankeskirche_Benrath.JPG/960px-Dankeskirche_Benrath.JPG?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Dankeskirche_Benrath.JPG",
+  "lat": 51.165594,
+  "lon": 6.870033
+ },
+ "Herz-Jesu-Kirche (Düsseldorf-Urdenbach)": {
+  "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d4/Herz-Jesu-Kirche_Urdenbach_3.jpg/960px-Herz-Jesu-Kirche_Urdenbach_3.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Herz-Jesu-Kirche_Urdenbach_3.jpg",
+  "lat": 51.149813,
+  "lon": 6.868528
+ },
+ "Urdenbacher Altrhein": {
+  "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/47/Naturschutzgebiet_Urdenbacher_Altrhein%2C_D%C3%BCsseldorf.JPG/960px-Naturschutzgebiet_Urdenbacher_Altrhein%2C_D%C3%BCsseldorf.JPG?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Naturschutzgebiet_Urdenbacher_Altrhein%2C_D%C3%BCsseldorf.JPG",
+  "lat": 51.1527,
+  "lon": 6.86
+ },
+ "Naturschutzgebiet Schlosspark Benrath": {
+  "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b9/Schloss_Benrath_Trompetenweiher_%28D%C3%BCsseldorf%29_%282%29.jpg/960px-Schloss_Benrath_Trompetenweiher_%28D%C3%BCsseldorf%29_%282%29.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Schloss_Benrath_Trompetenweiher_(D%C3%BCsseldorf)_(2).jpg",
+  "lat": 51.1575293,
+  "lon": 6.8654225
+ },
+ "Dorfkirche Urdenbach": {
+  "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/59/Urdenbacher_Dorfkirche_in_Duesseldorf-Urdenbach%2C_von_Nordwesten.jpg/960px-Urdenbacher_Dorfkirche_in_Duesseldorf-Urdenbach%2C_von_Nordwesten.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Urdenbacher_Dorfkirche_in_Duesseldorf-Urdenbach%2C_von_Nordwesten.jpg",
+  "lat": 51.147888888888886,
+  "lon": 6.867194444444445
+ },
+ "Rathaus Benrath": {
+  "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/16/Rathaus_Benrath_V-19.jpg/960px-Rathaus_Benrath_V-19.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Rathaus_Benrath_V-19.jpg",
+  "lat": 51.1639579,
+  "lon": 6.8648862
  }
 }
