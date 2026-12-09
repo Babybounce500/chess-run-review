@@ -16,7 +16,13 @@ const w = (ms) => new Promise((r) => setTimeout(r, ms));
 const T = JSON.parse(fs.readFileSync(path.join(root, 'data/duesseldorf/altstadt-tour.json'), 'utf8'));
 try {
   // Daten: Stationen, beide Sprachen, Bilder mit Nachweis
-  ok('Tourdaten: ' + T.stations.length + ' Stationen mit DE/EN, Bild und Nachweis', T.stations.length >= 8 && T.stations.every((s) => s.title.de && s.title.en && s.text.de && s.text.en && /^https:\/\/upload\.wikimedia\.org\//.test(s.img) && s.credit && Number.isFinite(s.x)), T.stations.filter((s) => !(s.img && s.credit)).map((s) => s.id));
+  ok('Tourdaten: ' + T.stations.length + ' Stationen mit DE/EN, Bild und Nachweis', T.stations.length >= 14 && T.stations.filter((s) => s.img && s.credit).length >= 8 && T.stations.every((s) => s.title.de && s.title.en && s.text.de && s.text.en && (!s.img || (/^https:\/\/upload\.wikimedia\.org\//.test(s.img) && s.credit)) && Number.isFinite(s.x)), T.stations.filter((s) => !(s.img && s.credit)).map((s) => s.id));
+  { const ids = T.stations.map((s) => s.id), ix = (id) => ids.indexOf(id), S = (id) => T.stations[ix(id)];
+    ok('Reihenfolge Ende: Mutter Ey -> St. Andreas -> Neanderkirche -> Brauhaus', ix('mutter-ey-kunsthalle') > 0 && ix('st-andreas') === ix('mutter-ey-kunsthalle') + 1 && ix('neanderkirche') === ix('st-andreas') + 1 && ix('brauhaus-biergarten') === ids.length - 1, ids);
+    ok('Carsch-Haus: Standpunkt auf der geraden Straße Richtung Flinger Straße (nicht links)', S('carsch-haus').x < -220 && Math.abs(S('carsch-haus').z - -62) < 6, [S('carsch-haus').x, S('carsch-haus').z]);
+    ok('Haus des Karnevals: Standpunkt in der Gasse östlich des Hauses', Math.abs(S('haus-des-karnevals').x - -533) < 4 && Math.abs(S('haus-des-karnevals').z - -64) < 6);
+    ok('Burgplatz-Station und Gäste-Gespräche vorhanden', ix('burgplatz-schlossturm') > 0 && T.stations.every((s, i) => i === 0 || (s.talk && s.talk.length)), T.stations.filter((s, i) => i && !(s.talk && s.talk.length)).map((s) => s.id));
+    ok('Fußweg ohne Hausdurchquerung', !T.cuts || T.cuts.length === 0, T.cuts); }
   for (const [mode, vp] of [['desktop', { width: 1280, height: 720 }], ['handy', { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }]]) {
     const p = await browser.newPage(), errors = [];
     p.on('pageerror', (e) => errors.push(String(e).slice(0, 200))); p.on('console', (m) => { if (m.type() === 'error' && !/wikimedia|net::|favicon/.test(m.text())) errors.push(m.text().slice(0, 200)); });
@@ -27,6 +33,7 @@ try {
     const s0 = await p.evaluate(() => ({ step: document.getElementById('tourstep').textContent, name: document.getElementById('tourname').textContent, desc: document.getElementById('tourdesc').textContent, img: (document.querySelector('#tourimg img') || {}).src, credit: document.getElementById('tourcredit').textContent, line: !!window.__eu.tours.W.line, car: document.querySelector('#gl') && true }));
     ok(mode + ': Direktlink startet die Tour, Station 1 mit Text und Bild', /Station 1/.test(s0.step) && s0.desc.length > 100 && /wikimedia/.test(s0.img || '') && /📷/.test(s0.credit), s0);
     ok(mode + ': Weg als Linie am Boden', s0.line);
+    { const names = await p.evaluate(() => window.__eu.altstadt().map((b) => b[0])); for (const n of ['Torbauten', 'Radschlägerbrunnen', 'Stadterhebungsmonument', 'Schwanenbrunnen', 'Gießerjunge', 'Carsch-Haus', 'Pegeluhr', 'Haus des Karnevals', 'Biergarten']) ok(mode + ': Modell ' + n, names.includes(n), names); }
     await p.screenshot({ path: path.join(out, mode + '-1-start.png') });
     // Sprache umschalten
     await p.click('#tourlang'); await w(300);
@@ -39,6 +46,8 @@ try {
     const a1 = await p.evaluate(() => ({ p: [window.__eu.car.x, window.__eu.car.z], v: window.__eu.car.v, fig: window.__eu.tours.W.fig.group.visible }));
     ok(mode + ': Daniel läuft los', Math.hypot(a1.p[0] - a0[0], a1.p[1] - a0[1]) > 5 && a1.fig, { a0, a1 });
     await p.screenshot({ path: path.join(out, mode + '-2-laufen.png') });
+    { await w(2500); const sw = await p.evaluate(async () => { const G = window.__eu.tours.G, out = G.figs.map(() => []); for (let i = 0; i < 14; i++) { G.figs.forEach((g, j) => out[j].push(g.fig.rig.legs[0].a.rotation.x)); await new Promise((r) => setTimeout(r, 120)); } return out.map((a) => Math.max(...a) - Math.min(...a)); });
+      ok(mode + ': Reisegruppe macht Schritte (Beinschwung)', sw.length >= 4 && sw.every((d) => d > 0.25), sw); }
     // Alle Stationen durchgehen
     const seen = [0];
     for (let i = 0; i < T.stations.length * 2 + 4; i++) {

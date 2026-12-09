@@ -4,12 +4,12 @@
   "en": "Old Town on Foot: A Walk Along the Longest Bar in the World"
  },
  "intro": {
-  "de": "Zwölf Stationen, rund 1,8 Kilometer, gut eine Stunde zu Fuß: Diese Tour führt dich vom Heinrich-Heine-Platz durch die Gassen der Altstadt, ans Rheinufer, zur schiefen Kirchturmspitze und bis zur Kunstakademie. An jeder Station gibt es eine Geschichte, eine Zahl zum Angeben und das echte Foto der Sehenswürdigkeit. Folge der Markierung – und denk dran: Hier sagt man Helau.",
-  "en": "Twelve stops, about 1.8 kilometres, a little over an hour on foot: this tour takes you from Heinrich-Heine-Platz through the Old Town lanes, down to the Rhine, past a twisted church spire and up to the Art Academy. Every stop has a story, a fact to show off with and a real photo of the sight. Follow the marker – and remember: around here, you shout Helau."
+  "de": "Sechzehn Stationen, rund 3 Kilometer, gut eine Stunde zu Fuß: Diese Tour führt dich vom Heinrich-Heine-Platz durch die Gassen der Altstadt, ans Rheinufer, zur schiefen Kirchturmspitze und über Kunstakademie und Neanderkirche bis in den Biergarten. An jeder Station gibt es eine Geschichte, eine Zahl zum Angeben und das echte Foto der Sehenswürdigkeit. Folge der Markierung – und denk dran: Hier sagt man Helau.",
+  "en": "Sixteen stops, about 3 kilometres, a little over an hour on foot: this tour takes you from Heinrich-Heine-Platz through the Old Town lanes, down to the Rhine, past a twisted church spire and past the Art Academy and the Neander Church to a beer garden. Every stop has a story, a fact to show off with and a real photo of the sight. Follow the marker – and remember: around here, you shout Helau."
  },
  "outro": {
-  "de": "Tour geschafft! Du kennst jetzt den Schneider, der seiner eigenen Beerdigung zusah, das Kaufhaus, das 23 Meter umzog, und den Turm, der schief bleiben durfte. Die Route bleibt auf der Karte – lauf sie jederzeit noch einmal nach. Helau!",
-  "en": "Tour complete! You now know the tailor who watched his own funeral, the department store that moved 23 metres and the spire that was allowed to stay crooked. The route stays on the map – walk it again any time. Helau!"
+  "de": "Tour geschafft – und ein Altbier hast du dir auch verdient! Du kennst jetzt den Schneider, der seiner eigenen Beerdigung zusah, das Kaufhaus, das 23 Meter umzog, die Radschläger vom Burgplatz und den Turm, der schief bleiben durfte. Die Route bleibt auf der Karte – lauf sie jederzeit noch einmal nach. Prost und Helau!",
+  "en": "Tour complete – and you’ve earned an Altbier too! You now know the tailor who watched his own funeral, the department store that moved 23 metres, the cartwheelers of Burgplatz and the spire that was allowed to stay crooked. The route stays on the map – walk it again any time. Cheers and Helau!"
  },
  "stations": [
   {
@@ -71,6 +71,10 @@
      "de": "Genau, Heinrich-Heine-Allee. Seit 2016 fährt da unten die Wehrhahn-Linie – jede Station hat ein Künstler mitgestaltet.",
      "en": "Yep, Heinrich-Heine-Allee. Since 2016 the Wehrhahn line runs down there – every station was co-designed by an artist."
     }
+   ],
+   "standXZ": [
+    -232,
+    -60.5
    ]
   },
   {
@@ -248,17 +252,17 @@
    ]
   },
   {
-   "id": "hoppeditz-rathaus",
+   "id": "haus-des-karnevals",
    "sight": "Marktplatz & Rathaus",
-   "lat": 51.22598,
-   "lon": 6.7714,
+   "lat": 51.225517,
+   "lon": 6.771172,
    "title": {
-    "de": "Der Hoppeditz und die fünfte Jahreszeit",
-    "en": "The Hoppeditz and the Fifth Season"
+    "de": "Haus des Karnevals: Hier wohnt der Hoppeditz",
+    "en": "House of Carnival: Where the Hoppeditz Lives"
    },
    "text": {
-    "de": "Hier beginnt jedes Jahr die fünfte Jahreszeit: am 11. November um 11:11 Uhr. Dann erwacht der Hoppeditz, der Düsseldorfer Karnevalsnarr – und zwar aus einem riesigen Senftopf vor dem Rathaus. Er hält eine spöttische Rede, und der Oberbürgermeister kontert vom Balkon. An Altweiber stürmen die Frauen das Rathaus, und wer Krawatte trägt, verliert sie per Schere. Am Aschermittwoch ist alles vorbei: Der Hoppeditz wird in Trauerkleidung verabschiedet, als Puppe verbrannt und symbolisch begraben – und mit ihm alle Sünden der Session. Praktisch, oder?",
-    "en": "Every year, the fifth season starts right here: on 11 November at 11:11 am. That's when the Hoppeditz, Düsseldorf's carnival jester, wakes up – climbing out of a giant mustard pot in front of the town hall. He gives a mocking speech, and the mayor fires back from the balcony. On Women's Carnival Day the women storm the town hall, and any man wearing a tie loses it to a pair of scissors. On Ash Wednesday it's all over: mourners in black see the Hoppeditz off, the puppet is burned and symbolically buried – along with every sin of the season. Handy, isn't it?"
+    "de": "Dieses bunte Haus mit dem Jecken-Graffiti an der Seitenwand ist das Haus des Karnevals – die Zentrale der Düsseldorfer Jecken, gleich neben dem Rathaus. Hier beginnt jedes Jahr die fünfte Jahreszeit: am 11. November um 11:11 Uhr. Dann erwacht der Hoppeditz, der Düsseldorfer Karnevalsnarr – und zwar aus einem riesigen Senftopf vor dem Rathaus. Er hält eine spöttische Rede, und der Oberbürgermeister kontert vom Balkon. An Altweiber stürmen die Frauen das Rathaus, und wer Krawatte trägt, verliert sie per Schere. Am Aschermittwoch ist alles vorbei: Der Hoppeditz wird in Trauerkleidung verabschiedet, als Puppe verbrannt und symbolisch begraben – und mit ihm alle Sünden der Session. Praktisch, oder?",
+    "en": "This colourful house with the jester graffiti on its side wall is the House of Carnival – headquarters of Düsseldorf’s carnival crowd, right beside the town hall. Every year, the fifth season starts right here: on 11 November at 11:11 am. That's when the Hoppeditz, Düsseldorf's carnival jester, wakes up – climbing out of a giant mustard pot in front of the town hall. He gives a mocking speech, and the mayor fires back from the balcony. On Women's Carnival Day the women storm the town hall, and any man wearing a tie loses it to a pair of scissors. On Ash Wednesday it's all over: mourners in black see the Hoppeditz off, the puppet is burned and symbolically buried – along with every sin of the season. Handy, isn't it?"
    },
    "fact": {
     "de": "Der Name wird oft als „hüpfendes Kind“ gedeutet – von platt „hoppe“ (hüpfen) und „Ditz“ (Knirps).",
@@ -266,13 +270,9 @@
    },
    "img": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/67/Karneval_in_D%C3%BCsseldorf%2C_Hoppeditz_Erwachen%2C_11.11.2018_%282%29.jpg/1280px-Karneval_in_D%C3%BCsseldorf%2C_Hoppeditz_Erwachen%2C_11.11.2018_%282%29.jpg",
    "credit": "Kürschner, Public domain, https://commons.wikimedia.org/wiki/File:Karneval_in_D%C3%BCsseldorf,_Hoppeditz_Erwachen,_11.11.2018_(2).jpg",
-   "sources": [
-    "https://de.wikipedia.org/wiki/Hoppeditz",
-    "https://www.duesseldorf.de/medienportal/pressedienst-einzelansicht/pld/medientermin-111126-hoppeditz-erwachen-in-duesseldorf"
-   ],
    "standXZ": [
-    -510,
-    -120
+    -533,
+    -64
    ],
    "talk": [
     {
@@ -282,9 +282,13 @@
     },
     {
      "who": "daniel",
-     "de": "Mag sein. Aber unser Senf ist schärfer.",
-     "en": "Maybe. But our mustard is hotter."
+     "de": "Mag sein. Aber unser Senf ist schärfer. Und schau: das Jecken-Graffiti an der Hauswand!",
+     "en": "Maybe. But our mustard is hotter. And look: the jester graffiti on the wall!"
     }
+   ],
+   "focusXZ": [
+    -541,
+    -70
    ]
   },
   {
@@ -359,6 +363,45 @@
    ]
   },
   {
+   "id": "burgplatz-schlossturm",
+   "sight": "Burgplatz & Schlossturm",
+   "lat": 51.226539,
+   "lon": 6.771965,
+   "focusXZ": [
+    -478,
+    -190
+   ],
+   "title": {
+    "de": "Burgplatz: Radschläger und die Stadterhebung",
+    "en": "Burgplatz: Cartwheelers and the Founding of the City"
+   },
+   "text": {
+    "de": "Auf dem Burgplatz stand einst das Schloss der Herzöge – übrig ist der Schlossturm. Hier siehst du gleich zwei Denkmäler. Der Radschlägerbrunnen von 1954 zeigt Düsseldorfs Wahrzeichen: Kinder, die vor Freude Rad schlagen. Der Legende nach schlugen die Jungen nach der Schlacht von Worringen am 5. Juni 1288 Rad, weil der Graf von Berg gewonnen hatte – und am 14. August 1288 bekam das Dorf an der Düssel Stadtrechte. Genau das feiert das Stadterhebungsmonument mit Szenen der Schlacht und der Urkunde. Seitdem schlagen Düsseldorfer Kinder bei jeder Gelegenheit Rad.",
+    "en": "The dukes’ castle once stood on Burgplatz – only the Castle Tower is left. Here you get two monuments at once. The Radschläger fountain of 1954 shows Düsseldorf’s emblem: children turning cartwheels for joy. Legend says the boys cartwheeled after the Battle of Worringen on 5 June 1288, because the Count of Berg had won – and on 14 August 1288 the village on the Düssel received its city rights. That is what the City Elevation Monument celebrates, with scenes of the battle and the charter. Ever since, Düsseldorf kids cartwheel at every opportunity."
+   },
+   "fact": {
+    "de": "Die Stadterhebungsurkunde stammt vom 14. August 1288 – deshalb feiert Düsseldorf seinen Geburtstag im August.",
+    "en": "The city charter dates from 14 August 1288 – which is why Düsseldorf celebrates its birthday in August."
+   },
+   "talk": [
+    {
+     "who": "mia",
+     "de": "Warum machen die Kinder da Rad?",
+     "en": "Why are those kids doing cartwheels?"
+    },
+    {
+     "who": "daniel",
+     "de": "Das ist das Wahrzeichen der Stadt. Nach der Schlacht von Worringen 1288 sollen die Jungs vor Freude Rad geschlagen haben.",
+     "en": "That’s the city’s emblem. After the Battle of Worringen in 1288 the boys supposedly cartwheeled for joy."
+    },
+    {
+     "who": "juergen",
+     "de": "Rad schlagen kann ich auch. In Köln heißt das Karneval.",
+     "en": "I can cartwheel too. In Cologne we call that carnival."
+    }
+   ]
+  },
+  {
    "id": "st-lambertus",
    "sight": "St. Lambertus",
    "lat": 51.228056,
@@ -381,16 +424,6 @@
     "https://de.wikipedia.org/wiki/St._Lambertus_(D%C3%BCsseldorf)",
     "https://structurae.net/de/bauwerke/basilika-sankt-lambertus",
     "https://www.duesseldorf-tourismus.de/en/poi/detail/st.-lambertus-basilika-catholic-church-6f4e0ccf4d"
-   ],
-   "via": [
-    [
-     -616,
-     -130
-    ],
-    [
-     -600,
-     -185
-    ]
    ],
    "talk": [
     {
@@ -517,46 +550,22 @@
    ]
   },
   {
-   "id": "finale-heinrich-heine-allee",
+   "id": "mutter-ey-kunsthalle",
    "sight": null,
-   "lat": 51.22563,
-   "lon": 6.77628,
+   "lat": 51.228449,
+   "lon": 6.775029,
    "title": {
-    "de": "Abpfiff: Endstation Heinrich-Heine-Allee",
-    "en": "Final Whistle: Heinrich-Heine-Allee Station"
+    "de": "Mutter Ey und die Kunsthalle",
+    "en": "Mother Ey and the Kunsthalle"
    },
    "text": {
-    "de": "Endstation! Unter uns liegt der U-Bahnhof Heinrich-Heine-Allee – genau der Bahnhof, für den das Kaufhaus vom Anfang der Tour 23 Meter weichen musste. Damit schließt sich der Kreis. Du hast die längste Theke der Welt überstanden, kein einziges Mal „Alaaf“ gesagt und weißt jetzt, dass man Kunst besser nicht schrubbt. Die ganze Route kannst du auf der Karte jederzeit noch einmal ablaufen – vielleicht beim nächsten Mal mit einem Altbier in Gedanken. Danke fürs Mitlaufen, Helau und bis bald!",
-    "en": "Last stop! Beneath our feet is Heinrich-Heine-Allee underground station – the very station the department store from the start of the tour had to move 23 metres for. The circle is complete. You've survived the longest bar in the world, never once said “Alaaf”, and you now know never to scrub a work of art. You can walk the whole route again on the map any time – maybe next time with an Altbier in mind. Thanks for walking with me, Helau, and see you soon!"
+    "de": "Auf dem Mutter-Ey-Platz sitzt sie in Bronze: Johanna Ey, die „Mutter der jungen Kunst“. In den 1920ern führte sie nahe der Kunstakademie ein kleines Café und kaufte Bilder von Studierenden, die kein Geld hatten – später wurde daraus eine Galerie. Otto Dix hat sie 1924 gemalt. Gleich nebenan zeigt die Kunsthalle am Grabbeplatz zeitgenössische Kunst. Bei so viel Kunst auf engem Raum ist es kein Wunder, dass Düsseldorf sich Kunststadt nennt.",
+    "en": "On Mutter-Ey-Platz she sits in bronze: Johanna Ey, the “mother of young art”. In the 1920s she ran a small café near the Art Academy and bought paintings from students who had no money – later it became a gallery. Otto Dix painted her in 1924. Right next door the Kunsthalle on Grabbeplatz shows contemporary art. With so much art in so little space, it’s no wonder Düsseldorf calls itself an art city."
    },
    "fact": {
-    "de": "Die tiefste Ebene des Bahnhofs ging erst 2016 in Betrieb – mit einer eigens komponierten Klanginstallation.",
-    "en": "The station's deepest level only opened in 2016 – complete with a specially composed sound installation."
+    "de": "Otto Dix malte „Bildnis der Kunsthändlerin Johanna Ey“ im Jahr 1924.",
+    "en": "Otto Dix painted “Portrait of the Art Dealer Johanna Ey” in 1924."
    },
-   "img": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c8/Heinrich-heine-allee-wehrhahnlinie-1.jpg/1280px-Heinrich-heine-allee-wehrhahnlinie-1.jpg",
-   "credit": "Mosellaender, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Heinrich-heine-allee-wehrhahnlinie-1.jpg",
-   "sources": [
-    "https://de.wikipedia.org/wiki/U-Bahnhof_Heinrich-Heine-Allee",
-    "https://de.wikipedia.org/wiki/Carschhaus"
-   ],
-   "via": [
-    [
-     51.228449,
-     6.775029
-    ],
-    [
-     51.2270353,
-     6.7744861
-    ],
-    [
-     51.22665,
-     6.77445
-    ],
-    [
-     51.22622,
-     6.7746
-    ]
-   ],
    "talk": [
     {
      "who": "mia",
@@ -569,14 +578,84 @@
      "en": "Mother Ey – Johanna Ey. First she sold coffee and rolls to art students, then their paintings. Otto Dix painted her."
     },
     {
+     "who": "kenji",
+     "de": "Und das Gebäude daneben?",
+     "en": "And the building next to it?"
+    },
+    {
+     "who": "daniel",
+     "de": "Die Kunsthalle – moderne Kunst, wechselnde Ausstellungen.",
+     "en": "The Kunsthalle – modern art, changing exhibitions."
+    }
+   ]
+  },
+  {
+   "id": "st-andreas",
+   "sight": "St. Andreas",
+   "lat": 51.227373,
+   "lon": 6.775133,
+   "focusXZ": [
+    -260,
+    -279
+   ],
+   "title": {
+    "de": "St. Andreas: Die Hofkirche der Herzöge",
+    "en": "St. Andreas: The Court Church of the Dukes"
+   },
+   "text": {
+    "de": "Die Andreaskirche war die Hofkirche der Herzöge von Pfalz-Neuburg und wurde im frühen 18. Jahrhundert als Jesuitenkirche gebaut. Drinnen liegen Herzöge begraben, darunter Jan Wellem. Draußen wirkt sie unauffällig, doch drinnen ist sie so barock, dass es fast zu viel ist. Direkt hinter der Kirche beginnt die kleine Gasse, die uns gleich zur Neanderkirche führt.",
+    "en": "St. Andreas was the court church of the Palatinate-Neuburg dukes and was built in the early 18th century as a Jesuit church. Dukes are buried inside, among them Jan Wellem. From outside it looks modest, but inside it is so baroque it’s almost too much. Just behind the church starts the little lane that takes us to the Neander Church."
+   },
+   "fact": {
+    "de": "Hier ist Jan Wellem begraben – derselbe, der auf dem Marktplatz als Reiterdenkmal sitzt.",
+    "en": "Jan Wellem is buried here – the same man who sits on his horse on the market square."
+   },
+   "talk": [
+    {
+     "who": "ingrid",
+     "de": "Das ist eine Kirche? Von außen wirkt sie so schlicht.",
+     "en": "That’s a church? It looks so plain from outside."
+    },
+    {
+     "who": "daniel",
+     "de": "Warte, bis du drinnen warst. Barock bis zur Decke – und Jan Wellem liegt hier begraben.",
+     "en": "Wait till you’ve been inside. Baroque to the ceiling – and Jan Wellem is buried here."
+    }
+   ]
+  },
+  {
+   "id": "neanderkirche",
+   "sight": null,
+   "lat": 51.226721,
+   "lon": 6.774458,
+   "via": [
+    [
+     51.2270353,
+     6.7744861
+    ]
+   ],
+   "title": {
+    "de": "Neanderkirche: Die Kirche im Hinterhof",
+    "en": "Neander Church: The Church in the Back Yard"
+   },
+   "text": {
+    "de": "Die Neanderkirche versteckt sich im Hof: Die reformierte Gemeinde durfte im 17. Jahrhundert nicht an die Straße bauen. Ihren Namen trägt sie nach Joachim Neander, Pfarrer, Dichter und Liederdichter, nach dem auch das Neandertal bei Mettmann heißt – dort fand man 1856 den Neandertaler. Durch die schmale Gasse hinter der Kirche kommst du direkt in die Straße der Andreaskirche. Genau dort, im Hof zwischen Kirche und Gasse, wartet jetzt unser letzter Halt.",
+    "en": "The Neander Church hides in a courtyard: in the 17th century the Reformed congregation wasn’t allowed to build on the street. It is named after Joachim Neander, pastor and hymn writer, who also gave the Neander Valley near Mettmann its name – where the Neanderthal man was found in 1856. The narrow lane behind the church takes you straight to the street of St. Andreas. And right here, in the yard between church and lane, our final stop is waiting."
+   },
+   "fact": {
+    "de": "Das Neandertal wurde nach Joachim Neander benannt, der dort im 17. Jahrhundert Lieder schrieb.",
+    "en": "The Neander Valley was named after Joachim Neander, who wrote hymns there in the 17th century."
+   },
+   "talk": [
+    {
      "who": "sam",
-     "de": "Die Kirche versteckt sich ja im Hinterhof!",
+     "de": "That church is hiding in a back yard!",
      "en": "That church is hiding in a back yard!"
     },
     {
      "who": "daniel",
-     "de": "Die Neanderkirche. Die Reformierten durften damals nicht an die Straße bauen – also ab in den Hof. Benannt nach Joachim Neander, nach dem auch das Neandertal heißt.",
-     "en": "The Neander Church. Back then the Reformed congregation wasn’t allowed to build on the street – so: back yard. Named after Joachim Neander, who also gave the Neander Valley its name."
+     "de": "Die Reformierten durften damals nicht an die Straße bauen – also ab in den Hof.",
+     "en": "Back then the Reformed congregation wasn’t allowed to build on the street – so: back yard."
     },
     {
      "who": "juergen",
@@ -595,18 +674,61 @@
     },
     {
      "who": "daniel",
-     "de": "Jetzt die Bolkerstraße – die längste Theke der Welt. Gut 260 Kneipen auf rund einem halben Quadratkilometer, sagt man.",
-     "en": "Now Bolkerstraße – the longest bar in the world. Some 260 pubs on about half a square kilometre, so they say."
+     "de": "Genau da hinten – letzte Station!",
+     "en": "Right back there – last stop!"
+    }
+   ]
+  },
+  {
+   "id": "brauhaus-biergarten",
+   "sight": null,
+   "lat": 51.226878,
+   "lon": 6.774464,
+   "standXZ": [
+    -312,
+    -218
+   ],
+   "focusXZ": [
+    -306,
+    -222
+   ],
+   "title": {
+    "de": "Prost! Das Brauhaus im Hof",
+    "en": "Cheers! The Brewpub in the Yard"
+   },
+   "text": {
+    "de": "Letzte Station: der Biergarten im Hof des Brauhauses. Hier gibt es Altbier, das typische Düsseldorfer Bier – dunkel, obergärig und im kleinen 0,25-Liter-Glas, damit es nie warm wird. Der Köbes, so heißt der Kellner, bringt es dir ungefragt, bis du den Bierdeckel auf das Glas legst. Setz dich zu uns, hebe das Glas und stoß mit der Reisegruppe an. Du hast die Altstadt zu Fuß erlebt – vom Carsch-Haus über den Rhein bis in diesen Hof. Prost, Helau und danke fürs Mitlaufen!",
+    "en": "Last stop: the beer garden in the brewpub’s yard. They serve Altbier, Düsseldorf’s typical beer – dark, top-fermented and served in small 0.25-litre glasses so it never gets warm. The Köbes, as the waiter is called, keeps bringing it until you put a coaster on your glass. Sit down with us, raise your glass and toast with the tour group. You’ve seen the Old Town on foot – from Carsch-Haus over the Rhine to this yard. Cheers, Helau and thanks for walking with me!"
+   },
+   "fact": {
+    "de": "Wer in Düsseldorf Altbier trinkt, legt den Bierdeckel aufs Glas, wenn er genug hat – sonst kommt sofort das nächste.",
+    "en": "When you’ve had enough Altbier in Düsseldorf, you put the coaster on your glass – otherwise the next one arrives at once."
+   },
+   "talk": [
+    {
+     "who": "ingrid",
+     "de": "Zwei Altbier, bitte!",
+     "en": "Two Altbier, please!"
     },
     {
-     "who": "kenji",
-     "de": "Wurde hier nicht Heinrich Heine geboren?",
-     "en": "Wasn’t Heinrich Heine born here?"
+     "who": "juergen",
+     "de": "Ich bleibe bei meinem Kölsch. Nein, Scherz – her damit.",
+     "en": "I’m sticking with my Kölsch. No, kidding – bring it."
     },
     {
      "who": "daniel",
-     "de": "Bolkerstraße 53, im Jahr 1797. Heute: Bücher, Lesungen – und natürlich eine Kneipe.",
-     "en": "Bolkerstraße 53, in 1797. Today: books, readings – and of course a pub."
+     "de": "Prost, Leute! Auf die Altstadt!",
+     "en": "Cheers, everyone! To the Old Town!"
+    },
+    {
+     "who": "mia",
+     "de": "Prost! Helau!",
+     "en": "Cheers! Helau!"
+    },
+    {
+     "who": "sam",
+     "de": "Cheers! Best tour ever.",
+     "en": "Cheers! Best tour ever."
     }
    ]
   }

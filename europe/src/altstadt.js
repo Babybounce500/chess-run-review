@@ -6,7 +6,28 @@
 import { person } from './nb/figure.js';
 
 // LoD2-Bauwerke, die hier durch Detailmodelle ersetzt werden: [x, z, Radius um den Grundriss-Mittelpunkt]
-export function altReplace(A) { const out = []; if (!A) return out; for (const k of ['carsch', 'hdk', 'pegel']) for (const l of (A[k] && A[k].lod) || []) out.push([l.x, l.z, 2]); return out; }
+export function altReplace(A) { const out = []; if (!A) return out; for (const k of ['carsch', 'hdk', 'pegel']) for (const l of (A[k] && A[k].lod) || []) out.push([l.x, l.z, 2]); for (const c of A.clear || []) out.push(c); return out; }
+
+// Hausdurchgänge und Tourweg freischneiden: Grundrisse werden um einen Streifen entlang der Durchgänge/des Fußwegs gekürzt.
+// Gibt eine Funktion zurück: Grundriss [[x,z],...] -> Teilstücke (Liste von Grundrissen) oder null, wenn nichts geschnitten wird.
+export function altClip(A, path) {
+  if (!A) return null;
+  const S = [];
+  for (const p of A.passages || []) { const L = p.len / 2 + 2.5; S.push([p.x - p.ux * L, p.z - p.uz * L, p.x + p.ux * L, p.z + p.uz * L, 2.4]); }
+  for (let i = 1; i < (path || []).length; i++) S.push([path[i - 1][0], path[i - 1][1], path[i][0], path[i][1], 1.7]);
+  const area = (P) => { let a = 0; for (let i = 0, n = P.length; i < n; i++) { const p = P[i], q = P[(i + 1) % n]; a += p[0] * q[1] - q[0] * p[1]; } return Math.abs(a) / 2; };
+  const half = (P, f) => { const out = []; for (let i = 0, n = P.length; i < n; i++) { const a = P[i], b = P[(i + 1) % n], fa = f(a), fb = f(b); if (fa >= 0) out.push(a); if ((fa >= 0) !== (fb >= 0)) { const t = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } } return out; };
+  const sub = (P, s) => { const [ax, az, bx, bz, w] = s, L = Math.hypot(bx - ax, bz - az); if (L < 0.05) return [P]; const ux = (bx - ax) / L, uz = (bz - az) / L, sd = (q) => (q[0] - ax) * -uz + (q[1] - az) * ux, tt = (q) => (q[0] - ax) * ux + (q[1] - az) * uz;
+    const r = [half(P, (q) => -sd(q) - w), half(P, (q) => sd(q) - w)], mid = half(half(P, (q) => w - sd(q)), (q) => w + sd(q)); r.push(half(mid, (q) => -tt(q)), half(mid, (q) => tt(q) - L)); return r.filter((q) => q.length >= 3); };
+  return (fp) => {
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of fp) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); }
+    let list = [fp], hit = false;
+    for (const s of S) { const m = s[4] + 0.5; if (Math.max(s[0], s[2]) + m < x0 || Math.min(s[0], s[2]) - m > x1 || Math.max(s[1], s[3]) + m < z0 || Math.min(s[1], s[3]) - m > z1) continue; list = list.flatMap((P) => sub(P, s)); hit = true; }
+    if (!hit) return null;
+    if (Math.abs(list.reduce((a, P) => a + area(P), 0) - area(fp)) < 0.3) return null;
+    return list.filter((P) => area(P) > 1.5);
+  };
+}
 
 export function createAltstadt({ THREE, scene, MATS, addSolid, A, tourPath }) {
   if (!A) return { update() {}, built: [] };
@@ -147,6 +168,25 @@ export function createAltstadt({ THREE, scene, MATS, addSolid, A, tourPath }) {
     const s = statue({ skin: '#000', hair: '#000', cut: 2, outfit: 'jacket', size: 0.95, width: 1.05 }, (r) => { r.arms[0].a.rotation.z = -2.4; r.arms[0].b.rotation.x = -0.3; r.arms[1].a.rotation.x = -0.5; r.legs[0].a.rotation.x = -0.25; r.skull.rotation.z = 0.15;
       for (const sx of [-1, 1]) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.32, 8), BRONZE); c.position.set(sx * 0.1, 0.2, 0); c.rotation.z = -sx * 0.9; r.skull.add(c); const b = new THREE.Mesh(geoSph, BRONZE); b.scale.setScalar(0.035); b.position.set(sx * 0.24, 0.3, 0); r.skull.add(b); } });
     s.position.y = 1.25; g.add(s); collect(g); solidRect(g, -0.7, -0.7, 0.7, 0.7); built.push(['Hoppeditz-Denkmal', 1]); }
+
+  /* ---------- Burgplatz: Radschlägerbrunnen (1954) und Stadterhebungsmonument (1988) ---------- */
+  if (A.burg) {
+    { const [x, z] = A.burg.rad, g = grp(x, z, 0, -1), K = kit(g);
+      K.cyl(STONE2, 0, 0, 0, 2.3, 0.55, 2.3, 24); K.cyl(WATER, 0, 0.5, 0, 2.1, 0.05, 2.1, 24); K.cyl(STONE, 0, 0.5, 0, 0.55, 1.0, 0.45, 14); K.cyl(STONE2, 0, 1.45, 0, 0.7, 0.12, 0.7, 14);
+      const s = statue({ skin: '#000', hair: '#000', cut: 5, outfit: 'tee', size: 0.95 }, (r) => { r.arms[0].a.rotation.z = -2.7; r.arms[1].a.rotation.z = 2.7; r.legs[0].a.rotation.z = -0.8; r.legs[1].a.rotation.z = 0.8; r.legs[0].a.rotation.x = 0.0; r.legs[1].a.rotation.x = 0.0; });
+      s.position.set(0, 2.05, 0); s.rotation.z = 0.55; g.add(s);
+      const JET = M('alt-jet', { color: 0xcfe6f0, transparent: true, opacity: 0.6, depthWrite: false });
+      for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; K.rod(JET, [Math.cos(a) * 1.4, 0.55, Math.sin(a) * 1.4], [Math.cos(a) * 0.75, 1.3, Math.sin(a) * 0.75], 0.025); }
+      collect(g); solidRect(g, -2.3, -2.3, 2.3, 2.3); built.push(['Radschlägerbrunnen', 1]); }
+    { const [x, z] = A.burg.erh, g = grp(x, z, 0, -1), K = kit(g);
+      K.box(STONE2, -2.2, 0, -1.3, 2.2, 0.2, 1.3); K.box(STONE, -1.9, 0.2, -1.0, 1.9, 0.5, 1.0); K.box(STONE2, -1.6, 0.5, -0.7, 1.6, 1.1, 0.7);
+      K.box(BRONZE, -1.35, 1.1, -0.5, 1.35, 1.25, 0.5);
+      for (const [fx, fz, rot, sz] of [[-1.0, 0.1, 0.7, 0.62], [-0.45, -0.15, 0.2, 0.66], [0.15, 0.1, -0.3, 0.6], [0.75, -0.1, -0.8, 0.64]]) {
+        const f = statue({ skin: '#000', hair: '#000', cut: 2, outfit: 'jacket', size: sz }, (r) => { r.arms[0].a.rotation.z = -1.3; r.arms[1].a.rotation.x = -0.6; r.legs[0].a.rotation.x = -0.35; }); f.position.set(fx, 1.25, fz); f.rotation.y = rot; g.add(f); }
+      K.cyl(BRONZE, 0, 1.25, 0.15, 0.2, 2.6, 0.14, 10); K.box(BRONZE, -0.3, 3.8, 0.0, 0.3, 4.2, 0.3);
+      K.add(new THREE.PlaneGeometry(1.5, 0.4), sign('1288', '#2b2b2b', '#d8a93c', 'bold 86px Georgia'), [0, 0.8, 0.71]);
+      collect(g); solidRect(g, -2.2, -1.3, 2.2, 1.3); built.push(['Stadterhebungsmonument', 1]); }
+  }
 
   /* ---------- Haus des Karnevals (Zollstraße 9, Barock) mit Jeck-Wandbild an der Seite ---------- */
   { const H = A.hdk, g = grp(H.x, H.z, -H.uz, H.ux), K = kit(g), a = H.a / 2, b = H.b / 2, E = 12.2, top = Math.max(15.5, (H.lod[0] && H.lod[0].h) || 17);

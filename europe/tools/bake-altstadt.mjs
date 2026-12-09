@@ -70,8 +70,12 @@ const bolker = way(147842146);
 const pts = (o) => Object.fromEntries(Object.entries(o).map(([k, [la, lo]]) => [k, P(la, lo)]));
 const spots = pts({ clock: [51.225629, 6.773325], kab: [51.225053, 6.772486], giess: [51.225649, 6.771617], hopp: [51.225248, 6.771185], mey: [51.228449, 6.775029], neander: [51.226721, 6.774458] });
 const walls = { clock: wall(...spots.clock, 8), kab: wall(...spots.kab, 12), mey: wall(...spots.mey, 30) };
-// freie Stelle für den Schwanenbrunnen nahe dem Gießerjungen (nicht im Haus, nicht auf dem Weg)
-let swan = null; for (let r = 4; r < 14 && !swan; r += 1) for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2, x = spots.giess[0] + Math.cos(a) * r, z = spots.giess[1] + Math.sin(a) * r; if (z > spots.giess[1] - 1 && !hit(x, z) && !hit(x + 2.5, z) && !hit(x - 2.5, z) && !hit(x, z + 2.5) && !hit(x, z - 2.5)) { swan = [r1(x), r1(z)]; break; } }
+// Schwanenbrunnen: freie Stelle im Westen des Marktplatzes (hinten links vom Gießerjungen), 3 m Abstand zu Häusern
+let swan = null; for (let x = -516; x <= -482 && !swan; x += 1) for (let z = -124; z <= -96 && !swan; z += 1) { let ok = !hit(x, z); for (const [dx, dz] of [[3, 0], [-3, 0], [0, 3], [0, -3], [2.2, 2.2], [-2.2, -2.2], [2.2, -2.2], [-2.2, 2.2]]) if (hit(x + dx, z + dz)) ok = false; if (ok) swan = [x, z]; }
+// kleine LoD2-Strukturen (Mauerreste) am Gießerjungen entfernen
+const clear = foots.filter((f) => f.f.startsWith('51009') && Math.hypot(f.cx - spots.giess[0], f.cz - spots.giess[1]) < 6).map((f) => [r1(f.cx), r1(f.cz), 2.5]);
+// Burgplatz: Radschläger und Stadterhebungsmonument (Lage auf dem Platz angenähert)
+const burg = { rad: [-480, -170], erh: [-475, -210], radFree: !hit(-480, -170), erhFree: !hit(-475, -210) };
 // Biergarten: freie Fläche zwischen Neanderkirche und dem Durchgang zur Andreasstraße
 const garden = (() => { const out = []; for (let x = -326; x <= -298; x += 1) for (let z = -232; z <= -212; z += 1) { let ok = !hit(x, z); for (const [dx, dz] of [[1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]]) if (hit(x + dx, z + dz)) ok = false; if (ok) out.push([x, z]); } return out; })();
 
@@ -83,8 +87,8 @@ function facades(poly, step, maxD = 9) { const out = []; let acc = step / 2;
   return out; }
 const wibbel = [...way(39019684), ...way(45685265).slice(1), ...way(144147598).slice(1)];
 const stalls = facades(wibbel.slice(2), 7.5, 5), theke = facades(bolker, 8, 12);
-const out = { stalls, theke, src: 'OSM (ODbL) + Geobasis NRW LoD2 (dl-de/zero-2.0)', passages, ubahn, pavilion, carsch, hdk, pegel, kas, bolker, spots, walls, swan, garden };
+const out = { stalls, theke, src: 'OSM (ODbL) + Geobasis NRW LoD2 (dl-de/zero-2.0)', passages, ubahn, pavilion, carsch, hdk, pegel, kas, bolker, spots, walls, swan, garden, clear, burg };
 fs.writeFileSync('data/duesseldorf/altstadt-models.json', JSON.stringify(out));
 console.log('Torbauten', passages.length, passages.map((p) => p.id + (p.n ? ' ' + p.n : '') + ' w' + r1(p.wl + p.wr) + ' top' + p.top).join(' | '));
 console.log('Carsch', JSON.stringify(carsch)); console.log('HdK', JSON.stringify(hdk)); console.log('Pegel', JSON.stringify(pegel));
-console.log('Stände', stalls.length, 'Theke', theke.length); console.log('Wände', JSON.stringify(walls)); console.log('Schwan', swan, 'Garten', garden.length, 'U', ubahn.length);
+console.log('Stände', stalls.length, 'Theke', theke.length); console.log('Wände', JSON.stringify(walls)); console.log('Clear', JSON.stringify(clear), 'Burg', JSON.stringify(burg)); console.log('Schwan', swan, 'Garten', garden.length, 'U', ubahn.length);

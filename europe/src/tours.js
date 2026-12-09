@@ -211,11 +211,12 @@ export function createTours({ THREE, scene, car, D, sights, pickVehicle, toast, 
     const st = W.cur >= 0 ? W.data.stations[W.cur] : null;
     G.figs.forEach((g, i) => {
       const [back, side] = OFFS[i % OFFS.length], p = pathAt(W.s - back), tx = p.x - p.uz * side, tz = p.z + p.ux * side;
-      const dx = tx - g.x, dz = tz - g.z, d = Math.hypot(dx, dz), sp = Math.min(d, (moving ? 4.6 : 2.2) * dt);
-      if (d > 25) { g.x = tx; g.z = tz; } else if (d > 0.05) { g.x += dx / d * sp; g.z += dz / d * sp; g.walked += sp; }
-      const lookX = st ? (st.fx ?? st.x) : g.x + dx, lookZ = st ? (st.fz ?? st.z) : g.z + dz, want = d > 0.3 ? Math.atan2(dx, dz) : st ? Math.atan2(lookX - g.x, lookZ - g.z) : g.h;
+      const dx = tx - g.x, dz = tz - g.z, d = Math.hypot(dx, dz);
+      let sp = 0; if (d > 25) { g.x = tx; g.z = tz; } else if (d > 0.02) { sp = Math.min(d * Math.min(1, dt * 6), (moving ? 6 : 2.4) * dt); g.x += dx / d * sp; g.z += dz / d * sp; g.walked += sp; }
+      g.vel = (g.vel || 0) + (sp / Math.max(dt, 1e-3) - (g.vel || 0)) * Math.min(1, dt * 8);
+      const lookX = st ? (st.fx ?? st.x) : g.x + dx, lookZ = st ? (st.fz ?? st.z) : g.z + dz, want = g.vel > 0.6 ? (d > 0.4 ? Math.atan2(dx, dz) : Math.atan2(p.ux, p.uz)) : st ? Math.atan2(lookX - g.x, lookZ - g.z) : g.h;
       let a = want - g.h; while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; g.h += a * Math.min(1, dt * 5);
-      g.fig.group.position.set(g.x, 0, g.z); g.fig.group.rotation.y = g.h; g.fig.animate({ grounded: true }, g.walked, d > 0.3 ? sp / Math.max(dt, 1e-3) : 0, dt);
+      g.fig.group.position.set(g.x, 0, g.z); g.fig.group.rotation.y = g.h; g.fig.animate({ grounded: true }, g.walked, g.vel > 0.35 ? g.vel * 0.76 : 0, dt);
     });
     if (G.bubble) { G.bubT -= dt; const f = G.bubble.userData.fig; if (f) G.bubble.position.set(f.group.position.x, 2.55 + G.bubble.scale.y / 2, f.group.position.z); if (G.bubT <= 0) { scene.remove(G.bubble); G.bubble.material.map.dispose(); G.bubble.material.dispose(); G.bubble = null; } }
     // Gespräch auf dem Weg zur nächsten Station: Zeilen gleichmäßig über die Strecke verteilt

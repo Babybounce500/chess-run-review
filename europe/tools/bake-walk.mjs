@@ -39,7 +39,7 @@ export function bakeWalk(T, proj, half, chunk) {
   for (const s of T.stations) {
     const targets = [...(s.via || []).map((v) => (Math.abs(v[0]) > 100 ? v : proj(v[0], v[1])))   /* via: [lat, lon] oder Kartenkoordinate [x, z] */, s.standXZ || proj(s.lat, s.lon)];
     for (const q of targets) { const sn = snap(q, q === s.standXZ || Math.abs(q[0]) > 100 && (s.via || []).includes(q)); if (prev !== null) { const r = dijkstra(prev, sn.n); if (!r) throw new Error('kein Weg zu ' + s.id); for (const p of r) push(p); } else push(nodes[sn.n]); prev = sn.n; }
-    stIdx.push(pts.length - 1); const [x, z] = pts[pts.length - 1]; s.x = x; s.z = z; const [fx, fz] = proj(s.lat, s.lon); s.fx = fx; s.fz = fz;
+    stIdx.push(pts.length - 1); const [x, z] = pts[pts.length - 1]; s.x = x; s.z = z; const [fx, fz] = s.focusXZ || proj(s.lat, s.lon); s.fx = fx; s.fz = fz;
   }
   // LoD2-Grundrisse der betroffenen Kacheln
   const foots = [];

@@ -8,7 +8,7 @@ import { createAirport } from './airport.js';
 import { heroCar, SHAPES } from './nb/vehiclemodels.js';
 import { createLife } from './life.js';   // Automodelle aus Neon Bay
 import { createLandmarks, replaceList } from './landmarks.js';
-import { createAltstadt, altReplace } from './altstadt.js';
+import { createAltstadt, altReplace, altClip } from './altstadt.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search), TEST = params.has('test');
@@ -149,7 +149,8 @@ const FLOODMAT = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: 
 FLOODMAT.userData.night = 0.6; MATS.set('flood', FLOODMAT);
 const FLOODSIGHTS = SIGHTS.filter((g) => /Rathaus|Schlossturm/.test(g.name) || !/straße|allee|gasse|meile|markt|park|wandbild|brunnen|promenade|carlsplatz|brücke|hafen|kiefern|denkmal/i.test(g.name));
 const ALT = city === 'duesseldorf' ? await fetch('data/duesseldorf/altstadt-models.json').then((r) => (r.ok ? r.json() : null)).catch(() => null) : null;   // Altstadt-Detailmodelle (src/altstadt.js)
-const RPL = [...replaceList(SIGHTS), ...altReplace(ALT)];
+const ALTPATH = ALT ? await fetch('data/duesseldorf/altstadt-tour.json').then((r) => r.json()).then((t) => t.path).catch(() => null) : null;
+const RPL = [...replaceList(SIGHTS), ...altReplace(ALT)], ALTCLIP = ALT ? altClip(ALT, ALTPATH) : null;
 const LMSKIP = SIGHTS.filter((g) => /Jan-Wellem|Radschläger/.test(g.name)).map((g) => [g.x, g.z]);   // LoD2-Klötze an Stellen mit Detailmodell weglassen
 function floodMesh(P, y0, y1, warm = [1, 0.8, 0.55]) {
   const C = new Float32Array(P.length); for (let i = 0; i < P.length; i += 3) { const t = Math.max(0, Math.min(1, (P[i + 1] - y0) / ((y1 - y0) || 1))), k = 0.95 - 0.6 * t; C[i] = warm[0] * k; C[i + 1] = warm[1] * k; C[i + 2] = warm[2] * k; }
@@ -334,6 +335,7 @@ function buildChunk(C, key) {
   function addLod2(b) {
     const fcode = +(b.f || '').slice(6), sacred = (b.f || '').startsWith('31001_30') && ((fcode >= 3041 && fcode <= 3048 && fcode !== 3044) || (fcode === 3040 && b.h >= 10)), church = sacred && fcode !== 3042 && fcode !== 3046 && fcode !== 3047, copper = church && rnd() < 0.4;
     if (b.p.length && RPL.some((q) => { let cx = 0, cz = 0; for (let i = 0; i < b.p.length; i += 2) { cx += b.p[i]; cz += b.p[i + 1]; } return Math.hypot(cx / (b.p.length / 2) - q[0], cz / (b.p.length / 2) - q[1]) < q[2]; })) return;
+    if (ALTCLIP && b.p.length >= 6) { const cl = ALTCLIP(pairs(b.p)); if (cl) { if (!(b.f || '').startsWith('51009')) { const cw = shade(pick(WALLS), 0.92 + rnd() * 0.16), cr = pick(SLATE); for (const pc of cl) { extrudeOsm(pc, [], b.h, cw, cr); addSolid(pc, bboxOf(pc), b.h); if (b.h > 4) groundFloor(pc, b.h); } } return; } }
     if ((b.f || '').startsWith('51009') && b.p.length && LMSKIP.some((q) => Math.hypot(b.p[0] - q[0], b.p[1] - q[1]) < 14)) return;
     { const fp0 = pairs(b.p), tw = slimTower(fp0, b.h); if (tw) { tvTower(tw[0], tw[1], b.h); return; } }
     let fl = false; if (b.h >= 8 && b.p.length) { const fp1 = pairs(b.p), fc = +(b.f || '').slice(6), pub = (b.f || '').startsWith('31001_3'); if (sacred && b.h >= 10) fl = true; else for (const g of FLOODSIGHTS) { if (Math.abs(g.x - fp1[0][0]) > 150 || Math.abs(g.z - fp1[0][1]) > 150) continue; const d = footDist(fp1, g.x, g.z); if ((pub && d <= 15) || (d <= 4 && b.h >= 15)) { fl = true; break; } } }
@@ -756,7 +758,7 @@ function frame(now) {
 let tours = null;
 const lmSolid = (poly) => { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const q of poly) { x0 = Math.min(x0, q[0]); z0 = Math.min(z0, q[1]); x1 = Math.max(x1, q[0]); z1 = Math.max(z1, q[1]); } const bb = [x0, z0, x1, z1]; solidGrid.add(bb, { p: poly, bb, top: 999 }, { key: 'lm', keys: new Set(), group: null }); };
 const LM = createLandmarks({ THREE, scene, sights: SIGHTS, MATS, addSolid: lmSolid });
-const ALTS = createAltstadt({ THREE, scene, MATS, addSolid: lmSolid, A: ALT, tourPath: ALT ? await fetch('data/duesseldorf/altstadt-tour.json').then((r) => r.json()).then((t) => t.path).catch(() => null) : null });
+const ALTS = createAltstadt({ THREE, scene, MATS, addSolid: lmSolid, A: ALT, tourPath: ALTPATH });
 const AP = createAirport({ THREE, scene, D, MATS });   // nur Karten mit meta.aero (Düsseldorf Nord)
 const navi = await createNavi({ THREE, scene, D, city, CHUNKED, car, view: () => ({ view, orbit }), places: PLACES, sights: SIGHTS, camera, onTour: (k) => (k === 'ship' ? tours.startShip() : k === 'duessel' ? tours.startShip('duessel') : k === 'altstadt' ? tours.startWalk() : tours.startHeli()) });
 const toast = (t) => { const el = document.getElementById('navtoast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (el.hidden = true), 2600); };
