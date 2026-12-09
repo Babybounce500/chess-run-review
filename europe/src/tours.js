@@ -7,19 +7,24 @@ export function createTours({ THREE, scene, car, D, sights, pickVehicle, toast, 
   const T = { active: null, list: [], i: 0, phase: 'go', t: 0, ang: 0, paused: false, path: null, s: 0, shown: new Set() };
   const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
 
+  /* ---------- Sprecher: vorab erzeugte Stimmen (audio/vo/<sprache>/<id>.mp3, tools/make-voiceover.mjs); fehlen sie, bleibt es bei Sprechblasen ---------- */
+  const VO = { a: new Audio(), on: (() => { try { return localStorage.getItem('eu-tour-vo') !== '0'; } catch (e) { return true; } })() }; VO.a.preload = 'auto';
+  const voStop = () => { try { VO.a.pause(); VO.a.removeAttribute('src'); } catch (e) { /* kein Audio */ } };
+
   /* ---------- Infokarte unten links ---------- */
   const card = document.createElement('div'); card.id = 'tourcard'; card.hidden = true;
-  card.innerHTML = '<div id="tourimg"></div><div id="tourtxt"><small id="tourstep"></small><b id="tourname"></b><p id="tourdesc"></p><div id="tourbtns"><button id="tourpause">⏸ Pause</button><button id="tournext">⏭ Weiter</button><button id="tourlang" hidden>EN</button><button id="tourstop">✕ Beenden</button></div><small id="tourcredit" hidden></small></div>';
+  card.innerHTML = '<div id="tourimg"></div><div id="tourtxt"><small id="tourstep"></small><b id="tourname"></b><p id="tourdesc"></p><div id="tourbtns"><button id="tourpause">⏸ Pause</button><button id="tournext">⏭ Weiter</button><button id="tourlang" hidden>EN</button><button id="tourvo" title="Stimmen an/aus">🔊</button><button id="tourstop">✕ Beenden</button></div><small id="tourcredit" hidden></small></div>';
   document.body.append(card);
   const showCard = (g, step) => {
     card.hidden = false; $('tourstep').textContent = step; $('tourname').textContent = (g.icon ? g.icon + ' ' : '') + g.name; $('tourdesc').textContent = g.desc || '';
     const im = $('tourimg'); im.innerHTML = ''; im.hidden = !g.img; if (g.img) { const i = new Image(); i.referrerPolicy = 'no-referrer'; i.src = g.img; i.alt = g.name; i.onerror = () => (im.hidden = true); im.append(i); }
   };
   const info = (text) => { card.hidden = false; $('tourimg').hidden = true; $('tourstep').textContent = T.active === 'ship' ? T.cfg.title : '🚁 Rundflug'; $('tourname').textContent = text; $('tourdesc').textContent = ''; };
-  $('tourpause').addEventListener('click', () => { T.paused = !T.paused; $('tourpause').textContent = T.paused ? '▶ Weiter fahren' : '⏸ Pause'; });
+  $('tourpause').addEventListener('click', () => { T.paused = !T.paused; $('tourpause').textContent = T.paused ? '▶ Weiter fahren' : '⏸ Pause'; if (T.paused) VO.a.pause(); else if (VO.on && VO.a.src && !VO.a.ended) VO.a.play().catch(() => {}); });
+  $('tourvo').textContent = VO.on ? '🔊' : '🔇'; $('tourvo').addEventListener('click', () => { VO.on = !VO.on; try { localStorage.setItem('eu-tour-vo', VO.on ? '1' : '0'); } catch (e) {} $('tourvo').textContent = VO.on ? '🔊' : '🔇'; if (!VO.on) voStop(); });
   $('tournext').addEventListener('click', () => next());
   $('tourstop').addEventListener('click', () => stop('Tour beendet'));
-  $('tourlang').addEventListener('click', () => { W.lang = W.lang === 'de' ? 'en' : 'de'; try { localStorage.setItem('eu-tour-lang', W.lang); } catch (e) {} langBtn(); if (W.cur >= 0) showStation(W.cur); else if (W.data && !W.atEnd && W.k > 0 && T.active === 'walk') chatCard(); else if (W.data) walkInfo(W.atEnd ? W.data.outro : W.data.intro); });
+  $('tourlang').addEventListener('click', () => { voStop(); W.lang = W.lang === 'de' ? 'en' : 'de'; try { localStorage.setItem('eu-tour-lang', W.lang); } catch (e) {} langBtn(); if (W.cur >= 0) showStation(W.cur); else if (W.data && !W.atEnd && W.k > 0 && T.active === 'walk') chatCard(); else if (W.data) walkInfo(W.atEnd ? W.data.outro : W.data.intro); });
   for (const ev of ['pointerdown', 'keydown']) card.addEventListener(ev, (e) => e.stopPropagation());
 
   /* ---------- Rhein-Mittellinie für die Schiffstour (aus der größten Wasserfläche) ---------- */
@@ -198,6 +203,7 @@ export function createTours({ THREE, scene, car, D, sights, pickVehicle, toast, 
     if (G.bubble) { scene.remove(G.bubble); G.bubble.material.map.dispose(); G.bubble.material.dispose(); }
     const { t, ar } = bubbleTex(text), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true, fog: false })); sp.renderOrder = 10; sp.scale.set(3.4, 3.4 * ar, 1);
     sp.userData.fig = line.who === 'daniel' ? W.fig : (G.figs.find((f) => f.id === line.who) || {}).fig; G.bubble = sp; G.bubT = Math.max(5, text.length * 0.075); scene.add(sp);
+    if (VO.on && line.vo) { const a = VO.a; a.onloadedmetadata = () => { if (G.bubble === sp && isFinite(a.duration)) G.bubT = a.duration + 1.4; }; a.src = 'audio/vo/' + W.lang + '/' + line.vo + '.mp3'; a.play().catch(() => {}); }
     if (W.cur < 0 && !W.atEnd) chatCard();
   }
   function chatCard() { $('tourdesc').innerHTML = G.chat.map((c) => '<span class="tourchat"><b>' + c.who.icon + ' ' + esc(c.who.name) + ':</b> ' + esc(c.text) + '</span>').join(''); }
@@ -266,7 +272,7 @@ export function createTours({ THREE, scene, car, D, sights, pickVehicle, toast, 
     guests(dt, !!v);
     return true;
   }
-  function walkEnd() { if (W.fig) W.fig.group.visible = false; guestsShow(false); if (W.line) { scene.remove(W.line); W.line = null; } clearDest && clearDest(); document.documentElement.classList.remove('walktour'); $('tourlang').hidden = true; $('tourcredit').hidden = true; W.cur = -1; car.v = 0; }
+  function walkEnd() { voStop(); if (W.fig) W.fig.group.visible = false; guestsShow(false); if (W.line) { scene.remove(W.line); W.line = null; } clearDest && clearDest(); document.documentElement.classList.remove('walktour'); $('tourlang').hidden = true; $('tourcredit').hidden = true; W.cur = -1; car.v = 0; }
 
   return { T, W, G, startHeli, startShip, startWalk, stop, step, cam, next, rhinePath, duesselPath, look };
 }

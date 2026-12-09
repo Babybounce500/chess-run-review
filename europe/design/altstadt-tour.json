@@ -4,8 +4,8 @@
   "en": "Old Town on Foot: A Walk Along the Longest Bar in the World"
  },
  "intro": {
-  "de": "Fünfzehn Stationen, rund 3 Kilometer, gut eine Stunde zu Fuß: Diese Tour führt dich vom Heinrich-Heine-Platz durch die Gassen der Altstadt, ans Rheinufer, zur schiefen Kirchturmspitze und über die Ratinger Straße und Mutter Ey zur Neanderkirche und bis in den Biergarten. An jeder Station gibt es eine Geschichte, eine Zahl zum Angeben und das echte Foto der Sehenswürdigkeit. Folge der Markierung – und denk dran: Hier sagt man Helau.",
-  "en": "Fifteen stops, about 3 kilometres, a little over an hour on foot: this tour takes you from Heinrich-Heine-Platz through the Old Town lanes, down to the Rhine, past a twisted church spire and along Ratinger Straße and Mother Ey to the Neander Church and a beer garden. Every stop has a story, a fact to show off with and a real photo of the sight. Follow the marker – and remember: around here, you shout Helau."
+  "de": "Vierzehn Stationen, rund 3 Kilometer, gut eine Stunde zu Fuß: Diese Tour führt dich vom Heinrich-Heine-Platz durch die Gassen der Altstadt, ans Rheinufer, zur schiefen Kirchturmspitze und über die Ratinger Straße und Mutter Ey zur Neanderkirche und bis in den Biergarten. An jeder Station gibt es eine Geschichte, eine Zahl zum Angeben und das echte Foto der Sehenswürdigkeit. Folge der Markierung – und denk dran: Hier sagt man Helau.",
+  "en": "Fourteen stops, about 3 kilometres, a little over an hour on foot: this tour takes you from Heinrich-Heine-Platz through the Old Town lanes, down to the Rhine, past a twisted church spire and along Ratinger Straße and Mother Ey to the Neander Church and a beer garden. Every stop has a story, a fact to show off with and a real photo of the sight. Follow the marker – and remember: around here, you shout Helau."
  },
  "outro": {
   "de": "Tour geschafft – und ein Altbier hast du dir auch verdient! Du kennst jetzt den Schneider, der seiner eigenen Beerdigung zusah, das Kaufhaus, das 23 Meter umzog, die Radschläger vom Burgplatz und den Turm, der schief bleiben durfte. Die Route bleibt auf der Karte – lauf sie jederzeit noch einmal nach. Prost und Helau!",
@@ -64,12 +64,14 @@
     {
      "who": "kenji",
      "de": "Ist der Glaspavillon da der U-Bahn-Eingang?",
-     "en": "Is that glass pavilion the subway entrance?"
+     "en": "Is that glass pavilion the subway entrance?",
+     "vo": "carsch-haus-0"
     },
     {
      "who": "daniel",
-     "de": "Genau, Heinrich-Heine-Allee. Seit 2016 fährt da unten die Wehrhahn-Linie – jede Station hat ein Künstler mitgestaltet.",
-     "en": "Yep, Heinrich-Heine-Allee. Since 2016 the Wehrhahn line runs down there – every station was co-designed by an artist."
+     "de": "Genau, Heinrich-Heine-Allee. Seit 2016 fährt da unten die Wehrhahn-Linie – jede Station hat ein Künstler gestaltet.",
+     "en": "Yep, Heinrich-Heine-Allee. Since 2016 the Wehrhahn line runs down there – every station was designed by an artist.",
+     "vo": "carsch-haus-1"
     }
    ],
    "standXZ": [
@@ -108,29 +110,46 @@
    ],
    "talk": [
     {
+     "who": "ingrid",
+     "de": "In der Flinger Straße habe ich als Mädchen meine ersten Schuhe gekauft. Die Absätze waren damals noch aus Holz.",
+     "en": "I bought my first shoes on Flinger Straße as a girl. The heels were still made of wood.",
+     "vo": "schneider-wibbel-0"
+    },
+    {
+     "who": "daniel",
+     "de": "Tipp: Die Flinger ist die Haupteinkaufsmeile der Altstadt. Wer Ruhe will, nimmt die Gassen links und rechts.",
+     "en": "Tip: Flinger Straße is the Old Town’s main shopping street. If you want peace and quiet, take the lanes on either side.",
+     "vo": "schneider-wibbel-1"
+    },
+    {
      "who": "juergen",
      "de": "Ich sag’s lieber direkt: Ich bin aus Köln.",
-     "en": "Full disclosure: I’m from Cologne."
+     "en": "Full disclosure: I’m from Cologne.",
+     "vo": "schneider-wibbel-2"
     },
     {
      "who": "ingrid",
      "de": "Mutig, mitten in der Düsseldorfer Altstadt.",
-     "en": "Brave of you, right in Düsseldorf’s old town."
+     "en": "Brave of you, right in Düsseldorf’s old town.",
+     "vo": "schneider-wibbel-3"
     },
     {
      "who": "daniel",
      "de": "Keine Sorge, Jürgen. Heute gibt’s für dich Altbier – und Asyl bis Mitternacht.",
-     "en": "Relax, Jürgen. Tonight you get Altbier – and asylum until midnight."
+     "en": "Relax, Jürgen. Today you get Altbier – and asylum until midnight.",
+     "vo": "schneider-wibbel-4"
     },
     {
      "who": "mia",
      "de": "Moment – wir gehen durch ein Haus?",
-     "en": "Wait – we’re walking through a house?"
+     "en": "Wait – we’re walking through a house?",
+     "vo": "schneider-wibbel-5"
     },
     {
      "who": "daniel",
      "de": "Das ist der Durchgang in die Schneider-Wibbel-Gasse. Rein von der Flinger Straße, wie die Profis.",
-     "en": "That’s the passage into Schneider-Wibbel-Gasse. In from Flinger Straße, like the pros."
+     "en": "That’s the passage into Schneider-Wibbel-Gasse. In from Flinger Straße, like the pros.",
+     "vo": "schneider-wibbel-6"
     }
    ]
   },
@@ -159,24 +178,34 @@
    ],
    "talk": [
     {
-     "who": "sam",
-     "de": "Warum ist hier jedes Restaurant spanisch?",
-     "en": "Why is every restaurant in this lane Spanish?"
-    },
-    {
-     "who": "daniel",
-     "de": "Die Gasse ist seit Jahrzehnten Tapas-Meile. Düsseldorf holt sich die Welt eben gern nach Hause.",
-     "en": "This lane has been a tapas strip for decades. Düsseldorf likes bringing the world home."
-    },
-    {
      "who": "kenji",
-     "de": "Wie das Japan-Viertel an der Immermannstraße!",
-     "en": "Like the Japanese quarter on Immermannstraße!"
+     "de": "Warum ist hier jedes Restaurant spanisch?",
+     "en": "Why is every restaurant here Spanish?",
+     "vo": "likoerstube-flinger-strasse-0"
     },
     {
      "who": "daniel",
-     "de": "Genau. Nächster Halt: ein winziges Fenster mit großem Ruf.",
-     "en": "Exactly. Next stop: a tiny window with a big reputation."
+     "de": "Tapas passen zum Altstadt-Bummel: kleine Teller, viele Gläser, kein Streit, wer zahlt – man teilt einfach.",
+     "en": "Tapas suit an Old Town stroll: small plates, many glasses, no arguing about who pays – you just share.",
+     "vo": "likoerstube-flinger-strasse-1"
+    },
+    {
+     "who": "sam",
+     "de": "In England we call that a pub crawl with better snacks.",
+     "en": "In England we call that a pub crawl with better snacks.",
+     "vo": "likoerstube-flinger-strasse-2"
+    },
+    {
+     "who": "mia",
+     "de": "Tipp für Rucksackreisende: Mittags sind die Tagesgerichte hier am günstigsten.",
+     "en": "Tip for backpackers: lunch specials are cheapest here at midday.",
+     "vo": "likoerstube-flinger-strasse-3"
+    },
+    {
+     "who": "ingrid",
+     "de": "Und abends bestellt man dann nur noch Wein, damit der Kellner nicht merkt, dass man satt ist.",
+     "en": "And in the evening you just order wine so the waiter doesn’t notice you’re full.",
+     "vo": "likoerstube-flinger-strasse-4"
     }
    ]
   },
@@ -207,7 +236,8 @@
     {
      "who": "ingrid",
      "de": "Ein Gläschen geht noch, oder?",
-     "en": "Room for one more little glass, right?"
+     "en": "Room for one more little glass, right?",
+     "vo": "hausbrauerei-berger-strasse-0"
     }
    ]
   },
@@ -241,13 +271,27 @@
    "talk": [
     {
      "who": "mia",
-     "de": "Wer ist der Reiter da vorne?",
-     "en": "Who’s the rider over there?"
+     "de": "Wer ist der Typ auf dem Pferd?",
+     "en": "Who’s the guy on the horse?",
+     "vo": "jan-wellem-0"
     },
     {
      "who": "daniel",
-     "de": "Kurfürst Johann Wilhelm, für alle hier nur Jan Wellem. Gleich gibt’s die Geschichte mit dem Silberbesteck.",
-     "en": "Elector Johann Wilhelm – Jan Wellem to everyone here. The story with the silver cutlery is coming up."
+     "de": "Jan Wellem, Kurfürst Johann Wilhelm. Er liebte Kunst, Pracht und große Perücken. Das Denkmal stammt von 1711.",
+     "en": "Jan Wellem, Elector Johann Wilhelm. He loved art, pomp and big wigs. The monument dates from 1711.",
+     "vo": "jan-wellem-1"
+    },
+    {
+     "who": "juergen",
+     "de": "Die Perücke würde in Köln als Faschingskostüm durchgehen.",
+     "en": "In Cologne that wig would pass as a carnival costume.",
+     "vo": "jan-wellem-2"
+    },
+    {
+     "who": "kenji",
+     "de": "Darf ich ein Foto machen? Das Pferd hat echt Charakter.",
+     "en": "May I take a photo? The horse has real character.",
+     "vo": "jan-wellem-3"
     }
    ]
   },
@@ -276,14 +320,28 @@
    ],
    "talk": [
     {
-     "who": "juergen",
-     "de": "Unser Rathaus in Köln ist älter.",
-     "en": "Our town hall in Cologne is older."
+     "who": "mia",
+     "de": "Und wer hat die Hauswand bemalt? HELAU?",
+     "en": "And who painted that wall? HELAU?",
+     "vo": "haus-des-karnevals-0"
     },
     {
      "who": "daniel",
-     "de": "Mag sein. Aber unser Senf ist schärfer. Und schau: das Jecken-Graffiti an der Hauswand!",
-     "en": "Maybe. But our mustard is hotter. And look: the jester graffiti on the wall!"
+     "de": "Das Haus des Karnevals. Karneval ist in Düsseldorf kein Fest, sondern ein Aggregatzustand.",
+     "en": "The House of Carnival. In Düsseldorf carnival isn’t a festival, it’s a state of matter.",
+     "vo": "haus-des-karnevals-1"
+    },
+    {
+     "who": "juergen",
+     "de": "In Köln heißt es Alaaf. Aber schick ist das Graffiti schon.",
+     "en": "In Cologne it’s Alaaf. But that graffiti is quite nice.",
+     "vo": "haus-des-karnevals-2"
+    },
+    {
+     "who": "daniel",
+     "de": "Und schau, wer gleich nebenan wohnt: der Hoppeditz. Unser Narr, unser Senf, unser Stolz.",
+     "en": "And look who lives right next door: the Hoppeditz. Our jester, our mustard, our pride.",
+     "vo": "haus-des-karnevals-3"
     }
    ],
    "focusXZ": [
@@ -331,34 +389,52 @@
    ],
    "talk": [
     {
-     "who": "kenji",
-     "de": "Wer ist der Junge mit der Kelle?",
-     "en": "Who’s the boy with the ladle?"
+     "who": "sam",
+     "de": "Is that a clock on a pole?",
+     "en": "Is that a clock on a pole?",
+     "vo": "rheinufer-rheinknie-0"
     },
     {
      "who": "daniel",
-     "de": "Der Gießerjunge! Als beim Guss des Reiterdenkmals das Metall knapp wurde, warfen die Leute laut Sage ihr Silberbesteck in die Schmelze. Die Bronze hier ist von 1932.",
-     "en": "The caster’s boy! Legend says when the metal ran short while casting the equestrian statue, people threw their silver cutlery into the melt. This bronze is from 1932."
+     "de": "Die Pegeluhr von 1902: Sie zeigt die Uhrzeit und den Wasserstand des Rheins. Hochwasser ist hier Chefsache.",
+     "en": "The Pegel clock of 1902: it shows the time and the Rhine’s water level. High water is serious business here.",
+     "vo": "rheinufer-rheinknie-1"
+    },
+    {
+     "who": "ingrid",
+     "de": "Früher haben die Fischer auf den Pegel geschaut. Heute die Touristen. Auf ihr Handy.",
+     "en": "Fishermen used to look at the gauge. Today it’s tourists. At their phones.",
+     "vo": "rheinufer-rheinknie-2"
     },
     {
      "who": "mia",
-     "de": "Und wer hat die Hauswand da bemalt? HELAU?",
-     "en": "And who painted that wall? HELAU?"
+     "de": "Das da hinten sind die Kasematten, oder? Die sehen aus wie Gewölbe mit Café.",
+     "en": "Those back there are the Kasematten, right? They look like vaults with a café.",
+     "vo": "rheinufer-rheinknie-3"
     },
     {
      "who": "daniel",
-     "de": "Das Haus des Karnevals. Karneval ist in Düsseldorf kein Fest, sondern ein Aggregatzustand.",
-     "en": "The House of Carnival. In Düsseldorf carnival isn’t a party, it’s a state of matter."
+     "de": "Genau. Tipp: Setz dich unten ans Wasser. Die Rheinpromenade ist zwei Kilometer lang, ohne Auto.",
+     "en": "Exactly. Tip: sit down by the water. The Rhine promenade is two kilometres long and car-free.",
+     "vo": "rheinufer-rheinknie-4"
     },
     {
-     "who": "sam",
-     "de": "Und das hohe Ding am Fluss – eine Uhr?",
-     "en": "And that tall thing by the river – a clock?"
+     "who": "juergen",
+     "de": "Der Rhein fließt auch durch Köln. Nur hier ist er sauberer.",
+     "en": "The Rhine flows through Cologne too. It’s just cleaner here.",
+     "vo": "rheinufer-rheinknie-5"
+    },
+    {
+     "who": "ingrid",
+     "de": "Das hast du jetzt aber nicht gesagt, Jürgen.",
+     "en": "You did not just say that, Jürgen.",
+     "vo": "rheinufer-rheinknie-6"
     },
     {
      "who": "daniel",
-     "de": "Die Pegeluhr von 1902: auf zwei Seiten die Uhrzeit, auf den anderen beiden der Rheinpegel.",
-     "en": "The gauge clock from 1902: time on two sides, the Rhine level on the other two."
+     "de": "Und im Rheinufertunnel, direkt unter uns, rollen die Autos seit 1993. Oben Promenade, unten Verkehr.",
+     "en": "And in the Rhine bank tunnel right beneath us, cars have been rolling since 1993. Promenade on top, traffic below.",
+     "vo": "rheinufer-rheinknie-7"
     }
    ]
   },
@@ -385,19 +461,76 @@
    },
    "talk": [
     {
-     "who": "mia",
-     "de": "Und wer hat den Turm hier stehen lassen?",
-     "en": "And who let the tower stay here?"
+     "who": "kenji",
+     "de": "Der Turm da hinten – das ist ein Schloss?",
+     "en": "That tower back there – is it a castle?",
+     "vo": "burgplatz-schlossturm-0"
     },
     {
      "who": "daniel",
-     "de": "Vom Schloss blieb nur der Schlossturm – der Rest brannte 1872 ab. Heute ist er ein Wahrzeichen direkt am Rhein.",
-     "en": "Only the Castle Tower survived – the rest burned down in 1872. Today it is a landmark right on the Rhine."
+     "de": "Nur noch der Schlossturm. Vom Schloss brannte 1872 fast alles ab. Der Turm blieb stehen.",
+     "en": "Only the Castle Tower is left. Almost everything else burned down in 1872. The tower survived.",
+     "vo": "burgplatz-schlossturm-1"
+    },
+    {
+     "who": "sam",
+     "de": "So the tower is the survivor. Respect.",
+     "en": "So the tower is the survivor. Respect.",
+     "vo": "burgplatz-schlossturm-2"
+    },
+    {
+     "who": "mia",
+     "de": "Auf der Treppe sitzen so viele Leute. Ist das ein Open-Air-Kino?",
+     "en": "So many people sitting on the steps. Is that an open-air cinema?",
+     "vo": "burgplatz-schlossturm-3"
+    },
+    {
+     "who": "daniel",
+     "de": "Besser: die Rheintreppe. Hier schaut man den Schiffen beim Fahren zu. Gratis, wetterabhängig.",
+     "en": "Better: the Rhine steps. You watch the ships go by. Free of charge, weather permitting.",
+     "vo": "burgplatz-schlossturm-4"
+    },
+    {
+     "who": "ingrid",
+     "de": "Mein Mann hat mir hier einen Heiratsantrag gemacht. Vor einem Lastkahn.",
+     "en": "My husband proposed to me here. In front of a cargo barge.",
+     "vo": "burgplatz-schlossturm-5"
     },
     {
      "who": "juergen",
-     "de": "Ein Turm als Wahrzeichen. Bei uns in Köln heißt das Dom.",
-     "en": "A tower as a landmark. In Cologne we call that a cathedral."
+     "de": "Romantisch. Bei uns wäre es ein Dom-Panorama gewesen.",
+     "en": "Romantic. In Cologne it would have been a cathedral panorama.",
+     "vo": "burgplatz-schlossturm-6"
+    },
+    {
+     "who": "daniel",
+     "de": "Tipp: Am Abend leuchtet der Rheinturm. Seine Lichter bilden die größte digitale Uhr der Welt.",
+     "en": "Tip: in the evening the Rhine Tower lights up. Its lights form the world’s largest digital clock.",
+     "vo": "burgplatz-schlossturm-7"
+    },
+    {
+     "who": "kenji",
+     "de": "Wie spät ist es denn jetzt?",
+     "en": "So what time is it now?",
+     "vo": "burgplatz-schlossturm-8"
+    },
+    {
+     "who": "daniel",
+     "de": "Zeit für einen Kaffee. Aber erst, wenn wir die Radschläger-Kinder gesehen haben.",
+     "en": "Time for coffee. But only once we’ve seen the cartwheeling kids.",
+     "vo": "burgplatz-schlossturm-9"
+    },
+    {
+     "who": "mia",
+     "de": "Radschläger-Kinder?",
+     "en": "Cartwheeling kids?",
+     "vo": "burgplatz-schlossturm-10"
+    },
+    {
+     "who": "daniel",
+     "de": "Das Wahrzeichen der Stadt. Kommt gleich – gleich neben der Kirche.",
+     "en": "The city’s emblem. Coming up – right next to the church.",
+     "vo": "burgplatz-schlossturm-11"
     }
    ],
    "via": [
@@ -438,33 +571,39 @@
    "talk": [
     {
      "who": "ingrid",
-     "de": "Hier unten in den Bögen sitzen ja alle draußen!",
-     "en": "Everyone’s sitting outside down here in the arches!"
+     "de": "Der Turm ist schief, oder täusche ich mich?",
+     "en": "The tower is crooked, or am I mistaken?",
+     "vo": "st-lambertus-0"
     },
     {
      "who": "daniel",
-     "de": "Die Kasematten. Über uns die Promenade – und darunter seit 1993 der Rheinufertunnel. Vorher donnerte hier der Verkehr am Fluss entlang.",
-     "en": "The Kasematten. Above us the promenade – and since 1993 the riverside tunnel underneath. Before that, traffic roared right along the river."
+     "de": "Nicht schief, sondern verdreht. Das Holz war nach dem Brand 1815 wohl zu frisch.",
+     "en": "Not crooked, twisted. After the fire of 1815 the wood was probably too fresh.",
+     "vo": "st-lambertus-1"
     },
     {
      "who": "juergen",
-     "de": "Und der Rhein? Der kommt doch aus Köln.",
-     "en": "And the Rhine? It comes from Cologne."
+     "de": "Bei uns heißt es Dom und steht gerade.",
+     "en": "In Cologne it’s a cathedral and it stands straight.",
+     "vo": "st-lambertus-2"
+    },
+    {
+     "who": "mia",
+     "de": "Da – die Kinder, die Rad schlagen! Süß.",
+     "en": "There – the kids doing cartwheels! Cute.",
+     "vo": "st-lambertus-3"
     },
     {
      "who": "daniel",
-     "de": "Richtig, Jürgen – das Beste aus Köln fließt nach Düsseldorf.",
-     "en": "Right, Jürgen – the best of Cologne flows to Düsseldorf."
+     "de": "Der Radschlägerbrunnen von 1954. Legende: Nach der Schlacht von Worringen 1288 haben die Jungen aus Freude Rad geschlagen.",
+     "en": "The Radschläger fountain of 1954. Legend: after the Battle of Worringen in 1288 the boys cartwheeled for joy.",
+     "vo": "st-lambertus-4"
     },
     {
-     "who": "kenji",
-     "de": "Warum schlagen da Figuren Rad?",
-     "en": "Why are those figures doing cartwheels?"
-    },
-    {
-     "who": "daniel",
-     "de": "Radschläger, unser Stadtsymbol. Früher gab’s dafür von Besuchern ein paar Pfennig.",
-     "en": "Cartwheelers, the city’s mascot. Kids used to earn a few pennies from visitors for it."
+     "who": "sam",
+     "de": "Cartwheels as a city emblem. I like these people.",
+     "en": "Cartwheels as a city emblem. I like these people.",
+     "vo": "st-lambertus-5"
     }
    ]
   },
@@ -495,19 +634,70 @@
    ],
    "talk": [
     {
-     "who": "sam",
+     "who": "kenji",
      "de": "Und wo gehen die Einheimischen wirklich aus?",
-     "en": "So where do the locals actually go out?"
+     "en": "And where do the locals really go out?",
+     "vo": "ratinger-strasse-0"
     },
     {
      "who": "daniel",
-     "de": "Ratinger Straße. Weniger Junggesellenabschiede, mehr Kunststudenten.",
-     "en": "Ratinger Straße. Fewer stag parties, more art students."
+     "de": "Ratinger Straße. Weniger Touristen, mehr Studierende, Künstler und alte Kneipen mit Charakter.",
+     "en": "Ratinger Straße. Fewer tourists, more students, artists and old pubs with character.",
+     "vo": "ratinger-strasse-1"
     },
     {
      "who": "ingrid",
-     "de": "Ich hab bequeme Schuhe an. Die Nacht ist jung.",
-     "en": "I’m wearing comfy shoes. The night is young."
+     "de": "Als ich jung war, wurde da noch nach Mitternacht richtig getanzt. Mit Hut.",
+     "en": "When I was young, people still danced properly there after midnight. Wearing a hat.",
+     "vo": "ratinger-strasse-2"
+    },
+    {
+     "who": "mia",
+     "de": "Gibt es dort auch Konzerte?",
+     "en": "Are there concerts there too?",
+     "vo": "ratinger-strasse-3"
+    },
+    {
+     "who": "daniel",
+     "de": "Ja. In den 70ern gilt die Straße als Wiege des deutschen Punk. Viele spätere Bands haben hier angefangen.",
+     "en": "Yes. In the 70s the street was a cradle of German punk. Many later bands started here.",
+     "vo": "ratinger-strasse-4"
+    },
+    {
+     "who": "juergen",
+     "de": "Punk in Düsseldorf? Ich dachte, hier trägt man Anzug.",
+     "en": "Punk in Düsseldorf? I thought people wore suits here.",
+     "vo": "ratinger-strasse-5"
+    },
+    {
+     "who": "daniel",
+     "de": "Man trägt beides. Manche in derselben Nacht.",
+     "en": "People wear both. Some on the same night.",
+     "vo": "ratinger-strasse-6"
+    },
+    {
+     "who": "sam",
+     "de": "Cheers to that. And what do I order?",
+     "en": "Cheers to that. And what do I order?",
+     "vo": "ratinger-strasse-7"
+    },
+    {
+     "who": "daniel",
+     "de": "Altbier. Dunkel, obergärig, im kleinen Glas. Und wenn du genug hast: Deckel aufs Glas, sonst bringt der Köbes das nächste.",
+     "en": "Altbier. Dark, top-fermented, in a small glass. And when you’ve had enough: coaster on the glass, or the Köbes brings the next one.",
+     "vo": "ratinger-strasse-8"
+    },
+    {
+     "who": "kenji",
+     "de": "Köbes? Wie ein Fabelwesen?",
+     "en": "Köbes? Like a mythical creature?",
+     "vo": "ratinger-strasse-9"
+    },
+    {
+     "who": "daniel",
+     "de": "Fast. Der Kellner. Berühmt für schnelle Sprüche und noch schnelleres Nachschenken.",
+     "en": "Almost. The waiter. Famous for quick remarks and even quicker refills.",
+     "vo": "ratinger-strasse-10"
     }
    ]
   },
@@ -532,56 +722,38 @@
     {
      "who": "mia",
      "de": "Wer ist die Frau mit dem Bild?",
-     "en": "Who’s the woman holding the painting?"
+     "en": "Who’s the woman holding the painting?",
+     "vo": "mutter-ey-kunsthalle-0"
     },
     {
      "who": "daniel",
      "de": "Mutter Ey – Johanna Ey. Erst verkaufte sie Kaffee und Brötchen an Kunststudenten, dann ihre Bilder. Otto Dix hat sie gemalt.",
-     "en": "Mother Ey – Johanna Ey. First she sold coffee and rolls to art students, then their paintings. Otto Dix painted her."
+     "en": "Mother Ey – Johanna Ey. First she sold coffee and rolls to art students, then their paintings. Otto Dix painted her.",
+     "vo": "mutter-ey-kunsthalle-1"
     },
     {
      "who": "kenji",
      "de": "Und das Gebäude daneben?",
-     "en": "And the building next to it?"
+     "en": "And the building next to it?",
+     "vo": "mutter-ey-kunsthalle-2"
     },
     {
      "who": "daniel",
-     "de": "Die Kunsthalle – moderne Kunst, wechselnde Ausstellungen.",
-     "en": "The Kunsthalle – modern art, changing exhibitions."
-    }
-   ]
-  },
-  {
-   "id": "st-andreas",
-   "sight": "St. Andreas",
-   "lat": 51.227373,
-   "lon": 6.775133,
-   "focusXZ": [
-    -260,
-    -279
-   ],
-   "title": {
-    "de": "St. Andreas: Die Hofkirche der Herzöge",
-    "en": "St. Andreas: The Court Church of the Dukes"
-   },
-   "text": {
-    "de": "Die Andreaskirche war die Hofkirche der Herzöge von Pfalz-Neuburg und wurde im frühen 18. Jahrhundert als Jesuitenkirche gebaut. Drinnen liegen Herzöge begraben, darunter Jan Wellem. Draußen wirkt sie unauffällig, doch drinnen ist sie so barock, dass es fast zu viel ist. Direkt hinter der Kirche beginnt die kleine Gasse, die uns gleich zur Neanderkirche führt.",
-    "en": "St. Andreas was the court church of the Palatinate-Neuburg dukes and was built in the early 18th century as a Jesuit church. Dukes are buried inside, among them Jan Wellem. From outside it looks modest, but inside it is so baroque it’s almost too much. Just behind the church starts the little lane that takes us to the Neander Church."
-   },
-   "fact": {
-    "de": "Hier ist Jan Wellem begraben – derselbe, der auf dem Marktplatz als Reiterdenkmal sitzt.",
-    "en": "Jan Wellem is buried here – the same man who sits on his horse on the market square."
-   },
-   "talk": [
+     "de": "Die Kunsthalle – moderne Kunst, wechselnde Ausstellungen. Tipp: An der Kasse fragen, ob es Führungen gibt.",
+     "en": "The Kunsthalle – modern art, changing exhibitions. Tip: ask at the desk whether guided tours are offered.",
+     "vo": "mutter-ey-kunsthalle-3"
+    },
     {
      "who": "ingrid",
-     "de": "Das ist eine Kirche? Von außen wirkt sie so schlicht.",
-     "en": "That’s a church? It looks so plain from outside."
+     "de": "Kunst ist, wenn man hinschaut und sich dabei seltsam fühlt.",
+     "en": "Art is when you look and feel strange about it.",
+     "vo": "mutter-ey-kunsthalle-4"
     },
     {
-     "who": "daniel",
-     "de": "Warte, bis du drinnen warst. Barock bis zur Decke – und Jan Wellem liegt hier begraben.",
-     "en": "Wait till you’ve been inside. Baroque to the ceiling – and Jan Wellem is buried here."
+     "who": "sam",
+     "de": "That’s the best definition I’ve heard all week.",
+     "en": "That’s the best definition I’ve heard all week.",
+     "vo": "mutter-ey-kunsthalle-5"
     }
    ]
   },
@@ -590,19 +762,13 @@
    "sight": null,
    "lat": 51.226721,
    "lon": 6.774458,
-   "via": [
-    [
-     51.2270353,
-     6.7744861
-    ]
-   ],
    "title": {
     "de": "Neanderkirche: Die Kirche im Hinterhof",
     "en": "Neander Church: The Church in the Back Yard"
    },
    "text": {
-    "de": "Die Neanderkirche versteckt sich im Hof: Die reformierte Gemeinde durfte im 17. Jahrhundert nicht an die Straße bauen. Ihren Namen trägt sie nach Joachim Neander, Pfarrer, Dichter und Liederdichter, nach dem auch das Neandertal bei Mettmann heißt – dort fand man 1856 den Neandertaler. Durch die schmale Gasse hinter der Kirche kommst du direkt in die Straße der Andreaskirche. Genau dort, im Hof zwischen Kirche und Gasse, wartet jetzt unser letzter Halt.",
-    "en": "The Neander Church hides in a courtyard: in the 17th century the Reformed congregation wasn’t allowed to build on the street. It is named after Joachim Neander, pastor and hymn writer, who also gave the Neander Valley near Mettmann its name – where the Neanderthal man was found in 1856. The narrow lane behind the church takes you straight to the street of St. Andreas. And right here, in the yard between church and lane, our final stop is waiting."
+    "de": "Die Neanderkirche versteckt sich im Hof: Die reformierte Gemeinde durfte im 17. Jahrhundert nicht an die Straße bauen. Ihren Namen trägt sie nach Joachim Neander, Pfarrer, Dichter und Liederdichter, nach dem auch das Neandertal bei Mettmann heißt – dort fand man 1856 den Neandertaler. Gleich im Hof vor der Kirche wartet unser letzter Halt.",
+    "en": "The Neander Church hides in a courtyard: in the 17th century the Reformed congregation wasn’t allowed to build on the street. It is named after Joachim Neander, pastor and hymn writer, who also gave the Neander Valley near Mettmann its name – where the Neanderthal man was found in 1856. And right in the yard in front of the church, our final stop is waiting."
    },
    "fact": {
     "de": "Das Neandertal wurde nach Joachim Neander benannt, der dort im 17. Jahrhundert Lieder schrieb.",
@@ -610,34 +776,76 @@
    },
    "talk": [
     {
-     "who": "sam",
-     "de": "That church is hiding in a back yard!",
-     "en": "That church is hiding in a back yard!"
+     "who": "daniel",
+     "de": "Weiter geht’s: Wir ziehen zur Neanderkirche. Sie versteckt sich im Hof hinter der Bolkerstraße.",
+     "en": "On we go to the Neander Church. It hides in a courtyard behind Bolkerstraße.",
+     "vo": "neanderkirche-0"
+    },
+    {
+     "who": "mia",
+     "de": "Eine Kirche im Hinterhof? Wie ein Geheimtipp?",
+     "en": "A church in a back yard? Like an insider tip?",
+     "vo": "neanderkirche-1"
     },
     {
      "who": "daniel",
-     "de": "Die Reformierten durften damals nicht an die Straße bauen – also ab in den Hof.",
-     "en": "Back then the Reformed congregation wasn’t allowed to build on the street – so: back yard."
+     "de": "Genau. Die Reformierten durften damals nicht an die Straße bauen. Also ab in den Hof.",
+     "en": "Exactly. Back then the Reformed congregation wasn’t allowed to build on the street. So: into the yard.",
+     "vo": "neanderkirche-2"
+    },
+    {
+     "who": "juergen",
+     "de": "Bauen in zweiter Reihe. Typisch Düsseldorf: elegant, aber unauffällig.",
+     "en": "Building in the second row. Typical Düsseldorf: elegant but discreet.",
+     "vo": "neanderkirche-3"
+    },
+    {
+     "who": "ingrid",
+     "de": "Und wir laufen jetzt durch eine Gasse zwischen zwei Häusern. Mir wird ganz schwindelig.",
+     "en": "And now we’re walking through a lane between two houses. I’m getting dizzy.",
+     "vo": "neanderkirche-4"
+    },
+    {
+     "who": "daniel",
+     "de": "Gasse heißt: Die Altstadt ist so alt, dass sie noch keine Autos kannte. Tipp: Immer in die Gassen schauen, da sind die Überraschungen.",
+     "en": "Lane means: the Old Town is so old it never knew cars. Tip: always look into the lanes, that’s where the surprises are.",
+     "vo": "neanderkirche-5"
+    },
+    {
+     "who": "kenji",
+     "de": "Namensgeber ist Joachim Neander, richtig?",
+     "en": "It’s named after Joachim Neander, right?",
+     "vo": "neanderkirche-6"
+    },
+    {
+     "who": "daniel",
+     "de": "Genau. Pfarrer und Dichter. Nach ihm heißt auch das Neandertal.",
+     "en": "Exactly. Pastor and poet. The Neander Valley is named after him too.",
+     "vo": "neanderkirche-7"
     },
     {
      "who": "juergen",
      "de": "Moment, der Neandertaler ist also Düsseldorfer?",
-     "en": "Hang on, so Neanderthal man is from Düsseldorf?"
+     "en": "Hang on, so Neanderthal man is from Düsseldorf?",
+     "vo": "neanderkirche-8"
     },
     {
      "who": "daniel",
      "de": "Gefunden 1856 im Neandertal, gleich vor der Stadt. Also quasi: der erste Düsseldorfer mit Weltruhm.",
-     "en": "Found in 1856 in the Neander Valley, just outside town. So basically: the first world-famous Düsseldorfer."
+     "en": "Found in 1856 in the Neander Valley, just outside town. So basically: the first world-famous Düsseldorfer.",
+     "vo": "neanderkirche-9"
     },
     {
      "who": "ingrid",
-     "de": "Und jetzt? Biergarten?",
-     "en": "And now? Beer garden?"
+     "de": "Und was hat er getrunken?",
+     "en": "And what did he drink?",
+     "vo": "neanderkirche-10"
     },
     {
      "who": "daniel",
-     "de": "Genau da hinten – letzte Station!",
-     "en": "Right back there – last stop!"
+     "de": "Wasser. Das war das einzige Mal, dass es hier nur Wasser gab.",
+     "en": "Water. That was the only time there was nothing but water here.",
+     "vo": "neanderkirche-11"
     }
    ]
   },
@@ -670,27 +878,32 @@
     {
      "who": "ingrid",
      "de": "Zwei Altbier, bitte!",
-     "en": "Two Altbier, please!"
+     "en": "Two Altbier, please!",
+     "vo": "brauhaus-biergarten-0"
     },
     {
      "who": "juergen",
      "de": "Ich bleibe bei meinem Kölsch. Nein, Scherz – her damit.",
-     "en": "I’m sticking with my Kölsch. No, kidding – bring it."
+     "en": "I’m sticking with my Kölsch. No, kidding – bring it.",
+     "vo": "brauhaus-biergarten-1"
     },
     {
      "who": "daniel",
      "de": "Prost, Leute! Auf die Altstadt!",
-     "en": "Cheers, everyone! To the Old Town!"
+     "en": "Cheers, everyone! To the Old Town!",
+     "vo": "brauhaus-biergarten-2"
     },
     {
      "who": "mia",
      "de": "Prost! Helau!",
-     "en": "Cheers! Helau!"
+     "en": "Cheers! Helau!",
+     "vo": "brauhaus-biergarten-3"
     },
     {
      "who": "sam",
      "de": "Cheers! Best tour ever.",
-     "en": "Cheers! Best tour ever."
+     "en": "Cheers! Best tour ever.",
+     "vo": "brauhaus-biergarten-4"
     }
    ]
   }

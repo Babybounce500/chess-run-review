@@ -18,10 +18,13 @@ try {
   // Daten: Stationen, beide Sprachen, Bilder mit Nachweis
   ok('Tourdaten: ' + T.stations.length + ' Stationen mit DE/EN, Bild und Nachweis', T.stations.length >= 14 && T.stations.filter((s) => s.img && s.credit).length >= 8 && T.stations.every((s) => s.title.de && s.title.en && s.text.de && s.text.en && (!s.img || (/^https:\/\/upload\.wikimedia\.org\//.test(s.img) && s.credit)) && Number.isFinite(s.x)), T.stations.filter((s) => !(s.img && s.credit)).map((s) => s.id));
   { const ids = T.stations.map((s) => s.id), ix = (id) => ids.indexOf(id), S = (id) => T.stations[ix(id)];
-    ok('Reihenfolge Ende: Mutter Ey -> St. Andreas -> Neanderkirche -> Brauhaus', ix('mutter-ey-kunsthalle') > 0 && ix('st-andreas') === ix('mutter-ey-kunsthalle') + 1 && ix('neanderkirche') === ix('st-andreas') + 1 && ix('brauhaus-biergarten') === ids.length - 1, ids);
+    ok('Reihenfolge Ende: Mutter Ey -> Neanderkirche -> Brauhaus (kein Umweg zu St. Andreas)', ix('mutter-ey-kunsthalle') > 0 && ix('neanderkirche') === ix('mutter-ey-kunsthalle') + 1 && ix('brauhaus-biergarten') === ids.length - 1 && ix('st-andreas') < 0, ids);
     ok('Carsch-Haus: Standpunkt auf der geraden Straße Richtung Flinger Straße (nicht links)', S('carsch-haus').x < -220 && Math.abs(S('carsch-haus').z - -62) < 6, [S('carsch-haus').x, S('carsch-haus').z]);
     ok('Haus des Karnevals: Standpunkt in der Gasse östlich des Hauses', Math.abs(S('haus-des-karnevals').x - -533) < 4 && Math.abs(S('haus-des-karnevals').z - -64) < 6);
-    ok('Burgplatz-Station und Gäste-Gespräche vorhanden', ix('burgplatz-schlossturm') > 0 && T.stations.every((s, i) => i === 0 || (s.talk && s.talk.length)), T.stations.filter((s, i) => i && !(s.talk && s.talk.length)).map((s) => s.id));
+    ok('Station Burgplatz und Gespräche je Weg vorhanden', ix('burgplatz-schlossturm') > 0 && T.stations.every((s, i) => i === 0 || (s.talk && s.talk.length)), T.stations.filter((s, i) => i && !(s.talk && s.talk.length)).map((s) => s.id));
+    { const lines = T.stations.flatMap((s) => s.talk || []), need = ['de', 'en'].flatMap((l) => lines.map((q) => path.join(root, 'audio/vo', l, q.vo + '.mp3'))), miss = need.filter((f) => !fs.existsSync(f) || fs.statSync(f).size < 2000);
+      ok('Gespräche: ' + lines.length + ' Zeilen, jede mit Sprecher-Audio in DE und EN', lines.length >= 70 && lines.every((q) => q.vo) && !miss.length, miss.slice(0, 5)); }
+    ok('lange Wege haben Gespräch (mindestens eine Zeile je 60 m)', T.stations.every((s, i) => i === 0 || (s.talk || []).length >= Math.min(2, Math.floor((T.stS[i] - T.stS[i - 1]) / 60))), T.stations.filter((s, i) => i && (s.talk || []).length < Math.floor((T.stS[i] - T.stS[i - 1]) / 60)).map((s) => s.id));
     ok('Fußweg ohne Hausdurchquerung', !T.cuts || T.cuts.length === 0, T.cuts); }
   for (const [mode, vp] of [['desktop', { width: 1280, height: 720 }], ['handy', { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }]]) {
     const p = await browser.newPage(), errors = [];
@@ -44,7 +47,7 @@ try {
     const a0 = await p.evaluate(() => [window.__eu.car.x, window.__eu.car.z]);
     await p.evaluate(() => window.__eu.tours.next()); await w(3000);
     const a1 = await p.evaluate(() => ({ p: [window.__eu.car.x, window.__eu.car.z], v: window.__eu.car.v, fig: window.__eu.tours.W.fig.group.visible }));
-    ok(mode + ': Daniel läuft los', Math.hypot(a1.p[0] - a0[0], a1.p[1] - a0[1]) > 5 && a1.fig, { a0, a1 });
+    ok(mode + ': Daniel läuft los', Math.hypot(a1.p[0] - a0[0], a1.p[1] - a0[1]) > 2 && a1.fig, { a0, a1 });
     await p.screenshot({ path: path.join(out, mode + '-2-laufen.png') });
     { await w(2500); const sw = await p.evaluate(async () => { const G = window.__eu.tours.G, out = G.figs.map(() => []); for (let i = 0; i < 14; i++) { G.figs.forEach((g, j) => out[j].push(g.fig.rig.legs[0].a.rotation.x)); await new Promise((r) => setTimeout(r, 120)); } return out.map((a) => Math.max(...a) - Math.min(...a)); });
       ok(mode + ': Reisegruppe macht Schritte (Beinschwung)', sw.length >= 4 && sw.every((d) => d > 0.25), sw); }

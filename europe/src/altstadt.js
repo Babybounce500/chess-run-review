@@ -12,8 +12,8 @@ export function altReplace(A) { const out = []; if (!A) return out; for (const k
 // Gibt eine Funktion zurück: Grundriss [[x,z],...] -> Teilstücke (Liste von Grundrissen) oder null, wenn nichts geschnitten wird.
 export function altClip(A, path) {
   if (!A) return null;
-  const S = [];   // nur die Schneider-Wibbel-Gasse wird freigeschnitten; alle anderen Wege laufen außen herum
-  for (const p of A.passages || []) { if (p.id !== 45685265) continue; const L = p.len / 2 + 2.5; S.push([p.x - p.ux * L, p.z - p.uz * L, p.x + p.ux * L, p.z + p.uz * L, 2.4]); }
+  const S = [];   // alle Hausdurchgänge werden freigeschnitten (der Weg führt nur durch freie Durchgänge, nie durch Häuser)
+  for (const p of A.passages || []) { const L = p.len / 2 + 2.5; S.push([p.x - p.ux * L, p.z - p.uz * L, p.x + p.ux * L, p.z + p.uz * L, 2.4]); }
   const area = (P) => { let a = 0; for (let i = 0, n = P.length; i < n; i++) { const p = P[i], q = P[(i + 1) % n]; a += p[0] * q[1] - q[0] * p[1]; } return Math.abs(a) / 2; };
   const half = (P, f) => { const out = []; for (let i = 0, n = P.length; i < n; i++) { const a = P[i], b = P[(i + 1) % n], fa = f(a), fb = f(b); if (fa >= 0) out.push(a); if ((fa >= 0) !== (fb >= 0)) { const t = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } } return out; };
   const sub = (P, s) => { const [ax, az, bx, bz, w] = s, L = Math.hypot(bx - ax, bz - az); if (L < 0.05) return [P]; const ux = (bx - ax) / L, uz = (bz - az) / L, sd = (q) => (q[0] - ax) * -uz + (q[1] - az) * ux, tt = (q) => (q[0] - ax) * ux + (q[1] - az) * uz;

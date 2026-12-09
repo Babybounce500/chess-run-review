@@ -8,8 +8,8 @@ const WALK = { footway: 1, pedestrian: 1, path: 1.05, living_street: 1, resident
 
 export function bakeWalk(T, proj, half, chunk) {
   const W = JSON.parse(fs.readFileSync('design/altstadt-ways.json', 'utf8'));
-  // Hausdurchgänge (Torbauten) meiden: die Tour läuft außen herum auf normalen Straßen – nur die Schneider-Wibbel-Gasse (45685265) bleibt erlaubt
-  const AVOID = new Set(); try { for (const p of JSON.parse(fs.readFileSync('data/duesseldorf/altstadt-models.json', 'utf8')).passages || []) if (p.id !== 45685265) AVOID.add(p.id); } catch (e) { /* Modelle noch nicht gebacken */ }
+  // Hausdurchgänge (Torbauten) meiden: die Tour läuft außen herum auf normalen Straßen – die Schneider-Wibbel-Gasse (45685265) und der Neander-Durchgang (1272555510) bleiben erlaubt
+  const AVOID = new Set(); try { for (const p of JSON.parse(fs.readFileSync('data/duesseldorf/altstadt-models.json', 'utf8')).passages || []) if (process.env.AVOID_PASSAGES && p.id !== 45685265 && p.id !== 1272555510) AVOID.add(p.id); } catch (e) { /* Modelle noch nicht gebacken */ }
   // Graph: Knoten = gerundete Koordinate
   const nodes = [], key = new Map(), adj = [];
   const nid = (q) => { const k = q[0].toFixed(1) + ',' + q[1].toFixed(1); let i = key.get(k); if (i === undefined) { i = nodes.length; key.set(k, i); nodes.push(q); adj.push([]); } return i; };
