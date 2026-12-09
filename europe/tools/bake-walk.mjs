@@ -35,6 +35,8 @@ export function bakeWalk(T, proj, half, chunk) {
     if (from[t] < 0 && s !== t) return null; const out = []; for (let u = t; u >= 0; u = from[u]) { out.push(nodes[u]); if (u === s) break; } return out.reverse();
   }
   // Wegpunkte: Station (Standpunkt = nächster Punkt auf dem Fußweg), davor optionale Zwischenziele (via)
+  // Handverbindungen (design: links = [[[x,z],[x,z]], ...]): Querungen, die im OSM-Netz fehlen
+  for (const [p, q] of T.links || []) { const u = snap(p, false).n, v = snap(q, false).n, l = Math.hypot(p[0] - q[0], p[1] - q[1]); adj[u].push([v, l]); adj[v].push([u, l]); }
   const pts = [], stIdx = [];
   const push = (q) => { const l = pts[pts.length - 1]; if (!l || Math.hypot(q[0] - l[0], q[1] - l[1]) > 0.3) pts.push([Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10]); };
   let prev = null;
