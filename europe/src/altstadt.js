@@ -8,13 +8,12 @@ import { person } from './nb/figure.js';
 // LoD2-Bauwerke, die hier durch Detailmodelle ersetzt werden: [x, z, Radius um den Grundriss-Mittelpunkt]
 export function altReplace(A) { const out = []; if (!A) return out; for (const k of ['carsch', 'hdk', 'pegel']) for (const l of (A[k] && A[k].lod) || []) out.push([l.x, l.z, 2]); for (const c of A.clear || []) out.push(c); return out; }
 
-// Hausdurchgänge und Tourweg freischneiden: Grundrisse werden um einen Streifen entlang der Durchgänge/des Fußwegs gekürzt.
+// Hausdurchgang der Schneider-Wibbel-Gasse freischneiden: Grundrisse werden um einen Streifen entlang des Durchgangs gekürzt.
 // Gibt eine Funktion zurück: Grundriss [[x,z],...] -> Teilstücke (Liste von Grundrissen) oder null, wenn nichts geschnitten wird.
 export function altClip(A, path) {
   if (!A) return null;
-  const S = [];
-  for (const p of A.passages || []) { const L = p.len / 2 + 2.5; S.push([p.x - p.ux * L, p.z - p.uz * L, p.x + p.ux * L, p.z + p.uz * L, 2.4]); }
-  for (let i = 1; i < (path || []).length; i++) S.push([path[i - 1][0], path[i - 1][1], path[i][0], path[i][1], 1.7]);
+  const S = [];   // nur die Schneider-Wibbel-Gasse wird freigeschnitten; alle anderen Wege laufen außen herum
+  for (const p of A.passages || []) { if (p.id !== 45685265) continue; const L = p.len / 2 + 2.5; S.push([p.x - p.ux * L, p.z - p.uz * L, p.x + p.ux * L, p.z + p.uz * L, 2.4]); }
   const area = (P) => { let a = 0; for (let i = 0, n = P.length; i < n; i++) { const p = P[i], q = P[(i + 1) % n]; a += p[0] * q[1] - q[0] * p[1]; } return Math.abs(a) / 2; };
   const half = (P, f) => { const out = []; for (let i = 0, n = P.length; i < n; i++) { const a = P[i], b = P[(i + 1) % n], fa = f(a), fb = f(b); if (fa >= 0) out.push(a); if ((fa >= 0) !== (fb >= 0)) { const t = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } } return out; };
   const sub = (P, s) => { const [ax, az, bx, bz, w] = s, L = Math.hypot(bx - ax, bz - az); if (L < 0.05) return [P]; const ux = (bx - ax) / L, uz = (bz - az) / L, sd = (q) => (q[0] - ax) * -uz + (q[1] - az) * ux, tt = (q) => (q[0] - ax) * ux + (q[1] - az) * uz;
@@ -172,12 +171,12 @@ export function createAltstadt({ THREE, scene, MATS, addSolid, A, tourPath }) {
   /* ---------- Burgplatz: Radschlägerbrunnen (1954) und Stadterhebungsmonument (1988) ---------- */
   if (A.burg) {
     { const [x, z] = A.burg.rad, g = grp(x, z, 0, -1), K = kit(g);
-      K.cyl(STONE2, 0, 0, 0, 2.3, 0.55, 2.3, 24); K.cyl(WATER, 0, 0.5, 0, 2.1, 0.05, 2.1, 24); K.cyl(STONE, 0, 0.5, 0, 0.55, 1.0, 0.45, 14); K.cyl(STONE2, 0, 1.45, 0, 0.7, 0.12, 0.7, 14);
+      K.cyl(STONE2, 0, 0, 0, 1.7, 0.55, 1.7, 24); K.cyl(WATER, 0, 0.5, 0, 1.55, 0.05, 1.55, 24); K.cyl(STONE, 0, 0.5, 0, 0.55, 1.0, 0.45, 14); K.cyl(STONE2, 0, 1.45, 0, 0.7, 0.12, 0.7, 14);
       const s = statue({ skin: '#000', hair: '#000', cut: 5, outfit: 'tee', size: 0.95 }, (r) => { r.arms[0].a.rotation.z = -2.7; r.arms[1].a.rotation.z = 2.7; r.legs[0].a.rotation.z = -0.8; r.legs[1].a.rotation.z = 0.8; r.legs[0].a.rotation.x = 0.0; r.legs[1].a.rotation.x = 0.0; });
       s.position.set(0, 2.05, 0); s.rotation.z = 0.55; g.add(s);
       const JET = M('alt-jet', { color: 0xcfe6f0, transparent: true, opacity: 0.6, depthWrite: false });
-      for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; K.rod(JET, [Math.cos(a) * 1.4, 0.55, Math.sin(a) * 1.4], [Math.cos(a) * 0.75, 1.3, Math.sin(a) * 0.75], 0.025); }
-      collect(g); solidRect(g, -2.3, -2.3, 2.3, 2.3); built.push(['Radschlägerbrunnen', 1]); }
+      for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; K.rod(JET, [Math.cos(a) * 1.05, 0.55, Math.sin(a) * 1.05], [Math.cos(a) * 0.6, 1.3, Math.sin(a) * 0.6], 0.025); }
+      collect(g); solidRect(g, -1.7, -1.7, 1.7, 1.7); built.push(['Radschlägerbrunnen', 1]); }
     { const [x, z] = A.burg.erh, g = grp(x, z, 0, -1), K = kit(g);
       K.box(STONE2, -2.2, 0, -1.3, 2.2, 0.2, 1.3); K.box(STONE, -1.9, 0.2, -1.0, 1.9, 0.5, 1.0); K.box(STONE2, -1.6, 0.5, -0.7, 1.6, 1.1, 0.7);
       K.box(BRONZE, -1.35, 1.1, -0.5, 1.35, 1.25, 0.5);
@@ -258,23 +257,23 @@ export function createAltstadt({ THREE, scene, MATS, addSolid, A, tourPath }) {
     for (let k = 0; k < line.length - 1; k++) {
       const a = line[k], b = line[k + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, nx = -uz, nz = ux;
       const x0 = Math.max(0, K0.from - s), x1 = Math.min(L, K0.to - s); s += L; if (x1 <= x0) continue;
-      const g = grp(a[0], a[1], nx, nz), Kk = kit(g), F = -K0.front, B = -K0.back, Hh = 4.4;
+      const g = grp(a[0], a[1], nx, nz), Kk = kit(g), F = -K0.front, B = -K0.back, Hh = 2.5;   // niedrig: liegt am Ufer unterhalb der Promenade (Boden ist flach), der Blick zum Rhein bleibt frei
       Kk.box(STONE, x0, 0, F, x1, Hh, B); Kk.box(STONE2, x0, Hh - 0.35, F - 0.15, x1, Hh, B); Kk.box(STONE2, x0, 0, F - 0.1, x1, 0.4, F);
-      for (let x = x0 + 0.6; x < x1 - 0.5; x += 1.25) Kk.box(STONE2, x - 0.08, Hh, F + 0.1, x + 0.08, Hh + 1.0, F + 0.26);   // Balustrade oben
-      Kk.box(STONE2, x0, Hh + 1.0, F + 0.05, x1, Hh + 1.12, F + 0.32); Kk.box(M('alt-pave', { color: 0x9a948a }), x0, Hh - 0.02, F, x1, Hh + 0.02, B);
+      for (let x = x0 + 0.6; x < x1 - 0.5; x += 1.25) Kk.box(STONE2, x - 0.08, Hh, F + 0.1, x + 0.08, Hh + 0.35, F + 0.26);   // niedrige Brüstung
+      Kk.box(STONE2, x0, Hh + 0.35, F + 0.05, x1, Hh + 0.45, F + 0.32); Kk.box(M('alt-pave', { color: 0x9a948a }), x0, Hh - 0.02, F, x1, Hh + 0.02, B);
       const nb = Math.floor((x1 - x0) / 4.6);
       for (let i = 0; i < nb; i++) { const xc = x0 + (i + 0.5) * (x1 - x0) / nb; bay++;
-        Kk.box(STONE2, xc - 2.3, 0, F - 0.22, xc - 1.75, Hh - 0.35, F); Kk.box(STONE2, xc + 1.75, 0, F - 0.22, xc + 2.3, Hh - 0.35, F);
-        Kk.add(archShape(3.3, 3.6), SHOP, [xc, 0, F - 0.02], null, [0, Math.PI, 0]); Kk.add(new THREE.TorusGeometry(1.65, 0.14, 6, 16, Math.PI), STONE2, [xc, 1.95, F - 0.06], null, [0, Math.PI, 0]);
-        Kk.box(WOOD, xc - 0.45, 0, F - 0.06, xc + 0.45, 2.3, F - 0.03); Kk.sph(LAMP, xc - 1.95, 2.9, F - 0.35, 0.15, 0.2, 0.15);
-        if (bay % 3 === 1) Kk.add(new THREE.PlaneGeometry(2.4, 0.45), sign(KWORDS[(bay / 3 | 0) % KWORDS.length], '#1f2b3a', '#f1d58a', 'bold 64px Georgia'), [xc, 3.82, F - 0.08], null, [0, Math.PI, 0]);
+        Kk.box(STONE2, xc - 2.3, 0, F - 0.22, xc - 1.6, Hh - 0.3, F); Kk.box(STONE2, xc + 1.6, 0, F - 0.22, xc + 2.3, Hh - 0.3, F);
+        Kk.add(archShape(3.0, 2.2), SHOP, [xc, 0, F - 0.02], null, [0, Math.PI, 0]); Kk.add(new THREE.TorusGeometry(1.5, 0.12, 6, 16, Math.PI), STONE2, [xc, 0.7, F - 0.06], null, [0, Math.PI, 0]);
+        Kk.box(WOOD, xc - 0.45, 0, F - 0.06, xc + 0.45, 1.75, F - 0.03); Kk.sph(LAMP, xc - 1.95, 2.0, F - 0.35, 0.13, 0.17, 0.13);
+        if (bay % 3 === 1) Kk.add(new THREE.PlaneGeometry(1.8, 0.34), sign(KWORDS[(bay / 3 | 0) % KWORDS.length], '#1f2b3a', '#f1d58a', 'bold 64px Georgia'), [xc, 2.3, F - 0.08], null, [0, Math.PI, 0]);
         // Terrasse auf der unteren Promenade: Tisch, Stühle, Sonnenschirm
         if (bay % 2) { const tz = F - 3.4, um = UMB[bay % 3]; Kk.cyl(DARK, xc, 0, tz, 0.05, 0.74); Kk.cyl(WOODL, xc, 0.74, tz, 0.45, 0.05); for (const [dx, dz] of [[0.75, 0], [-0.75, 0], [0, 0.75], [0, -0.75]]) Kk.box(DARK, xc + dx - 0.2, 0.45, tz + dz - 0.2, xc + dx + 0.2, 0.5, tz + dz + 0.2);
           Kk.cyl(STEEL, xc, 0.74, tz, 0.03, 1.7); Kk.add(new THREE.ConeGeometry(1.5, 0.55, 8, 1, true), DS(um), [xc, 2.6, tz]); }
       }
-      for (let x = x0 + 0.3; x < x1; x += 0.8) Kk.sph(FAIRY, x, 3.55 - Math.abs(Math.sin(x * 0.68)) * 0.35, F - 0.5, 0.05);   // Lichterkette vor den Bögen
+      for (let x = x0 + 0.3; x < x1; x += 0.8) Kk.sph(FAIRY, x, 2.45 - Math.abs(Math.sin(x * 0.68)) * 0.3, F - 0.5, 0.05);   // Lichterkette vor den Bögen
       // Platanen und Laternen auf der oberen Promenade (landseitig)
-      for (let x = x0 + 4; x < x1; x += 9) { Kk.cyl(M('alt-trunk', { color: 0x8a7c66 }), x, 0, 3.2, 0.22, 3.4); Kk.sph(M('alt-crown', { color: 0x4f7a3c }), x, 5.2, 3.2, 2.6, 2.1, 2.6); }
+      for (let x = x0 + 6; x < x1; x += 14) { Kk.cyl(M('alt-trunk', { color: 0x8a7c66 }), x, 0, 4.4, 0.2, 3.0); Kk.sph(M('alt-crown', { color: 0x4f7a3c }), x, 4.6, 4.4, 2.0, 1.6, 2.0); }
       for (let x = x0 + 8.5; x < x1; x += 18) { Kk.cyl(STEEL, x, 0, 1.2, 0.07, 4.6); Kk.cyl(LAMP, x, 4.6, 1.2, 0.32, 0.12); }
       collect(g); solidRect(g, x0, F, x1, B);
     }

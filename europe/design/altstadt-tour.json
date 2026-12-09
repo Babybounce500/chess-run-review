@@ -4,8 +4,8 @@
   "en": "Old Town on Foot: A Walk Along the Longest Bar in the World"
  },
  "intro": {
-  "de": "Sechzehn Stationen, rund 3 Kilometer, gut eine Stunde zu Fuß: Diese Tour führt dich vom Heinrich-Heine-Platz durch die Gassen der Altstadt, ans Rheinufer, zur schiefen Kirchturmspitze und über Kunstakademie und Neanderkirche bis in den Biergarten. An jeder Station gibt es eine Geschichte, eine Zahl zum Angeben und das echte Foto der Sehenswürdigkeit. Folge der Markierung – und denk dran: Hier sagt man Helau.",
-  "en": "Sixteen stops, about 3 kilometres, a little over an hour on foot: this tour takes you from Heinrich-Heine-Platz through the Old Town lanes, down to the Rhine, past a twisted church spire and past the Art Academy and the Neander Church to a beer garden. Every stop has a story, a fact to show off with and a real photo of the sight. Follow the marker – and remember: around here, you shout Helau."
+  "de": "Fünfzehn Stationen, rund 3 Kilometer, gut eine Stunde zu Fuß: Diese Tour führt dich vom Heinrich-Heine-Platz durch die Gassen der Altstadt, ans Rheinufer, zur schiefen Kirchturmspitze und über die Ratinger Straße und Mutter Ey zur Neanderkirche und bis in den Biergarten. An jeder Station gibt es eine Geschichte, eine Zahl zum Angeben und das echte Foto der Sehenswürdigkeit. Folge der Markierung – und denk dran: Hier sagt man Helau.",
+  "en": "Fifteen stops, about 3 kilometres, a little over an hour on foot: this tour takes you from Heinrich-Heine-Platz through the Old Town lanes, down to the Rhine, past a twisted church spire and along Ratinger Straße and Mother Ey to the Neander Church and a beer garden. Every stop has a story, a fact to show off with and a real photo of the sight. Follow the marker – and remember: around here, you shout Helau."
  },
  "outro": {
   "de": "Tour geschafft – und ein Altbier hast du dir auch verdient! Du kennst jetzt den Schneider, der seiner eigenen Beerdigung zusah, das Kaufhaus, das 23 Meter umzog, die Radschläger vom Burgplatz und den Turm, der schief bleiben durfte. Die Route bleibt auf der Karte – lauf sie jederzeit noch einmal nach. Prost und Helau!",
@@ -372,12 +372,12 @@
     -190
    ],
    "title": {
-    "de": "Burgplatz: Radschläger und die Stadterhebung",
-    "en": "Burgplatz: Cartwheelers and the Founding of the City"
+    "de": "Burgplatz: Die Stadterhebung",
+    "en": "Burgplatz: The Founding of the City"
    },
    "text": {
-    "de": "Auf dem Burgplatz stand einst das Schloss der Herzöge – übrig ist der Schlossturm. Hier siehst du gleich zwei Denkmäler. Der Radschlägerbrunnen von 1954 zeigt Düsseldorfs Wahrzeichen: Kinder, die vor Freude Rad schlagen. Der Legende nach schlugen die Jungen nach der Schlacht von Worringen am 5. Juni 1288 Rad, weil der Graf von Berg gewonnen hatte – und am 14. August 1288 bekam das Dorf an der Düssel Stadtrechte. Genau das feiert das Stadterhebungsmonument mit Szenen der Schlacht und der Urkunde. Seitdem schlagen Düsseldorfer Kinder bei jeder Gelegenheit Rad.",
-    "en": "The dukes’ castle once stood on Burgplatz – only the Castle Tower is left. Here you get two monuments at once. The Radschläger fountain of 1954 shows Düsseldorf’s emblem: children turning cartwheels for joy. Legend says the boys cartwheeled after the Battle of Worringen on 5 June 1288, because the Count of Berg had won – and on 14 August 1288 the village on the Düssel received its city rights. That is what the City Elevation Monument celebrates, with scenes of the battle and the charter. Ever since, Düsseldorf kids cartwheel at every opportunity."
+    "de": "Auf dem Burgplatz stand einst das Schloss der Herzöge – übrig ist der Schlossturm. Hier steht das Stadterhebungsmonument von 1988: Bronzene Szenen der Schlacht von Worringen am 5. Juni 1288 und der Besiegelung der Urkunde. Nach dem Sieg des Grafen von Berg bekam das kleine Dorf an der Düssel am 14. August 1288 die Stadtrechte. Das ist Düsseldorfs Geburtsstunde als Stadt – gefeiert wird bis heute.",
+    "en": "The dukes’ castle once stood on Burgplatz – only the Castle Tower is left. Here you find the City Elevation Monument of 1988: bronze scenes of the Battle of Worringen on 5 June 1288 and the sealing of the charter. After the Count of Berg’s victory, the little village on the Düssel received its city rights on 14 August 1288. That is Düsseldorf’s birth as a city – and it is celebrated to this day."
    },
    "fact": {
     "de": "Die Stadterhebungsurkunde stammt vom 14. August 1288 – deshalb feiert Düsseldorf seinen Geburtstag im August.",
@@ -386,19 +386,29 @@
    "talk": [
     {
      "who": "mia",
-     "de": "Warum machen die Kinder da Rad?",
-     "en": "Why are those kids doing cartwheels?"
+     "de": "Und wer hat den Turm hier stehen lassen?",
+     "en": "And who let the tower stay here?"
     },
     {
      "who": "daniel",
-     "de": "Das ist das Wahrzeichen der Stadt. Nach der Schlacht von Worringen 1288 sollen die Jungs vor Freude Rad geschlagen haben.",
-     "en": "That’s the city’s emblem. After the Battle of Worringen in 1288 the boys supposedly cartwheeled for joy."
+     "de": "Vom Schloss blieb nur der Schlossturm – der Rest brannte 1872 ab. Heute ist er ein Wahrzeichen direkt am Rhein.",
+     "en": "Only the Castle Tower survived – the rest burned down in 1872. Today it is a landmark right on the Rhine."
     },
     {
      "who": "juergen",
-     "de": "Rad schlagen kann ich auch. In Köln heißt das Karneval.",
-     "en": "I can cartwheel too. In Cologne we call that carnival."
+     "de": "Ein Turm als Wahrzeichen. Bei uns in Köln heißt das Dom.",
+     "en": "A tower as a landmark. In Cologne we call that a cathedral."
     }
+   ],
+   "via": [
+    [
+     -616,
+     -130
+    ],
+    [
+     -600,
+     -185
+    ]
    ]
   },
   {
@@ -411,8 +421,8 @@
     "en": "St. Lambertus: The Spire That Was Allowed to Stay Crooked"
    },
    "text": {
-    "de": "St. Lambertus ist schon 1159 urkundlich belegt; die heutige gotische Backsteinkirche wurde ab 1370 gebaut und 1394 geweiht. Drinnen ruhen die Reliquien des heiligen Apollinaris, die die Herzogsfamilie aus Remagen hierherbringen ließ – seitdem ist er Stadtpatron. Und jetzt nach oben schauen: Die Turmspitze ist verdreht! Nach einem Brand 1815 wurde sie neu gebaut, vermutlich mit zu frischem, feuchtem Holz, das sich beim Trocknen verzog. Nach dem Zweiten Weltkrieg baute man sie auf Wunsch der Bevölkerung wieder genau so auf: schief. Die Sage hat eine andere Erklärung – da hatte der Teufel seine Finger im Spiel.",
-    "en": "St. Lambertus is documented as early as 1159; today's Gothic brick church was begun in 1370 and consecrated in 1394. Inside rest the relics of Saint Apollinaris, brought here from Remagen by the ducal family – he has been the city's patron saint ever since. Now look up: the spire is twisted! After a fire in 1815 it was rebuilt, probably with fresh, damp timber that warped as it dried. When it was restored after the Second World War, locals wanted it back exactly as it was: crooked. Legend has another explanation – the devil had a hand in it."
+    "de": "St. Lambertus ist schon 1159 urkundlich belegt; die heutige gotische Backsteinkirche wurde ab 1370 gebaut und 1394 geweiht. Drinnen ruhen die Reliquien des heiligen Apollinaris, die die Herzogsfamilie aus Remagen hierherbringen ließ – seitdem ist er Stadtpatron. Und jetzt nach oben schauen: Die Turmspitze ist verdreht! Nach einem Brand 1815 wurde sie neu gebaut, vermutlich mit zu frischem, feuchtem Holz, das sich beim Trocknen verzog. Nach dem Zweiten Weltkrieg baute man sie auf Wunsch der Bevölkerung wieder genau so auf: schief. Die Sage hat eine andere Erklärung – da hatte der Teufel seine Finger im Spiel. Zwischen den Platanen vor der Kirche steht der Radschlägerbrunnen von 1954: Kinder schlagen Rad – die Legende erzählt, die Jungen hätten nach der Schlacht von Worringen 1288 vor Freude Räder geschlagen. Seitdem ist das Radschlagen das Wahrzeichen der Stadt.",
+    "en": "St. Lambertus is documented as early as 1159; today's Gothic brick church was begun in 1370 and consecrated in 1394. Inside rest the relics of Saint Apollinaris, brought here from Remagen by the ducal family – he has been the city's patron saint ever since. Now look up: the spire is twisted! After a fire in 1815 it was rebuilt, probably with fresh, damp timber that warped as it dried. When it was restored after the Second World War, locals wanted it back exactly as it was: crooked. Legend has another explanation – the devil had a hand in it. Between the plane trees in front of the church stands the Radschläger fountain of 1954: children turning cartwheels – legend says the boys cartwheeled for joy after the Battle of Worringen in 1288. Ever since, cartwheeling has been the city’s emblem."
    },
    "fact": {
     "de": "Einer Sage nach verdrehte der Teufel den Turm im Wutanfall, als er die Kirche herausreißen wollte.",
@@ -498,54 +508,6 @@
      "who": "ingrid",
      "de": "Ich hab bequeme Schuhe an. Die Nacht ist jung.",
      "en": "I’m wearing comfy shoes. The night is young."
-    }
-   ]
-  },
-  {
-   "id": "kunstakademie-beuys",
-   "sight": "Kunstakademie Düsseldorf",
-   "lat": 51.23055,
-   "lon": 6.77426,
-   "title": {
-    "de": "Joseph Beuys: Ist das Kunst oder kann das weg?",
-    "en": "Joseph Beuys: Is It Art or Can It Go?"
-   },
-   "text": {
-    "de": "Vor uns die Kunstakademie, gegründet 1773, Hauptgebäude von 1879. Hier lehrte Joseph Beuys von 1961 bis 1972 – ein Künstler, dessen Werke aus Fett und Filz so manchen überforderten. 1982 brachte er in Raum 3 rund fünf Kilo Butter in eine Zimmerecke: die „Fettecke“. 1986, kurz nach seinem Tod, entfernte der Hausmeister das vermeintliche Schmutzfett. Am Ende zahlte das Land 40.000 Mark im Vergleich. Schon 1973 hatten Gäste einer Feier in Leverkusen eine Beuys-Badewanne blank geschrubbt, um darin Gläser zu spülen. Seitdem fragt man sich vor moderner Kunst gern: Ist das Kunst – oder kann das weg?",
-    "en": "Here's the Art Academy, founded in 1773, main building from 1879. Joseph Beuys taught here from 1961 to 1972 – his works of fat and felt baffled many. In 1982 he pressed about five kilos of butter into a corner of Room 3: the “Fat Corner”. In 1986, shortly after his death, the caretaker cleaned away what looked like grime. The state eventually paid 40,000 marks in a settlement. Back in 1973, guests at a party in Leverkusen had already scrubbed a Beuys bathtub clean to rinse glasses in it. Ever since, people ask in front of modern art: is it art – or can it go?"
-   },
-   "fact": {
-    "de": "Für die geschrubbte Badewanne sprach ein Gericht dem Leihgeber schließlich 58.000 Mark Schadensersatz zu.",
-    "en": "For the scrubbed bathtub, a court finally awarded the lender 58,000 marks in damages."
-   },
-   "img": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a5/Kunstakademie_in_Duesseldorf-Altstadt%2C_von_Nordwesten.jpg/1280px-Kunstakademie_in_Duesseldorf-Altstadt%2C_von_Nordwesten.jpg",
-   "credit": "Wiegels, CC BY 3.0, https://commons.wikimedia.org/wiki/File:Kunstakademie_in_Duesseldorf-Altstadt,_von_Nordwesten.jpg",
-   "sources": [
-    "https://de.wikipedia.org/wiki/Kunstakademie_D%C3%BCsseldorf",
-    "https://de.wikipedia.org/wiki/Fettecke",
-    "https://taz.de/40000-Mark-fuer-fuenf-Pfund-Butter/!1830547",
-    "https://de.wikipedia.org/wiki/Joseph_Beuys%E2%80%99_Badewanne"
-   ],
-   "talk": [
-    {
-     "who": "kenji",
-     "de": "Haben hier berühmte Künstler studiert?",
-     "en": "Did famous artists study here?"
-    },
-    {
-     "who": "daniel",
-     "de": "Gerhard Richter, Andreas Gursky, Katharina Sieverding – und Joseph Beuys hat hier gelehrt. Die Liste ist lang.",
-     "en": "Gerhard Richter, Andreas Gursky, Katharina Sieverding – and Joseph Beuys taught here. The list is long."
-    },
-    {
-     "who": "juergen",
-     "de": "Und die Sache mit der Badewanne?",
-     "en": "And the bathtub story?"
-    },
-    {
-     "who": "daniel",
-     "de": "Kommt gleich. Psst.",
-     "en": "Coming up. Shh."
     }
    ]
   },

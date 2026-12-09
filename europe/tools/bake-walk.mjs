@@ -8,11 +8,13 @@ const WALK = { footway: 1, pedestrian: 1, path: 1.05, living_street: 1, resident
 
 export function bakeWalk(T, proj, half, chunk) {
   const W = JSON.parse(fs.readFileSync('design/altstadt-ways.json', 'utf8'));
+  // Hausdurchgänge (Torbauten) meiden: die Tour läuft außen herum auf normalen Straßen – nur die Schneider-Wibbel-Gasse (45685265) bleibt erlaubt
+  const AVOID = new Set(); try { for (const p of JSON.parse(fs.readFileSync('data/duesseldorf/altstadt-models.json', 'utf8')).passages || []) if (p.id !== 45685265) AVOID.add(p.id); } catch (e) { /* Modelle noch nicht gebacken */ }
   // Graph: Knoten = gerundete Koordinate
   const nodes = [], key = new Map(), adj = [];
   const nid = (q) => { const k = q[0].toFixed(1) + ',' + q[1].toFixed(1); let i = key.get(k); if (i === undefined) { i = nodes.length; key.set(k, i); nodes.push(q); adj.push([]); } return i; };
   for (const w of W.ways) {
-    const f = WALK[w.h]; if (!f) continue;
+    const f = WALK[w.h]; if (!f || AVOID.has(w.id)) continue;
     if (w.t === 'yes' || (w.l !== undefined && w.l < 0)) continue;   // unterirdisch (U-Bahn-Passagen, Tunnel)
     const P = w.g.map(([la, lo]) => proj(la, lo));
     for (let k = 0; k < P.length - 1; k++) { const a = nid(P[k]), b = nid(P[k + 1]), l = Math.hypot(P[k + 1][0] - P[k][0], P[k + 1][1] - P[k][1]); adj[a].push([b, l * f]); adj[b].push([a, l * f]); }

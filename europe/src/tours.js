@@ -248,7 +248,7 @@ export function createTours({ THREE, scene, car, D, sights, pickVehicle, toast, 
   }
   function walkNext() {
     if (W.cur >= 0) { W.cur = -1; if (W.k >= W.data.stations.length) { W.atEnd = true; walkInfo(W.data.outro); setTimeout(() => { if (T.active === 'walk' && W.atEnd) stop(W.lang === 'de' ? '🏁 Altstadt-Tour geschafft!' : '🏁 Old Town tour complete!'); }, 12000); return; }
-      const st = W.data.stations[W.k]; setDest && setDest({ name: L(st.title), x: st.x, z: st.z, kind: 'tour' }); card.hidden = false; $('tourimg').hidden = true; $('tourcredit').hidden = true; $('tourstep').textContent = '🚶 ' + (W.lang === 'de' ? 'Weiter zu Station ' : 'On to stop ') + (W.k + 1); $('tourname').textContent = L(st.title); G.chat = []; $('tourdesc').textContent = ''; return; }
+      const st = W.data.stations[W.k]; card.hidden = false; $('tourimg').hidden = true; $('tourcredit').hidden = true; $('tourstep').textContent = '🚶 ' + (W.lang === 'de' ? 'Weiter zu Station ' : 'On to stop ') + (W.k + 1); $('tourname').textContent = L(st.title); G.chat = []; $('tourdesc').textContent = ''; return; }
     if (W.atEnd) return stop(W.lang === 'de' ? '🏁 Altstadt-Tour geschafft!' : '🏁 Old Town tour complete!');
     W.s = W.stS[W.k]; arrive();   // während des Laufens: direkt zur nächsten Station springen
   }

@@ -18,10 +18,10 @@ for (let i = 3; i <= 6; i++) for (let j = 4; j <= 6; j++) { const f = `data/dues
 const inside = (Q, x, z) => { let c = false; for (let a = 0, b = Q.length - 1; a < Q.length; b = a++) if ((Q[a][1] > z) !== (Q[b][1] > z) && x < Q[b][0] + (Q[a][0] - Q[b][0]) * (z - Q[b][1]) / (Q[a][1] - Q[b][1])) c = !c; return c; };
 const hit = (x, z) => foots.find((f) => !f.f.startsWith('51009') && Math.abs(f.cx - x) < 90 && Math.abs(f.cz - z) < 90 && inside(f.Q, x, z));
 // nächste Hauswand zu einem Punkt: Fußpunkt, Wandrichtung, Normale zur Straße hin
-function wall(x, z, maxD = 25) {
+function wall(x, z, maxD = 25, minLen = 2) {
   let best = null;
   for (const f of foots) { if (f.f.startsWith('51009') || Math.abs(f.cx - x) > 90 || Math.abs(f.cz - z) > 90) continue; const Q = f.Q;
-    for (let a = 0, b = Q.length - 1; a < Q.length; b = a++) { const A = Q[b], B = Q[a], dx = B[0] - A[0], dz = B[1] - A[1], L = Math.hypot(dx, dz); if (L < 2) continue; const t = Math.max(0, Math.min(1, ((x - A[0]) * dx + (z - A[1]) * dz) / (L * L))), px = A[0] + dx * t, pz = A[1] + dz * t, d = Math.hypot(x - px, z - pz);
+    for (let a = 0, b = Q.length - 1; a < Q.length; b = a++) { const A = Q[b], B = Q[a], dx = B[0] - A[0], dz = B[1] - A[1], L = Math.hypot(dx, dz); if (L < minLen) continue; const t = Math.max(0, Math.min(1, ((x - A[0]) * dx + (z - A[1]) * dz) / (L * L))), d = Math.hypot(x - (A[0] + dx * t), z - (A[1] + dz * t)), px = minLen > 2 ? A[0] + dx / 2 : A[0] + dx * t, pz = minLen > 2 ? A[1] + dz / 2 : A[1] + dz * t;
       if (d < maxD && (!best || d < best.d)) { let nx = -dz / L, nz = dx / L; if (inside(Q, px + nx * 0.3, pz + nz * 0.3)) { nx = -nx; nz = -nz; } best = { d, x: r1(px), z: r1(pz), ux: r3(dx / L), uz: r3(dz / L), nx: r3(nx), nz: r3(nz), len: r1(L), t: r3(t), h: f.h, eave: r1(f.eave) }; } } }
   return best;
 }
@@ -63,19 +63,21 @@ const carsch = { ...box(carschQ), lod: cover(carschQ) }, hdk = { ...box(hdkQ), l
 
 // Kasematten: Linie der oberen Promenade (Rathausufer), Bögen 5,5 m davor zum Fluss hin
 const upper = way(43472550).slice(0, 4);   // (-611,-78) … (-577,-203)
-const kas = { line: upper, front: 5.6, back: 1.6, from: 8, to: 108 };
+const kas = { line: upper, front: 8.4, back: 4.4, from: 8, to: 108 };
 
 // Bolkerstraße als Linie (Theke), Neanderkirche-Hof für den Biergarten
 const bolker = way(147842146);
 const pts = (o) => Object.fromEntries(Object.entries(o).map(([k, [la, lo]]) => [k, P(la, lo)]));
 const spots = pts({ clock: [51.225629, 6.773325], kab: [51.225053, 6.772486], giess: [51.225649, 6.771617], hopp: [51.225248, 6.771185], mey: [51.228449, 6.775029], neander: [51.226721, 6.774458] });
-const walls = { clock: wall(...spots.clock, 8), kab: wall(...spots.kab, 12), mey: wall(...spots.mey, 30) };
+const walls = { clock: wall(...spots.clock, 14, 7), kab: wall(...spots.kab, 12), mey: wall(...spots.mey, 30) };
 // Schwanenbrunnen: freie Stelle im Westen des Marktplatzes (hinten links vom Gießerjungen), 3 m Abstand zu Häusern
 let swan = null; for (let x = -516; x <= -482 && !swan; x += 1) for (let z = -124; z <= -96 && !swan; z += 1) { let ok = !hit(x, z); for (const [dx, dz] of [[3, 0], [-3, 0], [0, 3], [0, -3], [2.2, 2.2], [-2.2, -2.2], [2.2, -2.2], [-2.2, 2.2]]) if (hit(x + dx, z + dz)) ok = false; if (ok) swan = [x, z]; }
 // kleine LoD2-Strukturen (Mauerreste) am Gießerjungen entfernen
 const clear = foots.filter((f) => f.f.startsWith('51009') && Math.hypot(f.cx - spots.giess[0], f.cz - spots.giess[1]) < 6).map((f) => [r1(f.cx), r1(f.cz), 2.5]);
 // Burgplatz: Radschläger und Stadterhebungsmonument (Lage auf dem Platz angenähert)
-const burg = { rad: [-480, -170], erh: [-475, -210], radFree: !hit(-480, -170), erhFree: !hit(-475, -210) };
+// Radschlägerbrunnen: zwischen den Platanen bei St. Lambertus, dort wo ein kleines Gebäude (51002) steht – das wird ersetzt
+const rs = foots.find((f) => f.f.startsWith('51002') && Math.hypot(f.cx + 549, f.cz + 355) < 6); if (rs) clear.push([r1(rs.cx), r1(rs.cz), 2.5]);
+const burg = { rad: rs ? [r1(rs.cx), r1(rs.cz)] : [-549, -355], erh: [-475, -210] };
 // Biergarten: freie Fläche zwischen Neanderkirche und dem Durchgang zur Andreasstraße
 const garden = (() => { const out = []; for (let x = -326; x <= -298; x += 1) for (let z = -232; z <= -212; z += 1) { let ok = !hit(x, z); for (const [dx, dz] of [[1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]]) if (hit(x + dx, z + dz)) ok = false; if (ok) out.push([x, z]); } return out; })();
 
