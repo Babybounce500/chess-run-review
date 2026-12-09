@@ -8,6 +8,7 @@ import { createAirport } from './airport.js';
 import { heroCar, SHAPES } from './nb/vehiclemodels.js';
 import { createLife } from './life.js';   // Automodelle aus Neon Bay
 import { createLandmarks, replaceList } from './landmarks.js';
+import { createAltstadt, altReplace } from './altstadt.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search), TEST = params.has('test');
@@ -147,7 +148,8 @@ let SIGHTS = []; try { const r = await fetch(CHUNKED ? `data/${city}/sights.json
 const FLOODMAT = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
 FLOODMAT.userData.night = 0.6; MATS.set('flood', FLOODMAT);
 const FLOODSIGHTS = SIGHTS.filter((g) => /Rathaus|Schlossturm/.test(g.name) || !/straße|allee|gasse|meile|markt|park|wandbild|brunnen|promenade|carlsplatz|brücke|hafen|kiefern|denkmal/i.test(g.name));
-const RPL = replaceList(SIGHTS);
+const ALT = city === 'duesseldorf' ? await fetch('data/duesseldorf/altstadt-models.json').then((r) => (r.ok ? r.json() : null)).catch(() => null) : null;   // Altstadt-Detailmodelle (src/altstadt.js)
+const RPL = [...replaceList(SIGHTS), ...altReplace(ALT)];
 const LMSKIP = SIGHTS.filter((g) => /Jan-Wellem|Radschläger/.test(g.name)).map((g) => [g.x, g.z]);   // LoD2-Klötze an Stellen mit Detailmodell weglassen
 function floodMesh(P, y0, y1, warm = [1, 0.8, 0.55]) {
   const C = new Float32Array(P.length); for (let i = 0; i < P.length; i += 3) { const t = Math.max(0, Math.min(1, (P[i + 1] - y0) / ((y1 - y0) || 1))), k = 0.95 - 0.6 * t; C[i] = warm[0] * k; C[i + 1] = warm[1] * k; C[i + 2] = warm[2] * k; }
@@ -746,17 +748,19 @@ let last = performance.now(), frames = 0, fpsT = 0, fps = 0;
 function frame(now) {
   requestAnimationFrame(frame);   // zuerst neu anmelden: ein Fehler in einem Bild friert das Spiel nicht ein
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  dn.update(dt); LM.update(performance.now() / 1000); AP.update(dt, dn.st.night, performance.now() / 1000); updateClocks(dn.st.hours, dn.st.night); { const on = dn.st.night > 0.2 && (now % 1500) < 750; for (const b of BLINK) b.visible = on; }
+  dn.update(dt); LM.update(performance.now() / 1000); ALTS.update(dn.st.hours, now / 1000); AP.update(dt, dn.st.night, performance.now() / 1000); updateClocks(dn.st.hours, dn.st.night); { const on = dn.st.night > 0.2 && (now % 1500) < 750; for (const b of BLINK) b.visible = on; }
   drive(dt); if (GAME) GAME.update(dt); if (LIFE && !V.fly) LIFE.update(dt, !(GAME && GAME.onFoot()) && !(tours && tours.T.active)); moveTrains(dt); place(dt); navi.update(dt); stream(); renderer.render(scene, camera);
   frames++; fpsT += dt; if (fpsT > 1) { fps = frames / fpsT; frames = 0; fpsT = 0; }
   hudT += dt; if (hudT > 0.2) { hudT = 0; $('kmh').textContent = Math.round(Math.abs(car.v) * 3.6); $('speed').lastChild.textContent = V.fly ? ' km/h · ' + Math.round(car.y) + ' m Höhe' : ' km/h'; const s = streetAt(car.x, car.z); if (s) $('street').textContent = s; }
 }
 let tours = null;
-const LM = createLandmarks({ THREE, scene, sights: SIGHTS, MATS, addSolid: (poly) => { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const q of poly) { x0 = Math.min(x0, q[0]); z0 = Math.min(z0, q[1]); x1 = Math.max(x1, q[0]); z1 = Math.max(z1, q[1]); } const bb = [x0, z0, x1, z1]; solidGrid.add(bb, { p: poly, bb, top: 999 }, { key: 'lm', keys: new Set(), group: null }); } });
+const lmSolid = (poly) => { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const q of poly) { x0 = Math.min(x0, q[0]); z0 = Math.min(z0, q[1]); x1 = Math.max(x1, q[0]); z1 = Math.max(z1, q[1]); } const bb = [x0, z0, x1, z1]; solidGrid.add(bb, { p: poly, bb, top: 999 }, { key: 'lm', keys: new Set(), group: null }); };
+const LM = createLandmarks({ THREE, scene, sights: SIGHTS, MATS, addSolid: lmSolid });
+const ALTS = createAltstadt({ THREE, scene, MATS, addSolid: lmSolid, A: ALT, tourPath: ALT ? await fetch('data/duesseldorf/altstadt-tour.json').then((r) => r.json()).then((t) => t.path).catch(() => null) : null });
 const AP = createAirport({ THREE, scene, D, MATS });   // nur Karten mit meta.aero (Düsseldorf Nord)
 const navi = await createNavi({ THREE, scene, D, city, CHUNKED, car, view: () => ({ view, orbit }), places: PLACES, sights: SIGHTS, camera, onTour: (k) => (k === 'ship' ? tours.startShip() : k === 'duessel' ? tours.startShip('duessel') : k === 'altstadt' ? tours.startWalk() : tours.startHeli()) });
 const toast = (t) => { const el = document.getElementById('navtoast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (el.hidden = true), 2600); };
-tours = createTours({ THREE, scene, city, route: (a, b, c, d) => navi.route(a, b, c, d), setDest: (e) => navi.setDest(e), clearDest: () => navi.clearDest(), car, D, sights: SIGHTS, pickVehicle: (k) => { buildVehicle(k); document.documentElement.classList.toggle('flying', !!V.fly); }, toast });
+tours = createTours({ THREE, scene, city, blocked, route: (a, b, c, d) => navi.route(a, b, c, d), setDest: (e) => navi.setDest(e), clearDest: () => navi.clearDest(), car, D, sights: SIGHTS, pickVehicle: (k) => { buildVehicle(k); document.documentElement.classList.toggle('flying', !!V.fly); }, toast });
 // Direktlink für Gäste: ?city=duesseldorf&tour=altstadt (&lang=en)
 if (params.get('tour') === 'altstadt') { if (params.get('lang')) try { localStorage.setItem('eu-tour-lang', params.get('lang') === 'en' ? 'en' : 'de'); } catch (e) {} setTimeout(() => tours.startWalk(), 900); }
 const dn = createDayNight({ THREE, scene, sun, hemi, sky: scene.userData.sky, MATS });
@@ -765,4 +769,4 @@ const dn = createDayNight({ THREE, scene, sun, hemi, sky: scene.userData.sky, MA
 // Spielbereich RHEINFUNK (?spiel): zu Fuß, Funk, Aufträge, Story – lädt nur auf Wunsch
 if (params.has('spiel')) { try { const { createGame } = await import('./game/index.js'); GAME = await createGame({ autostart: false, THREE, scene, camera, car, keys, blocked, surfaceAt, streetAt, D, city, SIGHTS, navi, dn, toast, tours, getV: () => V, stick: { get x() { return stick.x; }, get y() { return stick.y; } } }); const { createMenu } = await import('./game/menu.js'); MENU = createMenu({ game: GAME, life: LIFE, dn, toggleGarage }); GAME.setPause(MENU.paused); } catch (e) { console.error('Rheinfunk:', e); } }
 $('boot').remove(); requestAnimationFrame(frame);
-window.__eu = { menu: MENU, life: LIFE, game: GAME, airport: AP, landmarks: () => LM.built.map((b) => b[0]), roadsLoaded: () => [...loaded.values()].flatMap((ch) => ch.data.roads), blocked, chunked: CHUNKED, loaded: () => loaded.size, idle: () => !busy && missing().length === 0, stats: () => { let b = 0, r = 0, s = 0; for (const ch of loaded.values()) { b += (ch.data.buildings || []).length + (ch.data.lod2 || []).length; r += ch.data.roads.length; } for (const a of solidGrid.m.values()) s += a.length; return { b, r, solids: s }; }, surfaceAt, car, THREE, scene, camera, renderer, data: D, trains, setView: (v) => { view = v; }, orbit, spawn, fps: () => fps, calls: () => renderer.info.render.calls, tris: () => renderer.info.render.triangles, streetAt, keys, lod: LOD, navi, pickVehicle, tours, dn, vehicle: () => vkind };
+window.__eu = { menu: MENU, life: LIFE, game: GAME, airport: AP, landmarks: () => LM.built.map((b) => b[0]), altstadt: () => ALTS.built, roadsLoaded: () => [...loaded.values()].flatMap((ch) => ch.data.roads), blocked, chunked: CHUNKED, loaded: () => loaded.size, idle: () => !busy && missing().length === 0, stats: () => { let b = 0, r = 0, s = 0; for (const ch of loaded.values()) { b += (ch.data.buildings || []).length + (ch.data.lod2 || []).length; r += ch.data.roads.length; } for (const a of solidGrid.m.values()) s += a.length; return { b, r, solids: s }; }, surfaceAt, car, THREE, scene, camera, renderer, data: D, trains, setView: (v) => { view = v; }, orbit, spawn, fps: () => fps, calls: () => renderer.info.render.calls, tris: () => renderer.info.render.triangles, streetAt, keys, lod: LOD, navi, pickVehicle, tours, dn, vehicle: () => vkind };

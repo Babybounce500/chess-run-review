@@ -2,7 +2,7 @@
 // Der Autopilot steuert das Fahrzeug, an jedem Ort erscheint eine Infokarte; eigene Steuerung (WASD) beendet die Tour.
 import { person } from './nb/figure.js';
 import { CHARS } from './game/content.js';
-export function createTours({ THREE, scene, car, D, sights, pickVehicle, toast, route, setDest, clearDest, city }) {
+export function createTours({ THREE, scene, car, D, sights, pickVehicle, toast, route, setDest, clearDest, city, blocked }) {
   const $ = (id) => document.getElementById(id);
   const T = { active: null, list: [], i: 0, phase: 'go', t: 0, ang: 0, paused: false, path: null, s: 0, shown: new Set() };
   const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
@@ -19,7 +19,7 @@ export function createTours({ THREE, scene, car, D, sights, pickVehicle, toast, 
   $('tourpause').addEventListener('click', () => { T.paused = !T.paused; $('tourpause').textContent = T.paused ? '▶ Weiter fahren' : '⏸ Pause'; });
   $('tournext').addEventListener('click', () => next());
   $('tourstop').addEventListener('click', () => stop('Tour beendet'));
-  $('tourlang').addEventListener('click', () => { W.lang = W.lang === 'de' ? 'en' : 'de'; try { localStorage.setItem('eu-tour-lang', W.lang); } catch (e) {} langBtn(); if (W.cur >= 0) showStation(W.cur); else if (W.data) walkInfo(W.atEnd ? W.data.outro : W.data.intro); });
+  $('tourlang').addEventListener('click', () => { W.lang = W.lang === 'de' ? 'en' : 'de'; try { localStorage.setItem('eu-tour-lang', W.lang); } catch (e) {} langBtn(); if (W.cur >= 0) showStation(W.cur); else if (W.data && !W.atEnd && W.k > 0 && T.active === 'walk') chatCard(); else if (W.data) walkInfo(W.atEnd ? W.data.outro : W.data.intro); });
   for (const ev of ['pointerdown', 'keydown']) card.addEventListener(ev, (e) => e.stopPropagation());
 
   /* ---------- Rhein-Mittellinie für die Schiffstour (aus der größten Wasserfläche) ---------- */
@@ -147,13 +147,18 @@ export function createTours({ THREE, scene, car, D, sights, pickVehicle, toast, 
   addEventListener('pointerup', () => (drag = null)); addEventListener('pointercancel', () => (drag = null));
   addEventListener('wheel', (e) => { if (T.active && onGl(e)) look.zoom = Math.max(0.35, Math.min(3, look.zoom * (1 + e.deltaY * 0.001))); }, { passive: true });
   addEventListener('dblclick', (e) => { if (T.active && onGl(e)) Object.assign(look, { yaw: 0, pitch: 0, zoom: 1 }); });
-  function cam() { const c = cam0(); if (!c) return null; if (!look.yaw && !look.pitch && look.zoom === 1) return c;
+  function cam() { const c0 = cam1(); return c0 && T.active === 'walk' ? camClear(c0) : c0; }
+  // Kamera vom Kopf der Figur aus prüfen: trifft der Blickstrahl ein Haus, rückt sie davor und etwas höher
+  function camClear(c) { if (!blocked) return c; const hx = car.x, hz = car.z, hy = 1.7, dx = c.want.x - hx, dy = c.want.y - hy, dz = c.want.z - hz, L = Math.hypot(dx, dz) || 1; let d = L;
+    for (let s = 0.5; s <= L + 0.6; s += 0.25) { const k = s / L; if (blocked(hx + dx * k, hz + dz * k, hy + dy * k - 0.5)) { d = Math.max(1.1, s - 0.7); break; } }
+    if (d < L) { const k = d / L; c.want.set(hx + dx * k, hy + dy * k + (1 - k) * 2.2, hz + dz * k); c.k = Math.max(c.k, 7); } return c; }
+  function cam1() { const c = cam0(); if (!c) return null; if (!look.yaw && !look.pitch && look.zoom === 1) return c;
     const cx = car.x, cy = car.y, cz = car.z, rot = (v) => { const dx = v.x - cx, dz = v.z - cz, co = Math.cos(look.yaw), si = Math.sin(look.yaw); v.x = cx + dx * co + dz * si; v.z = cz - dx * si + dz * co; return v; };
     const w = rot(c.want.clone()), a = rot(c.at.clone()); w.x = cx + (w.x - cx) * look.zoom; w.z = cz + (w.z - cz) * look.zoom; w.y = cy + (w.y - cy) * look.zoom + look.pitch * 25 * look.zoom; a.y -= look.pitch * 18;
     return { want: w, at: a, k: Math.max(c.k, 4), look: true }; }
   function cam0() {
     if (!T.active) return null;
-    if (T.active === 'walk') { const st = W.cur >= 0 && W.data.stations[W.cur]; if (st) { const dx = car.x - st.x, dz = car.z - st.z, l = Math.hypot(dx, dz) || 1, bx = l > 3 ? dx / l : -Math.sin(car.h), bz = l > 3 ? dz / l : -Math.cos(car.h); return { want: new THREE.Vector3(car.x + bx * 9 - bz * 4, 6, car.z + bz * 9 + bx * 4), at: new THREE.Vector3((car.x + st.x) / 2, 4, (car.z + st.z) / 2), k: 1.2 }; }
+    if (T.active === 'walk') { const st = W.cur >= 0 && W.data.stations[W.cur]; if (st) { const fx = st.fx ?? st.x, fz = st.fz ?? st.z, dx = car.x - fx, dz = car.z - fz, l = Math.hypot(dx, dz) || 1, bx = l > 3 ? dx / l : -Math.sin(car.h), bz = l > 3 ? dz / l : -Math.cos(car.h); return { want: new THREE.Vector3(car.x + bx * 9 - bz * 4, 6, car.z + bz * 9 + bx * 4), at: new THREE.Vector3((car.x + fx) / 2, 4, (car.z + fz) / 2), k: 1.2 }; }
       return { want: new THREE.Vector3(car.x - Math.sin(car.h) * 8, 4.2, car.z - Math.cos(car.h) * 8), at: new THREE.Vector3(car.x + Math.sin(car.h) * 6, 1.6, car.z + Math.cos(car.h) * 6), k: 2.5 }; }
     if (T.active === 'heli' && T.phase === 'orbit') { const g = T.list[T.i], dx = car.x - g.x, dz = car.z - g.z, l = Math.hypot(dx, dz) || 1; return { want: new THREE.Vector3(car.x + dx / l * 55, car.y + 22, car.z + dz / l * 55), at: new THREE.Vector3(g.x, 18, g.z), k: 1.2 }; }
     if (T.active === 'heli') return { want: new THREE.Vector3(car.x - Math.sin(car.h) * 30, car.y + 12, car.z - Math.cos(car.h) * 30), at: new THREE.Vector3(car.x + Math.sin(car.h) * 40, car.y - 15, car.z + Math.cos(car.h) * 40), k: 1.5 };
@@ -173,33 +178,76 @@ export function createTours({ THREE, scene, car, D, sights, pickVehicle, toast, 
     const im = $('tourimg'); im.innerHTML = ''; im.hidden = !st.img; if (st.img) { const a = document.createElement('a'); a.href = st.img; a.target = '_blank'; a.rel = 'noopener'; const g = new Image(); g.referrerPolicy = 'no-referrer'; g.src = st.img; g.alt = L(st.title); g.onerror = () => (im.hidden = true); a.append(g); im.append(a); }
     const cr = $('tourcredit'); cr.hidden = !st.credit; cr.textContent = st.credit ? '📷 ' + st.credit : '';
   }
+  // Reisegruppe: Gäste laufen hinter Daniel her, zwischen den Stationen wird geplaudert (Sprechblase über dem Kopf + Verlauf in der Karte)
+  const G = { figs: [], chat: [], bubble: null, bubT: 0, said: new Set() };
+  const OFFS = [[2.3, 0.55], [3.4, -0.6], [4.6, 0.25], [5.7, -0.45], [6.9, 0.5]];
+  function bubbleTex(text) {
+    const c = document.createElement('canvas'), x = c.getContext('2d'), W2 = 560; x.font = '600 30px system-ui, sans-serif';
+    const words = text.split(' '), lines = []; let ln = '';
+    for (const w of words) { const t = ln ? ln + ' ' + w : w; if (x.measureText(t).width > W2 - 50 && ln) { lines.push(ln); ln = w; } else ln = t; } if (ln) lines.push(ln);
+    const H = 30 + lines.length * 38 + 26; c.width = W2; c.height = H; x.font = '600 30px system-ui, sans-serif';
+    x.fillStyle = 'rgba(255,252,240,.96)'; x.strokeStyle = '#2a2218'; x.lineWidth = 4; x.beginPath(); x.roundRect(4, 4, W2 - 8, H - 30, 22); x.fill(); x.stroke();
+    x.beginPath(); x.moveTo(W2 / 2 - 16, H - 28); x.lineTo(W2 / 2, H - 4); x.lineTo(W2 / 2 + 16, H - 28); x.fill(); x.stroke(); x.fillRect(W2 / 2 - 14, H - 32, 28, 6);
+    x.fillStyle = '#221c14'; x.textBaseline = 'top'; lines.forEach((l, i) => x.fillText(l, 26, 22 + i * 38));
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return { t, ar: H / W2 };
+  }
+  function say(line) {
+    const who = line.who === 'daniel' ? { name: 'Daniel', icon: '😎' } : (W.data.guests || []).find((g) => g.id === line.who) || { name: line.who, icon: '💬' };
+    const text = line[W.lang] || line.de;
+    G.chat.push({ who, text }); if (G.chat.length > 4) G.chat.shift();
+    if (G.bubble) { scene.remove(G.bubble); G.bubble.material.map.dispose(); G.bubble.material.dispose(); }
+    const { t, ar } = bubbleTex(text), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true, fog: false })); sp.renderOrder = 10; sp.scale.set(3.4, 3.4 * ar, 1);
+    sp.userData.fig = line.who === 'daniel' ? W.fig : (G.figs.find((f) => f.id === line.who) || {}).fig; G.bubble = sp; G.bubT = Math.max(5, text.length * 0.075); scene.add(sp);
+    if (W.cur < 0 && !W.atEnd) chatCard();
+  }
+  function chatCard() { $('tourdesc').innerHTML = G.chat.map((c) => '<span class="tourchat"><b>' + c.who.icon + ' ' + esc(c.who.name) + ':</b> ' + esc(c.text) + '</span>').join(''); }
+  function guestsShow(on) {
+    if (on && !G.figs.length) for (const g of W.data.guests || []) { const f = person(g.look); scene.add(f.group); G.figs.push({ id: g.id, fig: f, x: 0, z: 0, h: 0, walked: 0 }); }
+    for (const f of G.figs) f.fig.group.visible = on;
+    if (!on && G.bubble) { scene.remove(G.bubble); G.bubble = null; }
+  }
+  const pathAt = (s) => { const P = W.path; s = Math.max(0, Math.min(P.len, s)); let i = 1; while (i < P.cum.length - 1 && P.cum[i] < s) i++; const a = P.pts[i - 1], b = P.pts[i] || a, l = (P.cum[i] - P.cum[i - 1]) || 1, u = Math.max(0, Math.min(1, (s - P.cum[i - 1]) / l)); return { x: a[0] + (b[0] - a[0]) * u, z: a[1] + (b[1] - a[1]) * u, ux: (b[0] - a[0]) / l, uz: (b[1] - a[1]) / l }; };
+  function guests(dt, moving) {
+    const st = W.cur >= 0 ? W.data.stations[W.cur] : null;
+    G.figs.forEach((g, i) => {
+      const [back, side] = OFFS[i % OFFS.length], p = pathAt(W.s - back), tx = p.x - p.uz * side, tz = p.z + p.ux * side;
+      const dx = tx - g.x, dz = tz - g.z, d = Math.hypot(dx, dz), sp = Math.min(d, (moving ? 4.6 : 2.2) * dt);
+      if (d > 25) { g.x = tx; g.z = tz; } else if (d > 0.05) { g.x += dx / d * sp; g.z += dz / d * sp; g.walked += sp; }
+      const lookX = st ? (st.fx ?? st.x) : g.x + dx, lookZ = st ? (st.fz ?? st.z) : g.z + dz, want = d > 0.3 ? Math.atan2(dx, dz) : st ? Math.atan2(lookX - g.x, lookZ - g.z) : g.h;
+      let a = want - g.h; while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; g.h += a * Math.min(1, dt * 5);
+      g.fig.group.position.set(g.x, 0, g.z); g.fig.group.rotation.y = g.h; g.fig.animate({ grounded: true }, g.walked, d > 0.3 ? sp / Math.max(dt, 1e-3) : 0, dt);
+    });
+    if (G.bubble) { G.bubT -= dt; const f = G.bubble.userData.fig; if (f) G.bubble.position.set(f.group.position.x, 2.55 + G.bubble.scale.y / 2, f.group.position.z); if (G.bubT <= 0) { scene.remove(G.bubble); G.bubble.material.map.dispose(); G.bubble.material.dispose(); G.bubble = null; } }
+    // Gespräch auf dem Weg zur nächsten Station: Zeilen gleichmäßig über die Strecke verteilt
+    if (!moving || W.cur >= 0 || W.atEnd) return;
+    const k = W.k, S = W.data.stations[k], talk = S && S.talk; if (!talk || !talk.length) return;
+    const s0 = W.stS[k - 1] || 0, s1 = W.stS[k], f = (W.s - s0) / Math.max(1, s1 - s0), L = s1 - s0, n = talk.length;
+    for (let j = 0; j < n; j++) { const key = k + ':' + j; if (G.said.has(key)) continue; const at = L < 40 ? 0.15 : 0.06 + j * (0.86 / n); if (f >= at && (!G.bubble || G.bubT < 1.2 || L < 40)) { G.said.add(key); say(talk[j]); } break; }
+  }
   async function startWalk() {
     if (city !== 'duesseldorf') return toast('Die Altstadt-Tour gibt es in Düsseldorf Mitte');
     if (!W.data) { try { W.data = await (await fetch('data/duesseldorf/altstadt-tour.json')).json(); } catch (e) { return toast('Tourdaten fehlen'); } }
-    const S = W.data.stations, pts = [], stS = [];
-    const push = (x, z) => { const l = pts[pts.length - 1]; if (!l || Math.hypot(x - l[0], z - l[1]) > 0.3) pts.push([x, z]); };
-    for (let i = 0; i < S.length; i++) {
-      if (i === 0) { push(S[0].x, S[0].z); stS.push(0); continue; }
-      const R = route(S[i - 1].x, S[i - 1].z, S[i].x, S[i].z);
-      if (R && R.len < Math.hypot(S[i].x - S[i - 1].x, S[i].z - S[i - 1].z) * 3) for (const p of R.pts) push(p[0], p[1]);
-      push(S[i].x, S[i].z); stS.push(-1 - i);   // Marke, unten in Länge umgerechnet
-      stS[i] = pts.length - 1;
-    }
+    const S = W.data.stations; let pts = [], stS = [];
+    if (W.data.path && W.data.stS) { pts = W.data.path.map((p) => [p[0], p[1]]); stS = W.data.stS.slice(); }   // Fußweg über echte Gassen (tools/bake-walk.mjs)
+    else { const push = (x, z) => { const l = pts[pts.length - 1]; if (!l || Math.hypot(x - l[0], z - l[1]) > 0.3) pts.push([x, z]); }; const idx = [];
+      for (let i = 0; i < S.length; i++) { if (i) { const R = route(S[i - 1].x, S[i - 1].z, S[i].x, S[i].z); if (R && R.len < Math.hypot(S[i].x - S[i - 1].x, S[i].z - S[i - 1].z) * 3) for (const p of R.pts) push(p[0], p[1]); } push(S[i].x, S[i].z); idx.push(pts.length - 1); }
+      const c = [0]; for (let i = 1; i < pts.length; i++) c.push(c[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); stS = idx.map((k) => c[k]); }
     const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-    W.path = { pts, cum, len: cum[cum.length - 1] }; W.stS = stS.map((k, i) => (i === 0 ? 0 : cum[k]));
+    W.path = { pts, cum, len: cum[cum.length - 1] }; W.stS = stS;
     // Weg als goldene Linie am Boden, damit man ihn auf der Karte nachlaufen kann
     if (W.line) scene.remove(W.line);
     const g = new THREE.BufferGeometry().setFromPoints(pts.map((p) => new THREE.Vector3(p[0], 0.35, p[1])));
     W.line = new THREE.Line(g, new THREE.LineDashedMaterial({ color: 0xffc83a, dashSize: 2.2, gapSize: 1.4, fog: false })); W.line.computeLineDistances(); W.line.renderOrder = 2; scene.add(W.line);
     if (!W.fig) { W.fig = person(CHARS.daniel.look); scene.add(W.fig.group); }
     W.fig.group.visible = true; Object.assign(W, { k: 1, cur: 0, s: 0, walked: 0, hold: 0, atEnd: false });
+    G.said.clear(); G.chat = []; guestsShow(true); { const p0 = pathAt(0); G.figs.forEach((f, i) => { const [bk, sd] = OFFS[i % OFFS.length]; f.x = p0.x - p0.ux * bk - p0.uz * sd; f.z = p0.z - p0.uz * bk + p0.ux * sd; f.h = Math.atan2(p0.ux, p0.uz); }); }
     Object.assign(car, { x: pts[0][0], z: pts[0][1], y: 0, v: 0, vy: 0 }); if (pts[1]) car.h = Math.atan2(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]);
     Object.assign(T, { active: 'walk', paused: false }); document.documentElement.classList.add('touring', 'walktour'); langBtn();
     showStation(0); W.hold = 0; toast('🚶 ' + L(W.data.title) + ' · ' + S.length + (W.lang === 'de' ? ' Stationen, ca. ' : ' stops, approx. ') + (W.path.len / 1000).toFixed(1).replace('.', W.lang === 'de' ? ',' : '.') + ' km');
   }
   function walkNext() {
     if (W.cur >= 0) { W.cur = -1; if (W.k >= W.data.stations.length) { W.atEnd = true; walkInfo(W.data.outro); setTimeout(() => { if (T.active === 'walk' && W.atEnd) stop(W.lang === 'de' ? '🏁 Altstadt-Tour geschafft!' : '🏁 Old Town tour complete!'); }, 12000); return; }
-      const st = W.data.stations[W.k]; setDest && setDest({ name: L(st.title), x: st.x, z: st.z, kind: 'tour' }); card.hidden = false; $('tourimg').hidden = true; $('tourcredit').hidden = true; $('tourstep').textContent = '🚶 ' + (W.lang === 'de' ? 'Weiter zu Station ' : 'On to stop ') + (W.k + 1); $('tourname').textContent = L(st.title); $('tourdesc').textContent = ''; return; }
+      const st = W.data.stations[W.k]; setDest && setDest({ name: L(st.title), x: st.x, z: st.z, kind: 'tour' }); card.hidden = false; $('tourimg').hidden = true; $('tourcredit').hidden = true; $('tourstep').textContent = '🚶 ' + (W.lang === 'de' ? 'Weiter zu Station ' : 'On to stop ') + (W.k + 1); $('tourname').textContent = L(st.title); G.chat = []; $('tourdesc').textContent = ''; return; }
     if (W.atEnd) return stop(W.lang === 'de' ? '🏁 Altstadt-Tour geschafft!' : '🏁 Old Town tour complete!');
     W.s = W.stS[W.k]; arrive();   // während des Laufens: direkt zur nächsten Station springen
   }
@@ -212,11 +260,12 @@ export function createTours({ THREE, scene, car, D, sights, pickVehicle, toast, 
     const a = P.pts[i - 1], b = P.pts[i] || a, u = Math.max(0, Math.min(1, (W.s - P.cum[i - 1]) / ((P.cum[i] - P.cum[i - 1]) || 1)));
     car.x = a[0] + (b[0] - a[0]) * u; car.z = a[1] + (b[1] - a[1]) * u; car.y = 0; car.v = v;
     if (v) { const want = Math.atan2(b[0] - a[0], b[1] - a[1]); let d = want - car.h; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; car.h += d * Math.min(1, dt * 8); }
-    else if (W.cur >= 0) { const st = W.data.stations[W.cur]; if (Math.hypot(st.x - car.x, st.z - car.z) > 2) { const want = Math.atan2(st.x - car.x, st.z - car.z); let d = want - car.h; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; car.h += d * Math.min(1, dt * 3); } }
-    W.fig.group.position.set(car.x, 0, car.z); W.fig.group.rotation.y = car.h; W.fig.animate({ grounded: true }, W.walked, v ? 3.2 : 0, dt);
+    else if (W.cur >= 0) { const st = W.data.stations[W.cur], fx = st.fx ?? st.x, fz = st.fz ?? st.z; if (Math.hypot(fx - car.x, fz - car.z) > 2) { const want = Math.atan2(fx - car.x, fz - car.z); let d = want - car.h; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; car.h += d * Math.min(1, dt * 3); } }
+    W.fig.group.position.set(car.x, 0, car.z); W.fig.group.rotation.y = car.h; W.fig.animate({ grounded: true }, W.walked, v ? 3.2 : 0, dt, W.cur >= 0 && W.hold < 2.2 ? W.hold : 0);
+    guests(dt, !!v);
     return true;
   }
-  function walkEnd() { if (W.fig) W.fig.group.visible = false; if (W.line) { scene.remove(W.line); W.line = null; } clearDest && clearDest(); document.documentElement.classList.remove('walktour'); $('tourlang').hidden = true; $('tourcredit').hidden = true; W.cur = -1; car.v = 0; }
+  function walkEnd() { if (W.fig) W.fig.group.visible = false; guestsShow(false); if (W.line) { scene.remove(W.line); W.line = null; } clearDest && clearDest(); document.documentElement.classList.remove('walktour'); $('tourlang').hidden = true; $('tourcredit').hidden = true; W.cur = -1; car.v = 0; }
 
-  return { T, W, startHeli, startShip, startWalk, stop, step, cam, next, rhinePath, duesselPath, look };
+  return { T, W, G, startHeli, startShip, startWalk, stop, step, cam, next, rhinePath, duesselPath, look };
 }
