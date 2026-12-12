@@ -2506,6 +2506,7 @@ async function doSend(text, files, fileContext){
         else if(m.kind==='text')input[input.length-1].content.push({type:'text',text:`[Datei: ${m.name}]\n${truncateRequestText(m.text,16000)}`});
       }
     }
+    await fitToProxy(input,ORBITRON_SYSTEM.length+JSON.stringify(tools).length);
     updateTyping(typingRow,'Orbitron formuliert','Die Engine-Fakten werden verständlich erklärt');
     let fullText='',streamBubble=null,firstChunk=true;
     const genConfig = {max_output_tokens:maxTokens};
@@ -2529,7 +2530,7 @@ async function doSend(text, files, fileContext){
     saveActive();
   }catch(err){
     console.error(err);hideTyping(typingRow);
-     const message=err?.status===413
+     const message=err?.userMessage?err.userMessage:err?.status===413
        ? 'Die Anfrage war zu groß für den Gemini-Proxy. Ich habe den Analysekontext verkleinert; entferne bei Bedarf ältere Chat-Nachrichten oder große Anhänge und versuche es erneut.'
        : 'Entschuldigung, ein Fehler ist aufgetreten. Bitte versuch es erneut.';
      appendAssistantMsg(message);
@@ -2537,6 +2538,40 @@ async function doSend(text, files, fileContext){
   }finally{
     isProcessing=false;updateSendBtn();scrollBottom();
   }
+}
+
+// ==================== PROXY-GRENZE ====================
+// Der Proxy schätzt die Eingabe als Zeichen/4 und lehnt über 16.000 ab (413) – Bilddaten zählen dabei wie Text.
+// Deshalb bleibt die ganze Anfrage unter 60.000 Zeichen: alten Verlauf weglassen, dann Bilder passend verkleinern.
+const PROXY_CHARS=60000, MIN_IMAGE_CHARS=30000;
+function loadImage(src){return new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=()=>reject(Object.assign(new Error('Bild nicht lesbar'),{userMessage:'Dieses Bildformat kann der Browser nicht öffnen (z. B. HEIC). Bitte als JPG oder PNG bzw. als Screenshot senden.'}));i.src=src})}
+async function shrinkImage(part,maxChars){
+  const img=await loadImage('data:'+part.mime_type+';base64,'+part.data),canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+  for(const side of [1600,1280,1100,960,840,720,600,500,400,320,240]){
+    const k=Math.min(1,side/Math.max(img.naturalWidth,img.naturalHeight));
+    canvas.width=Math.max(1,Math.round(img.naturalWidth*k));canvas.height=Math.max(1,Math.round(img.naturalHeight*k));
+    ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.imageSmoothingQuality='high';ctx.drawImage(img,0,0,canvas.width,canvas.height);
+    for(const q of [0.82,0.68,0.55]){
+      const data=canvas.toDataURL('image/jpeg',q).split(',')[1];
+      if(data.length<=maxChars){part.mime_type='image/jpeg';part.data=data;return}
+    }
+  }
+  throw Object.assign(new Error('Bild zu groß'),{userMessage:'Das Bild lässt sich nicht klein genug machen. Bitte einen Ausschnitt senden.'});
+}
+async function fitToProxy(input,systemLength){
+  const images=()=>input.flatMap(m=>m.content).filter(c=>c.type==='image');
+  const rest=()=>JSON.stringify(input).length+systemLength-images().reduce((n,c)=>n+c.data.length,0);
+  if(rest()+images().reduce((n,c)=>n+c.data.length,0)<=PROXY_CHARS)return;
+  const reserve=()=>images().length*MIN_IMAGE_CHARS;
+  while(input.length>1&&(rest()>PROXY_CHARS-reserve()||input[0].type!=='user_input'))input.shift();
+  for(const part of input[input.length-1].content){
+    const over=rest()-(PROXY_CHARS-reserve()-600);
+    if(over<=0)break;
+    if(part.type==='text'&&part.text.length>2000)part.text=truncateRequestText(part.text,Math.max(1500,part.text.length-over));
+  }
+  const list=images();
+  if(list.length){const share=Math.floor((PROXY_CHARS-rest()-600)/list.length);for(const part of list)if(part.data.length>share)await shrinkImage(part,share)}
+  if(JSON.stringify(input).length+systemLength>PROXY_CHARS+2000)throw Object.assign(new Error('Anfrage zu groß'),{status:413,userMessage:'Der Anhang ist zu groß für den Proxy (PDF höchstens ca. 30 KB). Bitte als Screenshot oder Text senden.'});
 }
 
 function truncateRequestText(value,maxLength=12000){
