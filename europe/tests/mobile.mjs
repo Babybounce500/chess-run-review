@@ -21,7 +21,7 @@ const DEV = {
   tablet: { width: 820, height: 1180, deviceScaleFactor: 2 }
 };
 // Bedienelemente, die sich nicht gegenseitig verdecken dürfen
-const UI = ['cities', 'street', 'speed', 'navbtn', 'garbtn', 'timebtn', 'minimap', 'stick', 'brake', 'cam', 'rfm-pause', 'rf-hud', 'rf-act', 'navcard'];
+const UI = ['cities', 'street', 'speed', 'navbtn', 'garbtn', 'timebtn', 'minimap', 'stick', 'gas', 'brake', 'hand', 'cam', 'full', 'rfm-pause', 'rf-hud', 'rf-act', 'navcard'];
 async function layout(p) {
   return p.evaluate((UI) => {
     const vis = (e) => { if (!e) return null; const s = getComputedStyle(e); if (s.display === 'none' || s.visibility === 'hidden' || e.closest('[hidden]')) return null; const r = e.getBoundingClientRect(); return r.width > 2 && r.height > 2 ? r : null; };
@@ -45,6 +45,8 @@ const center = (p, sel) => p.evaluate((s) => { const e = document.querySelector(
 async function tap(p, sel) { const c = await center(p, sel); if (!c) return false; await p.touchscreen.tap(c[0], c[1]); return true; }
 // Stick ziehen (Touch): dx/dy in Bildpunkten vom Mittelpunkt, Dauer ms
 async function stick(p, dx, dy, ms) { const c = await center(p, '#stick'); await p.touchscreen.touchStart(c[0], c[1]); await p.touchscreen.touchMove(c[0] + dx, c[1] + dy); await w(ms); await p.touchscreen.touchEnd(); }
+// Pedal halten (Touch)
+async function hold(p, sel, ms) { const c = await center(p, sel); await p.touchscreen.touchStart(c[0], c[1]); await w(ms); await p.touchscreen.touchEnd(); }
 const fits = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s); if (!e) return 'fehlt'; const r = e.getBoundingClientRect(); return r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 ? true : [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom), innerWidth, innerHeight]; }, sel);
 
 try {
@@ -55,10 +57,14 @@ try {
     const L = await layout(p);
     ok(tag + ': nichts ragt heraus', !L.outside.length && L.scrollX <= 1, L);
     ok(tag + ': Bedienelemente überlappen nicht', !L.over.length, L.over);
-    ok(tag + ': Touch-Stick und Bremse da', L.shown.includes('stick') && L.shown.includes('brake'), L.shown);
-    await stick(p, 0, -70, 2500);
+    ok(tag + ': Schieber und Pedale da', ['stick', 'gas', 'brake', 'hand'].every((k) => L.shown.includes(k)), L.shown);
+    await hold(p, '#gas', 2500);
     const v = await p.evaluate(() => Math.abs(window.__eu.car.v));
-    ok(tag + ': fährt per Stick', v > 2, v);
+    ok(tag + ': fährt per Gaspedal', v > 2, v);
+    // Lenken mit dem Schieber: halb = sanfter Einschlag, ganz = stärker, loslassen = gerade
+    const lenk = async (dx) => { const c = await center(p, '#stick'); await p.evaluate(() => { window.__eu.car.v = 0; window.__eu.car.steer = 0; }); await p.touchscreen.touchStart(c[0], c[1]); await p.touchscreen.touchMove(c[0] + dx, c[1]); await w(900); const s = await p.evaluate(() => window.__eu.car.steer); await p.touchscreen.touchEnd(); await w(900); return [s, await p.evaluate(() => window.__eu.car.steer)]; };
+    const halb = await lenk(34), ganz = await lenk(90);
+    ok(tag + ': Schieber lenkt analog nach rechts', halb[0] < -0.02 && ganz[0] < halb[0] - 0.08 && Math.abs(ganz[1]) < 0.05, { halb, ganz });
     await p.screenshot({ path: path.join(out, dev + '-' + city + '.png') });
     // Navi-Panel und Garage passen ins Bild
     if (await tap(p, '#navbtn')) { await w(400); ok(tag + ': Navi-Panel passt', (await fits(p, '#navbox')) === true, await fits(p, '#navbox')); await p.screenshot({ path: path.join(out, dev + '-' + city + '-navi.png') }); await tap(p, '#navclose'); await w(300); }

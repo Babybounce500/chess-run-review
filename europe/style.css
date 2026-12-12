@@ -9,11 +9,32 @@ html,body{margin:0;height:100%;background:#1a1426;color:#f4eefc;font-family:syst
 #boot{position:fixed;inset:0;display:grid;place-items:center;margin:0;background:#1a1426;font-size:1.1rem}
 html.clean #hud,html.clean #help,html.clean #touch{display:none}
 #touch{display:none}
-@media (pointer:coarse){#touch{display:block}#help{display:none}
-#stick{position:fixed;left:22px;bottom:34px;width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.3)}
-#stick i{position:absolute;left:45px;top:45px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.55)}
-#touch button{position:fixed;right:18px;padding:12px 16px;border-radius:14px;border:2px solid rgba(255,255,255,.4);background:rgba(26,20,38,.7);color:#fff;font-size:1rem}
-#brake{bottom:40px}#cam{bottom:104px}}
+/* Handy-Steuerung: Lenk-Schieber links, Pedale rechts (wie Neon Bay) */
+@media (pointer:coarse){#help{display:none}
+#touch{display:block;position:fixed;inset:0;z-index:3;pointer-events:none;--sb:calc(env(safe-area-inset-bottom,0px) + 8px);--sr:env(safe-area-inset-right,0px);--sl:env(safe-area-inset-left,0px)}
+#stickZone{position:absolute;left:0;bottom:0;width:46%;height:44%;pointer-events:auto;touch-action:none}
+#stick{position:absolute;left:calc(14px + var(--sl));bottom:calc(30px + var(--sb));width:min(172px,42vw);height:78px;box-sizing:border-box;border-radius:99px;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.45);display:flex;align-items:center;justify-content:center}
+#stick.on{bottom:auto;background:rgba(255,255,255,.18)}
+#stick i{width:62px;height:62px;border-radius:50%;background:rgba(255,255,255,.66);box-shadow:0 4px 14px rgba(0,0,0,.4)}
+#stick span{position:absolute;left:0;right:0;bottom:-19px;text-align:center;font-size:.66rem;font-weight:800;letter-spacing:.08em;text-shadow:0 1px 4px #000}
+#stick.on span{display:none}
+#touch button{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;border:3px solid var(--c,rgba(255,255,255,.5));background:rgba(26,20,38,.66);color:#fff;font:800 13px system-ui,Segoe UI,sans-serif;padding:0;margin:0}
+#touch button.on{background:var(--c);color:#150a2a;transform:scale(.93)}
+#gas{--c:#2ee59d;right:calc(14px + var(--sr));bottom:calc(30px + var(--sb));width:92px;height:92px;font-size:17px!important}
+#brake{--c:#ff5a6e;right:calc(116px + var(--sr));bottom:calc(30px + var(--sb));width:74px;height:74px}
+#hand{--c:#c58bff;right:calc(24px + var(--sr));bottom:calc(134px + var(--sb));width:64px;height:64px}
+#cam{right:calc(114px + var(--sr));bottom:calc(116px + var(--sb));width:48px;height:48px;font-size:19px!important}
+#full{right:calc(100px + var(--sr));bottom:calc(174px + var(--sb));width:40px;height:40px;font-size:18px!important}
+#full[hidden],#touch #touch[data-mode=fly] #sink{display:block;--c:#38c6ff;right:calc(24px + var(--sr));bottom:calc(208px + var(--sb));width:60px;height:60px}
+#touch[data-mode=foot] #gas,#touch[data-mode=foot] #brake{display:none}
+#touch[data-mode=foot] #stick{width:128px;height:128px}
+#touch[data-mode=foot] #stick span{display:none}
+#touch[data-mode=foot] #hand{bottom:calc(30px + var(--sb));right:calc(20px + var(--sr));width:80px;height:80px}
+#touch[data-mode=foot] #cam{bottom:calc(46px + var(--sb))}
+#hud{left:calc(14px + env(safe-area-inset-left,0px));right:calc(14px + env(safe-area-inset-right,0px))}
+#garbtn,#timebtn{margin-left:env(safe-area-inset-left,0px)}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}input{-webkit-user-select:text;user-select:text}
+button,a{touch-action:manipulation}}
 #cities{position:fixed;left:50%;top:12px;transform:translateX(-50%);display:flex;gap:6px;z-index:5}#cities a{color:#f4eefc;text-decoration:none;font-weight:600;font-size:.9rem;padding:6px 12px;border-radius:12px;background:rgba(26,20,38,.62);border:1px solid rgba(255,255,255,.18)}#cities a.on{background:rgba(31,156,151,.75);border-color:rgba(255,255,255,.5)}html.clean #cities{display:none}
 /* Navi */
 #navbtn{position:fixed;left:14px;top:62px;z-index:6;display:flex;gap:8px;align-items:center;font:700 1.05rem system-ui,Segoe UI,sans-serif;color:#fff;background:linear-gradient(180deg,#2aa0ff,#1170d8);border:2px solid rgba(255,255,255,.7);border-radius:16px;padding:9px 16px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35)}
@@ -69,7 +90,6 @@ html.clean #navbtn,html.clean #minimap,html.clean #navcard{display:none}
 .veh i{font-style:normal;font-size:2.2rem;line-height:1.1}.veh b{font-size:1.05rem}.veh small{opacity:.7;margin-bottom:4px}.veh em{font-style:normal;font-size:.8rem;color:#9fd3ff}
 .veh label{font-size:.72rem;opacity:.65}.veh s{display:block;width:100%;height:7px;border-radius:4px;background:rgba(255,255,255,.12);text-decoration:none}.veh s u{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#2aa0ff,#ff9f1c)}
 #sink{display:none}
-@media (pointer:coarse){html.flying #sink{display:block;bottom:168px}}
 html.clean #garbtn{display:none}
 @media (max-width:700px),(max-height:500px){#garbtn{top:104px;padding:6px 10px;font-size:.85rem}}
 /* Tageszeit */
@@ -101,7 +121,7 @@ html.clean #timebtn,html.clean #tourcard{display:none}
 @media (max-width:700px),(max-height:500px){#citymap .cm-bar span{display:none}}
 
 /* Querformat am Handy (wenig Höhe): Radar kleiner, Knöpfe enger */
-@media (max-height:500px){#minimap{width:100px;height:100px;top:88px}#touch button{padding:8px 12px}#cam{bottom:84px}#brake{bottom:24px}#stick{bottom:18px;width:110px;height:110px}#stick i{left:35px;top:35px}}
+@media (max-height:500px){#minimap{width:100px;height:100px;top:88px}}
 @media (max-width:700px),(max-height:500px){#attr{font-size:.55rem;padding:2px 6px;max-width:70vw;opacity:.7}}
 @media (max-height:500px){#navcard{bottom:10px;min-width:0;max-width:46vw;padding:5px 8px;gap:8px}#navcard *{font-size:.8rem}#street{max-width:28vw}}
 /* Tablet und schmale Fenster: Städteleiste einzeilig */
@@ -116,3 +136,15 @@ html.walktour #tourdesc{font-size:.92rem;line-height:1.45;max-height:40vh;overfl
 @media (max-width:700px),(max-height:500px){html.walktour #tourcard{left:8px;right:8px;width:auto;bottom:8px;max-height:52vh;flex-direction:column}html.walktour #tourimg img{width:100%;height:110px}html.walktour #tourdesc{max-height:22vh}html.walktour #touch{display:none}}
 @media (max-height:500px){html.walktour #tourcard{flex-direction:row;max-height:70vh;left:auto;width:min(560px,70vw)}html.walktour #tourimg img{width:120px;height:120px}}
 html.walktour #navcard{display:none!important}
+@media (pointer:coarse) and (orientation:portrait){#navcard{top:auto;bottom:304px}#attr{font-size:.48rem;max-width:none;left:6px;right:6px;bottom:2px;text-align:center;background:none;text-shadow:0 1px 2px #000;pointer-events:none}}
+/* Querformat am Handy: Pedale flach halten, damit das Radar oben rechts frei bleibt */
+@media (pointer:coarse) and (max-height:500px){
+#touch #stick{bottom:calc(14px + var(--sb))}
+#touch #gas{width:84px;height:84px;bottom:calc(10px + var(--sb))}
+#touch #brake{right:calc(106px + var(--sr));width:70px;height:70px;bottom:calc(10px + var(--sb))}
+#touch #hand{right:calc(26px + var(--sr));bottom:calc(102px + var(--sb));width:60px;height:60px}
+#touch #cam{right:calc(100px + var(--sr));bottom:calc(92px + var(--sb));width:44px;height:44px}
+#touch #full{right:calc(154px + var(--sr));bottom:calc(92px + var(--sb))}
+#touch[data-mode=fly] #sink{right:calc(204px + var(--sr));bottom:calc(92px + var(--sb));width:56px;height:56px}
+#touch[data-mode=foot] #hand{bottom:calc(10px + var(--sb));right:calc(20px + var(--sr));width:80px;height:80px}
+#touch[data-mode=foot] #cam{bottom:calc(30px + var(--sb))}}

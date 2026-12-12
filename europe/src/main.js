@@ -1,6 +1,7 @@
 // Europe Edition (Prototyp): echte Städte auf OpenStreetMap- und Landesdaten, fahrbares Auto, Züge und Straßenbahnen.
 // Kartendaten © OpenStreetMap-Mitwirkende (ODbL). Gebäudemodelle (Köln, Düsseldorf): Geobasis NRW, Datenlizenz Deutschland – Zero 2.0.
 import * as THREE from '../vendor/three.module.js';
+import { createTouch } from './touch.js';
 import { createNavi } from './navi.js';
 import { createDayNight } from './daynight.js';
 import { createTours } from './tours.js';
@@ -22,7 +23,8 @@ for (const a of document.querySelectorAll('#cities a')) a.classList.toggle('on',
 
 /* ---------- Szene ---------- */
 const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: !TEST, logarithmicDepthBuffer: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+const COARSE = matchMedia('(pointer: coarse)').matches;
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, COARSE ? 1.6 : 2));   // Handy: 3-fach-Displays kosten sonst nur Bildrate
 const SHADOWS = params.has('shadow');   // Schatten nur auf Wunsch (?shadow): kosten viel Leistung renderer.shadowMap.enabled = SHADOWS; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene(), SKY = 0xc2d8ec;
 scene.background = new THREE.Color(SKY); scene.fog = new THREE.Fog(SKY, 160, 950);
@@ -643,7 +645,7 @@ function spawn() {
 spawn();
 
 /* ---------- Eingabe ---------- */
-const keys = new Set(); let stick = { x: 0, y: 0 }, view = 'follow', orbit = { yaw: 0.6, pitch: 0.9, dist: 230 };
+const keys = new Set(); let view = 'follow', orbit = { yaw: 0.6, pitch: 0.9, dist: 230 };
 addEventListener('keydown', (e) => {
   if (e.target && e.target.tagName === 'INPUT') return;
   keys.add(e.code);
@@ -662,14 +664,11 @@ addEventListener('pointerdown', (e) => { if (e.target.closest('#touch') || e.tar
 addEventListener('pointerup', () => { drag = null; });
 addEventListener('pointermove', (e) => { if (!drag || view !== 'air') return; orbit.yaw -= (e.clientX - drag.x) * 0.006; orbit.pitch = Math.max(0.25, Math.min(1.5, orbit.pitch + (e.clientY - drag.y) * 0.005)); drag = { x: e.clientX, y: e.clientY }; });
 addEventListener('wheel', (e) => { if (e.target.closest && e.target.closest('#navpanel')) return; orbit.dist = Math.max(40, Math.min(1400, orbit.dist * (1 + e.deltaY * 0.001))); }, { passive: true });
-{ const st = $('stick'); let id = null; const upd = (e) => { const r = st.getBoundingClientRect(); stick = { x: Math.max(-1, Math.min(1, (e.clientX - r.left - r.width / 2) / (r.width / 2))), y: Math.max(-1, Math.min(1, (e.clientY - r.top - r.height / 2) / (r.height / 2))) }; st.firstElementChild.style.transform = `translate(${stick.x * 40}px,${stick.y * 40}px)`; };
-  st.addEventListener('pointerdown', (e) => { id = e.pointerId; st.setPointerCapture(id); upd(e); }); st.addEventListener('pointermove', (e) => { if (e.pointerId === id) upd(e); }); st.addEventListener('pointerup', () => { id = null; stick = { x: 0, y: 0 }; st.firstElementChild.style.transform = ''; });
-  $('brake').addEventListener('pointerdown', () => keys.add('Space')); $('brake').addEventListener('pointerup', () => keys.delete('Space')); $('cam').addEventListener('click', () => { view = view === 'follow' ? 'air' : 'follow'; }); }
+const touch = createTouch(keys, { onCam: () => { view = view === 'follow' ? 'air' : 'follow'; } });
 
 /* ---------- Garage ---------- */
 const garage = document.createElement('div'); garage.id = 'garage'; garage.hidden = true; document.body.append(garage);
-{ const b = document.createElement('button'); b.id = 'garbtn'; b.title = 'Garage (G)'; b.innerHTML = '<span id="vehbadge">' + V.icon + ' ' + V.name + '</span>'; b.addEventListener('click', () => toggleGarage()); document.body.append(b);
-  const sk = document.createElement('button'); sk.id = 'sink'; sk.textContent = 'Sinken'; sk.addEventListener('pointerdown', () => (touchSink = true)); sk.addEventListener('pointerup', () => (touchSink = false)); $('touch').append(sk); }
+{ const b = document.createElement('button'); b.id = 'garbtn'; b.title = 'Garage (G)'; b.innerHTML = '<span id="vehbadge">' + V.icon + ' ' + V.name + '</span>'; b.addEventListener('click', () => toggleGarage()); document.body.append(b); }
 const bar = (v) => '<s><u style="width:' + Math.round(Math.min(1, v) * 100) + '%"></u></s>';
 function renderGarage() {
   garage.innerHTML = '<div id="garbox"><div id="garhead"><b>🔧 Garage</b><span>Wähle dein Fahrzeug · Tasten 1–9 oder klicken · G/Esc schließen</span><button id="garclose">✕</button></div><div id="garlist"></div></div>';
@@ -682,17 +681,21 @@ function pickVehicle(k) { const wasFly = V.fly; buildVehicle(k); car.v = Math.mi
 document.documentElement.classList.toggle('flying', !!V.fly);
 /* ---------- Fahren ---------- */
 function drive(dt) {
-  const up = keys.has('KeyW') || keys.has('ArrowUp') || stick.y < -0.35, down = keys.has('KeyS') || keys.has('ArrowDown') || stick.y > 0.35;
-  const left = keys.has('KeyA') || keys.has('ArrowLeft') || stick.x < -0.25, right = keys.has('KeyD') || keys.has('ArrowRight') || stick.x > 0.25, hand = keys.has('Space');
+  touch.setMode(GAME && GAME.onFoot() ? 'foot' : V.fly ? 'fly' : 'car');
+  const up = keys.has('KeyW') || keys.has('ArrowUp') || touch.gas, down = keys.has('KeyS') || keys.has('ArrowDown') || touch.brake;
+  const left = keys.has('KeyA') || keys.has('ArrowLeft') || touch.x < -0.2, right = keys.has('KeyD') || keys.has('ArrowRight') || touch.x > 0.2, hand = keys.has('Space');
+  // Lenkeinschlag -1 … 1 (links positiv): Tasten voll, Schieber analog und in der Mitte feinfühlig
+  const keyTurn = (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) - (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0);
+  const turnIn = keyTurn || -Math.sign(touch.x) * Math.pow(Math.abs(touch.x), 1.35);
   if (MENU && MENU.paused()) { car.v = 0; return; }   // Rheinfunk-Menü offen
   if (GAME) { if (GAME.onFoot()) return GAME.walk(dt); if (GAME.frozen()) car.v *= 1 - Math.min(1, dt * 1.5); }   // Spielbereich: zu Fuß / Dialog offen
   if (tours && tours.T.active && tours.step(dt, up || down || left || right)) return;
   if (vkind === 'boat' || vkind === 'kanu') { buildVehicle('kombi'); car.y = 0; }
-  if (V.fly) return fly(dt, up, down, left, right);
+  if (V.fly) return fly(dt, up, down, turnIn);
   if (up) car.v += (car.v < 0 ? 22 : V.acc * (1 - Math.max(0, car.v) / V.vmax)) * dt; else if (down) car.v -= (car.v > 0 ? V.brake : 8) * dt; else car.v -= Math.sign(car.v) * Math.min(Math.abs(car.v), 4.2 * dt);
   if (hand) car.v -= Math.sign(car.v) * Math.min(Math.abs(car.v), 34 * dt);
   car.v = Math.max(-9, Math.min(V.vmax, car.v));
-  const target = ((left ? 1 : 0) - (right ? 1 : 0) + (stick.x ? -stick.x * (Math.abs(stick.x) > 0.25 ? 1 : 0) : 0)) * (V.steer - Math.min(V.steer * 0.7, Math.abs(car.v) / 90));
+  const target = turnIn * (V.steer - Math.min(V.steer * 0.7, Math.abs(car.v) / 90));
   car.steer += (target - car.steer) * Math.min(1, dt * 7);
   const dh = car.v / V.wb * Math.tan(car.steer) * dt, nh = car.h + dh;
   const nx = car.x + Math.sin(nh) * car.v * dt, nz = car.z + Math.cos(nh) * car.v * dt;
@@ -708,9 +711,9 @@ function drive(dt) {
 }
 
 // Hubschrauber: W/S vor/zurück, A/D drehen, Leertaste/E steigen, Shift/Q sinken; am Boden landen
-function fly(dt, up, down, left, right) {
-  const rise = keys.has('Space') || keys.has('KeyE'), sink = keys.has('ShiftLeft') || keys.has('ShiftRight') || keys.has('KeyQ') || keys.has('KeyC') || touchSink;
-  const fwd = (up ? 1 : 0) - (down ? 0.5 : 0), turn = (left ? 1 : 0) - (right ? 1 : 0) + (Math.abs(stick.x) > 0.25 ? -stick.x : 0);
+function fly(dt, up, down, turnIn) {
+  const rise = keys.has('Space') || keys.has('KeyE'), sink = keys.has('ShiftLeft') || keys.has('ShiftRight') || keys.has('KeyQ') || keys.has('KeyC') || touch.sink;
+  const fwd = (up ? 1 : 0) - (down ? 0.5 : 0), turn = turnIn;
   const grounded = car.y < 0.05 && !rise;
   car.v += ((grounded ? 0 : fwd * V.vmax) - car.v) * Math.min(1, dt * (fwd ? 0.7 : 0.9));
   car.h += turn * (grounded ? 0 : 1.15) * dt;
@@ -720,11 +723,10 @@ function fly(dt, up, down, left, right) {
   car.pitch += (-0.22 * car.v / V.vmax - car.pitch) * Math.min(1, dt * 3); car.roll += (-turn * 0.28 * Math.min(1, Math.abs(car.v) / 15) - car.roll) * Math.min(1, dt * 3);
   const lim = HALF - 6; car.x = Math.max(-lim, Math.min(lim, car.x)); car.z = Math.max(-lim, Math.min(lim, car.z));
 }
-let touchSink = false;
 const headlight = new THREE.SpotLight(0xfff1d6, 0, 75, 0.5, 0.6, 0); scene.add(headlight, headlight.target);
 /* ---------- Kamera und Anzeige ---------- */
 const cam = new THREE.Vector3(), look = new THREE.Vector3(); let camInit = false, hudT = 0;
-function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? Math.min(80, 62 + (1 - w / h) * 34) : 62;   /* Hochformat: weiter sehen */ camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 function place(dt) {
   const cp = (GAME && GAME.parked()) || car;   // zu Fuß bleibt das Auto stehen
@@ -769,6 +771,6 @@ const dn = createDayNight({ THREE, scene, sun, hemi, sky: scene.userData.sky, MA
 // Stadtleben: Verkehr und Passanten (Taste L schaltet um, ?leer startet ohne)
 { try { const N = await (await fetch(CHUNKED ? 'data/' + city + '/nav.json' : 'data/' + city + '.nav.json')).json(); LIFE = createLife({ THREE, scene, N, car, blocked, surfaceAt, MATS, extra: () => GAME && GAME.obstacles() }); if (params.has('leer')) LIFE.setOn(false); setInterval(() => { if (!LIFE.on() || document.hidden) return; const k = LIFE.density(); if (fps < 26 && k > 0.4) LIFE.density(k - 0.15); else if (fps > 42 && k < 1) LIFE.density(k + 0.1); }, 3000); } catch (e) { console.warn('Stadtleben:', e); } }
 // Spielbereich RHEINFUNK (?spiel): zu Fuß, Funk, Aufträge, Story – lädt nur auf Wunsch
-if (params.has('spiel')) { try { const { createGame } = await import('./game/index.js'); GAME = await createGame({ autostart: false, THREE, scene, camera, car, keys, blocked, surfaceAt, streetAt, D, city, SIGHTS, navi, dn, toast, tours, getV: () => V, stick: { get x() { return stick.x; }, get y() { return stick.y; } } }); const { createMenu } = await import('./game/menu.js'); MENU = createMenu({ game: GAME, life: LIFE, dn, toggleGarage }); GAME.setPause(MENU.paused); } catch (e) { console.error('Rheinfunk:', e); } }
+if (params.has('spiel')) { try { const { createGame } = await import('./game/index.js'); GAME = await createGame({ autostart: false, THREE, scene, camera, car, keys, blocked, surfaceAt, streetAt, D, city, SIGHTS, navi, dn, toast, tours, getV: () => V, stick: touch }); const { createMenu } = await import('./game/menu.js'); MENU = createMenu({ game: GAME, life: LIFE, dn, toggleGarage }); GAME.setPause(MENU.paused); } catch (e) { console.error('Rheinfunk:', e); } }
 $('boot').remove(); requestAnimationFrame(frame);
 window.__eu = { menu: MENU, life: LIFE, game: GAME, airport: AP, landmarks: () => LM.built.map((b) => b[0]), altstadt: () => ALTS.built, roadsLoaded: () => [...loaded.values()].flatMap((ch) => ch.data.roads), blocked, chunked: CHUNKED, loaded: () => loaded.size, idle: () => !busy && missing().length === 0, stats: () => { let b = 0, r = 0, s = 0; for (const ch of loaded.values()) { b += (ch.data.buildings || []).length + (ch.data.lod2 || []).length; r += ch.data.roads.length; } for (const a of solidGrid.m.values()) s += a.length; return { b, r, solids: s }; }, surfaceAt, car, THREE, scene, camera, renderer, data: D, trains, setView: (v) => { view = v; }, orbit, spawn, fps: () => fps, calls: () => renderer.info.render.calls, tris: () => renderer.info.render.triangles, streetAt, keys, lod: LOD, navi, pickVehicle, tours, dn, vehicle: () => vkind };

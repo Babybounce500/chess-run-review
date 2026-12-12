@@ -53,6 +53,8 @@ export async function createGame(ctx) {
   #rf-funk{position:fixed;left:50%;bottom:118px;transform:translateX(-50%);z-index:40;display:flex;gap:10px;align-items:flex-start;background:rgba(18,20,30,.9);color:#fff;border-radius:14px;padding:10px 14px;max-width:min(620px,92vw);font:15px system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.35);border-top:3px solid var(--c,#c9a227)}
   #rf-funk i{font-style:normal;font-size:28px;line-height:1}#rf-funk b{display:block;font-size:12px;color:var(--c,#c9a227);letter-spacing:.04em;text-transform:uppercase}#rf-funk p{margin:2px 0 0}
   #rf-funk small{display:block;margin-top:6px;color:#ffd76a;font-weight:700}
+  #rf-funk[hidden]{display:none}
+  @media (pointer:coarse) and (orientation:portrait){#rf-stam{bottom:192px}}
   #rf-card{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;padding-bottom:9vh;background:linear-gradient(transparent 40%,rgba(0,0,0,.55))}
   #rf-card>div{background:#fbf7ee;color:#221c14;border-radius:16px;max-width:min(640px,94vw);width:100%;padding:16px 18px;font:16px/1.45 system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.45);border-top:6px solid var(--c,#c9a227)}
   #rf-card canvas.pt{float:left;width:84px;height:84px;border-radius:14px;margin:0 14px 6px 0;box-shadow:0 3px 10px rgba(0,0,0,.3)}#rf-card .who{display:flex;align-items:center;gap:10px;font-weight:800;color:var(--c,#c9a227);text-transform:uppercase;font-size:13px;letter-spacing:.05em}#rf-card .who i{font-style:normal;font-size:30px}
@@ -66,11 +68,13 @@ export async function createGame(ctx) {
   #rf-kl canvas{background:#1d1c22;border-radius:12px;max-height:88vh;max-width:62vw}#rf-kl aside{max-width:300px}#rf-kl h3{margin:0 0 6px;font-size:22px;color:#e8c35a}#rf-kl li{margin:2px 0}
   #rf-act{position:fixed;right:16px;bottom:170px;z-index:36;width:74px;height:74px;border-radius:50%;border:0;background:#c9a227;color:#1b1608;font:800 15px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.4)}
   @media not (pointer:coarse){#rf-act{display:none}}
+  @media (pointer:coarse){#rf-act{right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(214px + env(safe-area-inset-bottom,0px));width:66px;height:66px}#rf-hint{bottom:240px}}
+  @media (pointer:coarse) and (max-height:500px){#rf-act{right:calc(124px + env(safe-area-inset-right,0px));bottom:calc(166px + env(safe-area-inset-bottom,0px));width:60px;height:60px}}
   html.rf-nonavi #navbtn,html.rf-nonavi #navcard{display:none!important}
   @media (max-width:700px){#rf-kl{flex-direction:column;justify-content:flex-start;overflow:auto;padding:12px;gap:10px}#rf-kl canvas{max-width:92vw;max-height:40vh}#rf-kl aside{max-width:92vw;font-size:13px}#rf-kl aside ul{columns:2;margin:4px 0;padding-left:18px}#rf-kl aside p{margin:6px 0}}
   /* Querformat am Handy: Spielanzeige oben mittig, E-Knopf neben den Fahrknöpfen, Dialoge kompakt */
   @media (max-height:500px){#rf-hud{top:40px;left:50%;transform:translateX(-50%);max-width:46vw;align-items:center}#rf-top{justify-content:center}#rf-top span,#rf-top b{padding:3px 7px;font-size:12px}#rf-obj{padding:5px 8px;font-size:12px;max-width:46vw}
-    #rf-act{right:150px;bottom:20px;width:62px;height:62px}#rf-hint{bottom:96px}#rf-funk{bottom:auto;top:130px;font-size:13px;padding:7px 10px}#rf-funk i{font-size:22px}
+    #rf-hint{bottom:96px!important}#rf-funk{bottom:auto;top:130px;font-size:13px;padding:7px 10px}#rf-funk i{font-size:22px}
     #rf-card{padding-bottom:2vh}#rf-card>div{max-height:94vh;overflow:auto;padding:10px 14px}#rf-card canvas.pt{width:56px;height:56px}#rf-card p{font-size:14px;margin:4px 0 6px}#rf-card .opts{gap:6px}#rf-card .opts button{padding:8px 10px;font-size:13px;min-height:42px}
     #rf-kl{flex-direction:row;padding:8px}#rf-kl canvas{max-height:90vh;max-width:50vw}#rf-kl aside{font-size:12px;max-height:90vh;overflow:auto}}
   `; document.head.append(css);
