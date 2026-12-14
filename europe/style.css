@@ -148,3 +148,31 @@ html.walktour #navcard{display:none!important}
 #touch[data-mode=fly] #sink{right:calc(204px + var(--sr));bottom:calc(92px + var(--sb));width:56px;height:56px}
 #touch[data-mode=foot] #hand{bottom:calc(10px + var(--sb));right:calc(20px + var(--sr));width:80px;height:80px}
 #touch[data-mode=foot] #cam{bottom:calc(30px + var(--sb))}}
+
+/* Zeitschalter Heute | 1758 */
+#timejump{position:fixed;left:50%;transform:translateX(-50%);top:78px;z-index:6;display:flex;gap:4px;align-items:center;background:#f3ead6;border:2px solid #2b2116;border-radius:999px;padding:3px 6px;box-shadow:0 3px 14px #0006}
+#timejump button{font:600 14px/1 Palatino,"Palatino Linotype",Georgia,serif;border:0;background:transparent;color:#2b2116;padding:8px 14px;border-radius:999px;cursor:pointer}
+#timejump button.on{background:#2b2116;color:#f3ead6}
+@media (max-width:700px),(max-height:500px){#timejump{top:max(58px,env(safe-area-inset-top));padding:1px 4px}#timejump button{padding:6px 10px;font-size:12px}}
+/* Zeitalter 1758: Pergament und Tinte */
+html.era{--era-papier:#f3ead6;--era-tinte:#2b2116}
+html.era body,html.era button,html.era input{font-family:"Iowan Old Style",Palatino,"Palatino Linotype",Georgia,serif}
+html.era #gl{filter:sepia(.34) saturate(.92) contrast(1.03)}
+html.era #cities{display:none}
+html.era #street,html.era #speed,html.era #help,html.era #attr,html.era #garbtn,html.era #navbtn,html.era #timebtn,html.era #navpanel,html.era #navcard,html.era #tourcard,html.era #timepanel,html.era #garbox{background:var(--era-papier)!important;color:var(--era-tinte)!important;border:1px solid var(--era-tinte)!important;border-radius:3px!important;box-shadow:0 2px 10px #0005,inset 0 0 0 3px var(--era-papier),inset 0 0 0 4px #2b211655!important}
+html.era #tourcard *,html.era #navpanel *,html.era #garbox *{color:var(--era-tinte)!important}
+html.era #tourcard button,html.era #navpanel button,html.era #garbox button,html.era #navpanel input{background:#fffaf0!important;border:1px solid var(--era-tinte)!important}
+html.era #tourimg img{filter:sepia(.25);border-bottom:1px solid var(--era-tinte)}
+#cartouche{position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);z-index:4;text-align:center;background:#f3ead6;color:#2b2116;border:3px double #2b2116;padding:4px 22px 6px;pointer-events:none;box-shadow:0 3px 14px #0006;white-space:nowrap}
+#cartouche b{display:block;font:600 24px/1.1 Palatino,"Palatino Linotype",Georgia,serif;font-variant:small-caps;letter-spacing:.12em}#cartouche small{font:italic 12px Palatino,Georgia,serif}
+#stichbtn,#growbtn{position:fixed;right:12px;z-index:5;background:#f3ead6;color:#2b2116;border:1px solid #2b2116;border-radius:3px;padding:8px 12px;font:600 13px Palatino,"Palatino Linotype",Georgia,serif;cursor:pointer;box-shadow:0 2px 8px #0005}
+#stichbtn{top:230px}#growbtn{top:272px}#stichbtn.on{background:#2b2116;color:#f3ead6}
+@media (max-width:700px),(max-height:500px){#cartouche{top:auto;bottom:max(6px,env(safe-area-inset-bottom));display:none}#stichbtn{top:200px;padding:6px 9px}#growbtn{top:236px;padding:6px 9px}}
+html.era #tourcard #tourdesc{font-size:13px;line-height:1.35;max-height:30vh;overflow-y:auto}
+#quellenbtn{position:fixed;right:12px;top:314px;z-index:5;background:#f3ead6;color:#2b2116;border:1px solid #2b2116;border-radius:3px;padding:8px 12px;font:600 13px Palatino,Georgia,serif;cursor:pointer;box-shadow:0 2px 8px #0005}
+#quellen{position:fixed;inset:0;margin:auto;width:min(640px,92vw);height:max-content;max-height:80vh;overflow:auto;z-index:20;background:#f3ead6;color:#2b2116;border:3px double #2b2116;padding:14px 22px 20px;font:15px/1.45 Palatino,"Palatino Linotype",Georgia,serif}
+#quellen h3{margin:12px 0 4px;font-variant:small-caps;border-bottom:1px solid #2b2116}#quellen ul{margin:0;padding-left:18px}#quellen a{color:#7a241a}#quellen button{float:right}
+@media (max-width:700px),(max-height:500px){#quellenbtn{top:272px;padding:6px 9px}}
+@media (max-width:700px),(max-height:500px){html.era #tourcard{box-sizing:border-box!important;left:8px!important;right:8px!important;width:auto!important;max-width:none!important}#timejump{top:auto;left:12px;transform:none;bottom:auto;top:242px}}
+@media (max-height:500px){#timejump{left:50%;transform:translateX(-50%);top:6px}}
+html.era #tourdesc, html.era #sightdesc { white-space: pre-line; }

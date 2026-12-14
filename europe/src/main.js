@@ -117,6 +117,7 @@ const pairs = (f) => { const o = []; for (let i = 0; i + 1 < f.length; i += 2) o
 
 /* ---------- Boden, Wasser, Grün ---------- */
 const PLAZA = hex(0xc4bba8), GROUND = hex(0x9b9588), WATER = hex(0x3f7fae), PARK = hex(0x86b062), FOREST = hex(0x6f9a58), PITCH = hex(0x8fbd6c);
+if (D.era) { GROUND.splice(0, 3, ...hex(0x8b8a5c)); PLAZA.splice(0, 3, ...hex(0xa8997c)); WATER.splice(0, 3, ...hex(0x55737a)); }
 const ground = new Soup(); { const s = HALF + 600; ground.quad([-s, 0, -s], [s, 0, -s], [s, 0, s], [-s, 0, s], GROUND); }
 { const gm = ground.mesh(); gm.renderOrder = -2; scene.add(gm); }
 // Rasen: feine Halm- und Fleckenstruktur in Weltkoordinaten (keine Streifen, keine harten Kanten zwischen Flächen)
@@ -164,7 +165,7 @@ const waters = new Soup(); for (const w of D.water) flat(waters, w.p, null, 0.06
   for (const [hw, y, col] of [[st.w / 2 + 1.3, 0.064, BANK], [st.w / 2, 0.078, WATER]]) { const L = [], R = [];
     for (let k = 0; k < n; k++) { const a = p[Math.max(0, k - 1)], b = p[Math.min(n - 1, k + 1)]; let dx = b[0] - a[0], dz = b[1] - a[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; L.push([p[k][0] - dz * hw, y, p[k][1] + dx * hw]); R.push([p[k][0] + dz * hw, y, p[k][1] - dx * hw]); }
     for (let k = 0; k < n - 1; k++) waters.quad(L[k], R[k], R[k + 1], L[k + 1], col); } } }
-const waterMesh = waters.mesh(PLAIN, {}, false, { shininess: 120, specular: 0x9fb6cc }); waterMesh.receiveShadow = false; scene.add(waterMesh);
+const waterMesh = waters.mesh(PLAIN, {}, false, D.era ? { shininess: 30, specular: 0x222a30 } : { shininess: 120, specular: 0x9fb6cc }); waterMesh.receiveShadow = false; scene.add(waterMesh);
 
 /* ---------- Raster mit Besitzer (Kacheln können wieder entfernt werden) ---------- */
 const CONCRETE = hex(0xa9a49a), CONCRETE_D = hex(0x7d7972), NONE = [];
@@ -258,6 +259,13 @@ function tvTower(cx, cz, top) {
   const m = s.mesh(PLAIN, {}, true); m.frustumCulled = false; scene.add(m);
 }
 
+// Zeitalter 1758 (src/era1758.js): eigene Farben, Fahrzeuge, Stadtvolk, Kupferstich
+let ERA = null;
+if (D.era === 1758) {
+  const { createEra } = await import('./era1758.js'); ERA = createEra({ THREE, scene, D, canvasTex, nightTex, NIGHT, hex, PLAIN, MATS, Soup });
+  [0x6f665a, 0x776d60, 0x7d7264, 0x847869, 0x8b7f6e, 0x9a8d78].forEach((c, i) => (ROADCOL[i] = hex(c)));
+}
+
 function buildChunk(C, key) {
   const owner = { key, keys: new Set(), group: new THREE.Group(), data: C };
   seed = 7; for (const ch of key) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;   // gleiche Farben bei jedem Laden
@@ -289,10 +297,10 @@ function buildChunk(C, key) {
     }
     const col = ROADCOL[Math.min(5, r.c)];
     for (let k = 0; k < n - 1; k++) roads.quad(L[k], R[k], R[k + 1], L[k + 1], col);
-    if (r.c <= 3 && r.w >= 4) for (const side of [L, R]) for (let k = 0; k < n - 1; k++) { const a = side[k], b = side[k + 1], o = side === L ? 1 : -1, dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1, nx = -dz / l * 0.28 * o, nz = dx / l * 0.28 * o; marks.quad([a[0], a[1] + 0.04, a[2]], [b[0], b[1] + 0.04, b[2]], [b[0] + nx, b[1] + 0.04, b[2] + nz], [a[0] + nx, a[1] + 0.04, a[2] + nz], CURB); }
+    if (!ERA && r.c <= 3 && r.w >= 4) for (const side of [L, R]) for (let k = 0; k < n - 1; k++) { const a = side[k], b = side[k + 1], o = side === L ? 1 : -1, dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1, nx = -dz / l * 0.28 * o, nz = dx / l * 0.28 * o; marks.quad([a[0], a[1] + 0.04, a[2]], [b[0], b[1] + 0.04, b[2]], [b[0] + nx, b[1] + 0.04, b[2] + nz], [a[0] + nx, a[1] + 0.04, a[2] + nz], CURB); }
     if (r.b) { deckParts(L, R, p, r.w); for (let k = 0; k < n - 1; k++) { const a = p[k], b = p[k + 1]; deckGrid.add([Math.min(a[0], b[0]) - 8, Math.min(a[1], b[1]) - 8, Math.max(a[0], b[0]) + 8, Math.max(a[1], b[1]) + 8], { a, b, hw: r.w / 2 + 0.4 }, owner); } }
     if (r.n && r.c <= 3) for (let k = 0; k < n - 1; k++) { const a = p[k], b = p[k + 1]; segGrid.add([Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])], { a, b, n: r.n }, owner); }
-    if (r.c <= 2 && r.w >= 5.5 && !(r.o && r.w < 8)) {   // Mittelstrich (gestrichelt)
+    if (!ERA && r.c <= 2 && r.w >= 5.5 && !(r.o && r.w < 8)) {   // Mittelstrich (gestrichelt)
       let acc = 0; const lw = 0.07;
       for (let k = 0; k < n - 1; k++) {
         const dx = p[k + 1][0] - p[k][0], dz = p[k + 1][1] - p[k][1], l = Math.hypot(dx, dz); if (l < 0.1) continue; const ux = dx / l, uz = dz / l;
@@ -333,8 +341,9 @@ function buildChunk(C, key) {
     ring(o, false); for (const hole of holes || []) ring(hole, true);
     flat(bflat, o, holes, h, roof);
   }
-  const floodP = [];
+  const floodP = [], EC = ERA && ERA.chunk();
   function addLod2(b) {
+    if (EC) { EC.add(b); const fp = pairs(b.p); if (!b.c && fp.length >= 3) addSolid(fp, bboxOf(fp), b.h); return; }
     const fcode = +(b.f || '').slice(6), sacred = (b.f || '').startsWith('31001_30') && ((fcode >= 3041 && fcode <= 3048 && fcode !== 3044) || (fcode === 3040 && b.h >= 10)), church = sacred && fcode !== 3042 && fcode !== 3046 && fcode !== 3047, copper = church && rnd() < 0.4;
     if (b.p.length && RPL.some((q) => { let cx = 0, cz = 0; for (let i = 0; i < b.p.length; i += 2) { cx += b.p[i]; cz += b.p[i + 1]; } return Math.hypot(cx / (b.p.length / 2) - q[0], cz / (b.p.length / 2) - q[1]) < q[2]; })) return;
     if (ALTCLIP && b.p.length >= 6) { const cl = ALTCLIP(pairs(b.p)); if (cl) { if (!(b.f || '').startsWith('51009')) { const cw = shade(pick(WALLS), 0.92 + rnd() * 0.16), cr = pick(SLATE); for (const pc of cl) { extrudeOsm(pc, [], b.h, cw, cr); addSolid(pc, bboxOf(pc), b.h); if (b.h > 4) groundFloor(pc, b.h); } } return; } }
@@ -365,6 +374,7 @@ function buildChunk(C, key) {
     const foot = pairs(b.p), f = b.f || '', minor = f.startsWith('51009'); if (foot.length >= 3) { if (!b.c && !(minor && b.h < 2.5)) addSolid(foot, bboxOf(foot), b.h); if (!cathedral && !minor && (!f || f.startsWith('31001_1') || f.startsWith('31001_2'))) groundFloor(foot, b.h); }
   }
   for (const b of C.lod2 || NONE) addLod2(b);
+  if (EC) for (const msh of EC.meshes()) owner.group.add(msh);
   if (floodP.length) { let y1 = 0; for (let i = 1; i < floodP.length; i += 3) y1 = Math.max(y1, floodP[i]); const fm = floodMesh(floodP, 0, Math.max(20, y1 * 1.1)); fm.frustumCulled = CHUNKED; owner.group.add(fm); }
   const hasLod = !!(C.lod2 && C.lod2.length);
   let dom = null;
@@ -401,7 +411,7 @@ function buildChunk(C, key) {
   for (const msh of [roads.mesh(), marks.mesh(), bridgeSoup.mesh(PLAIN, {}, true), rails.mesh(), bwalls.mesh(WINDOWS, {}, true), bmodern.mesh(MODERN, {}, true), bold.mesh(OLDTOWN, {}, true), bstone.mesh(GOTHIC, {}, true), bshops.mesh(SHOPS, OFFSET), bplinth.mesh(PLINTH, OFFSET), broofs.mesh(ROOFTEX, {}, true), bflat.mesh(PLAIN, {}, true)]) if (msh) owner.group.add(msh);
   // Straßenlaternen: Mast, Leuchte, Lichtschein und Lichtkegel auf der Straße (nachts)
   { const poles = new Soup(), heads = new Soup(), glow = [], pool = [], pu = [], idx = []; let acc = 0, side = 1;
-    for (const r of C.roads) { if (r.c > 3 || r.w < 5 || r.p.length < 2) continue; const hw = r.w / 2 + 0.7;
+    for (const r of C.roads) { if (ERA || r.c > 3 || r.w < 5 || r.p.length < 2) continue; const hw = r.w / 2 + 0.7;
       for (let k = 0; k < r.p.length - 1; k++) { const a = r.p[k], b = r.p[k + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 0.1) continue; const ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l;
         for (let t = (34 - acc) % 34; t < l; t += 34) { const yb = (a[2] || 0) + ((b[2] || 0) - (a[2] || 0)) * t / l, x = a[0] + ux * t - uz * hw * side, z = a[1] + uz * t + ux * hw * side; side = -side;
           poles.box(x - 0.09, yb, z - 0.09, x + 0.09, yb + 6.2, z + 0.09, [0.28, 0.29, 0.32]); heads.box(x - 0.35, yb + 6.0, z - 0.25, x + 0.35, yb + 6.25, z + 0.25, [0.95, 0.85, 0.6]); glow.push(x, yb + 5.9, z);
@@ -555,9 +565,11 @@ const VEHICLES = {
   kanu: { name: 'Ruderboot', icon: '🛶', vmax: 4, acc: 1, brake: 2, steer: 0.5, wb: 3, cam: [9, 4], info: 'Düsselfahrt', hidden: true },
   boat: { name: 'Ausflugsschiff', icon: '🚢', vmax: 10, acc: 1.5, brake: 3, steer: 0.2, wb: 20, cam: [32, 11], info: 'Schiffstour auf dem Rhein', hidden: true }
 };
+if (ERA) { for (const v of Object.values(VEHICLES)) v.hidden = true; Object.assign(VEHICLES, ERA.VEHICLES); VEHICLES.boat = { ...VEHICLES.boat, name: 'Rheinschiff', icon: '⛵' }; }
+const VKEY = ERA ? 'eu-vehicle-1758' : 'eu-vehicle';
 SHAPES.kombi = { ...SHAPES.wacht, bar: null };   // Kombi ohne Lichtbalken
 let hero = null, LIFE = null, GAME = null, MENU = null;   // Stadtleben und Spielbereich (werden unten geladen)   // Neon-Bay-Modell mit drehenden Rädern
-let vkind = VEHICLES[localStorage.getItem('eu-vehicle')] ? localStorage.getItem('eu-vehicle') : 'kombi', V = VEHICLES[vkind], rotor = null, tailRotor = null;
+let vkind = VEHICLES[localStorage.getItem(VKEY)] && !(ERA && VEHICLES[localStorage.getItem(VKEY)].hidden) ? localStorage.getItem(VKEY) : ERA ? 'kutsche' : 'kombi', V = VEHICLES[vkind], rotor = null, tailRotor = null;
 function carBody(o) {   // Karosserie wie der Kombi, mit Maßen je Modell
   const s = new Soup(), g = new Soup(), { W, L, y0 = 0.28, y1 = 0.78, hz = 1.1, hy = 0.92, tz = -1.55, ty = 0.95, cf = 0.35, cb = -1.4, top = 1.52, col } = o, Wt = o.Wt || W - 0.16;
   const body = hex(col), trim = hex(0x1d1a22), glass = hex(0x22324a), b = Math.max(hy, ty);
@@ -577,9 +589,10 @@ function addWheels(r, x, zs) {
 }
 function buildVehicle(kind) {
   for (const c of [...carGroup.children]) { carGroup.remove(c); c.traverse((o) => o.geometry && o.geometry.dispose()); }
-  vkind = kind; V = VEHICLES[kind]; rotor = tailRotor = hero = null; try { localStorage.setItem('eu-vehicle', kind); } catch (e) {}
+  vkind = kind; V = VEHICLES[kind]; rotor = tailRotor = hero = null; try { localStorage.setItem(VKEY, kind); } catch (e) {}
   const finish = (s, g) => { carGroup.add(s.mesh(PLAIN, {}, true, { shininess: 70, specular: 0x8a8a8a })); if (g.p.length) carGroup.add(g.mesh(PLAIN, {}, true, { shininess: 140, specular: 0xd0d8e8 })); };
-  if (V.nb) { hero = heroCar(V.nb, V.paint); hero.group.position.y = -0.32; carGroup.add(hero.group); }
+  if (ERA && (kind === 'kutsche' || kind === 'ballon' || kind === 'boat')) ERA.vehicle(kind, carGroup);
+  else if (V.nb) { hero = heroCar(V.nb, V.paint); hero.group.position.y = -0.32; carGroup.add(hero.group); }
   else if (kind === 'kombi' || kind === 'taxi') { const k = carBody({ W: 0.88, L: 2.15, col: kind === 'taxi' ? 0xefe6c8 : 0xc8323f }); if (kind === 'taxi') { k.s.box(-0.32, 1.52, -0.65, 0.32, 1.78, -0.35, hex(0xffd23a)); k.s.box(-0.25, 1.58, -0.66, 0.25, 1.72, -0.34, hex(0x222222)); } finish(k.s, k.g); addWheels(0.36, 0.8, [-1.38, 1.38]); }
   else if (kind === 'sport') { const k = carBody({ W: 0.94, L: 2.25, y0: 0.2, y1: 0.6, hz: 0.85, hy: 0.7, tz: -1.45, ty: 0.74, cf: 0.05, cb: -1.05, top: 1.12, Wt: 0.74, col: 0xf2b705 }); k.s.box(-0.18, 0.6, -2.25, 0.18, 0.76, 2.25, hex(0x1d1a22)); k.s.box(-0.9, 0.98, -2.3, 0.9, 1.04, -1.95, hex(0x1d1a22)); for (const sx of [-0.7, 0.7]) k.s.box(sx - 0.05, 0.74, -2.15, sx + 0.05, 0.98, -2.05, hex(0x1d1a22)); finish(k.s, k.g); addWheels(0.34, 0.86, [-1.45, 1.45]); }
   else if (kind === 'suv') { const k = carBody({ W: 0.98, L: 2.35, y0: 0.42, y1: 1.05, hz: 1.25, hy: 1.15, tz: -2.15, ty: 1.2, cf: 0.6, cb: -2.15, top: 1.95, Wt: 0.92, col: 0x2f4f46 }); for (const sx of [-0.75, 0.75]) k.s.box(sx - 0.04, 1.95, -1.9, sx + 0.04, 2.02, 0.4, hex(0x9a9aa0)); finish(k.s, k.g); addWheels(0.46, 0.88, [-1.5, 1.5]); }
@@ -643,6 +656,16 @@ function spawn() {
   startPose = { x: best[0], z: best[1], y: 0, pitch: 0, h: best[2], v: 0, steer: 0 }; Object.assign(car, startPose);
 }
 spawn();
+{ const p = (params.get('pos') || '').split(',').map(Number); if (p.length === 3 && p.every(Number.isFinite) && Math.abs(p[0]) < HALF - 10 && Math.abs(p[1]) < HALF - 10) {
+  // auf die nächste Gasse setzen, Fahrtrichtung entlang der Straße (nahe an der alten Blickrichtung)
+  let best = null, bd = 1e9; for (const ch of loaded.values()) for (const r of ch.data.roads) { if (r.b) continue; for (let k = 0; k < r.p.length - 1; k++) { const a = r.p[k], b = r.p[k + 1], dx = b[0] - a[0], dz = b[1] - a[1], u = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / (dx * dx + dz * dz || 1))), x = a[0] + dx * u, z = a[1] + dz * u, d = Math.hypot(x - p[0], z - p[1]); if (d < bd && !blocked(x, z)) { bd = d; let h = Math.atan2(dx, dz); if (Math.cos(h - p[2]) < 0) h += Math.PI; best = [x, z, h]; } } }
+  if (best) Object.assign(car, { x: best[0], z: best[1], h: best[2] }); } }
+// Zeitschalter Heute | 1758 (beide Karten haben denselben Nullpunkt)
+if (city === 'duesseldorf' || city === 'duesseldorf-1758') {
+  const b = document.createElement('div'); b.id = 'timejump'; b.innerHTML = '<button data-c="duesseldorf">Heute</button><span>⏳</span><button data-c="duesseldorf-1758">1758</button>'; document.body.append(b);
+  b.addEventListener('pointerdown', (e) => e.stopPropagation());
+  for (const t of b.querySelectorAll('button')) { t.classList.toggle('on', t.dataset.c === city); t.addEventListener('click', () => { if (t.dataset.c !== city) location.href = '?city=' + t.dataset.c + '&pos=' + [car.x, car.z, car.h].map((v) => v.toFixed(1)).join(',') + (TEST ? '&test' : ''); }); }
+}
 
 /* ---------- Eingabe ---------- */
 const keys = new Set(); let view = 'follow', orbit = { yaw: 0.6, pitch: 0.9, dist: 230 };
@@ -690,7 +713,7 @@ function drive(dt) {
   if (MENU && MENU.paused()) { car.v = 0; return; }   // Rheinfunk-Menü offen
   if (GAME) { if (GAME.onFoot()) return GAME.walk(dt); if (GAME.frozen()) car.v *= 1 - Math.min(1, dt * 1.5); }   // Spielbereich: zu Fuß / Dialog offen
   if (tours && tours.T.active && tours.step(dt, up || down || left || right)) return;
-  if (vkind === 'boat' || vkind === 'kanu') { buildVehicle('kombi'); car.y = 0; }
+  if (vkind === 'boat' || vkind === 'kanu') { buildVehicle(ERA ? 'kutsche' : 'kombi'); car.y = 0; }
   if (V.fly) return fly(dt, up, down, turnIn);
   if (up) car.v += (car.v < 0 ? 22 : V.acc * (1 - Math.max(0, car.v) / V.vmax)) * dt; else if (down) car.v -= (car.v > 0 ? V.brake : 8) * dt; else car.v -= Math.sign(car.v) * Math.min(Math.abs(car.v), 4.2 * dt);
   if (hand) car.v -= Math.sign(car.v) * Math.min(Math.abs(car.v), 34 * dt);
@@ -752,7 +775,7 @@ let last = performance.now(), frames = 0, fpsT = 0, fps = 0;
 function frame(now) {
   requestAnimationFrame(frame);   // zuerst neu anmelden: ein Fehler in einem Bild friert das Spiel nicht ein
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  dn.update(dt); LM.update(performance.now() / 1000); ALTS.update(dn.st.hours, now / 1000); AP.update(dt, dn.st.night, performance.now() / 1000); updateClocks(dn.st.hours, dn.st.night); { const on = dn.st.night > 0.2 && (now % 1500) < 750; for (const b of BLINK) b.visible = on; }
+  dn.update(dt); LM.update(performance.now() / 1000); ALTS.update(dn.st.hours, now / 1000); if (ERA) { ERA.update(dt, now / 1000, loaded); const gait = car.v * 1.4; ERA.horses.forEach((l, i) => (l.rotation.x = Math.sin(now / 1000 * 7 + (i % 4) * 1.6) * Math.min(0.6, Math.abs(gait) * 0.08))); } AP.update(dt, dn.st.night, performance.now() / 1000); updateClocks(dn.st.hours, dn.st.night); { const on = dn.st.night > 0.2 && (now % 1500) < 750; for (const b of BLINK) b.visible = on; }
   drive(dt); if (GAME) GAME.update(dt); if (LIFE && !V.fly) LIFE.update(dt, !(GAME && GAME.onFoot()) && !(tours && tours.T.active)); moveTrains(dt); place(dt); navi.update(dt); stream(); renderer.render(scene, camera);
   frames++; fpsT += dt; if (fpsT > 1) { fps = frames / fpsT; frames = 0; fpsT = 0; }
   hudT += dt; if (hudT > 0.2) { hudT = 0; $('kmh').textContent = Math.round(Math.abs(car.v) * 3.6); $('speed').lastChild.textContent = V.fly ? ' km/h · ' + Math.round(car.y) + ' m Höhe' : ' km/h'; const s = streetAt(car.x, car.z); if (s) $('street').textContent = s; }
@@ -768,9 +791,10 @@ tours = createTours({ THREE, scene, city, blocked, route: (a, b, c, d) => navi.r
 // Direktlink für Gäste: ?city=duesseldorf&tour=altstadt (&lang=en)
 if (params.get('tour') === 'altstadt') { if (params.get('lang')) try { localStorage.setItem('eu-tour-lang', params.get('lang') === 'en' ? 'en' : 'de'); } catch (e) {} setTimeout(() => tours.startWalk(), 900); }
 const dn = createDayNight({ THREE, scene, sun, hemi, sky: scene.userData.sky, MATS });
+if (ERA) { ERA.ui(); ERA.people([...loaded.values()].flatMap((c) => c.data.roads)); if (!TEST && !params.has('pos')) ERA.grow(); }
 // Stadtleben: Verkehr und Passanten (Taste L schaltet um, ?leer startet ohne)
-{ try { const N = await (await fetch(CHUNKED ? 'data/' + city + '/nav.json' : 'data/' + city + '.nav.json')).json(); LIFE = createLife({ THREE, scene, N, car, blocked, surfaceAt, MATS, extra: () => GAME && GAME.obstacles() }); if (params.has('leer')) LIFE.setOn(false); setInterval(() => { if (!LIFE.on() || document.hidden) return; const k = LIFE.density(); if (fps < 26 && k > 0.4) LIFE.density(k - 0.15); else if (fps > 42 && k < 1) LIFE.density(k + 0.1); }, 3000); } catch (e) { console.warn('Stadtleben:', e); } }
+if (!ERA) { try { const N = await (await fetch(CHUNKED ? 'data/' + city + '/nav.json' : 'data/' + city + '.nav.json')).json(); LIFE = createLife({ THREE, scene, N, car, blocked, surfaceAt, MATS, extra: () => GAME && GAME.obstacles() }); if (params.has('leer')) LIFE.setOn(false); setInterval(() => { if (!LIFE.on() || document.hidden) return; const k = LIFE.density(); if (fps < 26 && k > 0.4) LIFE.density(k - 0.15); else if (fps > 42 && k < 1) LIFE.density(k + 0.1); }, 3000); } catch (e) { console.warn('Stadtleben:', e); } }
 // Spielbereich RHEINFUNK (?spiel): zu Fuß, Funk, Aufträge, Story – lädt nur auf Wunsch
 if (params.has('spiel')) { try { const { createGame } = await import('./game/index.js'); GAME = await createGame({ autostart: false, THREE, scene, camera, car, keys, blocked, surfaceAt, streetAt, D, city, SIGHTS, navi, dn, toast, tours, getV: () => V, stick: touch }); const { createMenu } = await import('./game/menu.js'); MENU = createMenu({ game: GAME, life: LIFE, dn, toggleGarage }); GAME.setPause(MENU.paused); } catch (e) { console.error('Rheinfunk:', e); } }
 $('boot').remove(); requestAnimationFrame(frame);
-window.__eu = { menu: MENU, life: LIFE, game: GAME, airport: AP, landmarks: () => LM.built.map((b) => b[0]), altstadt: () => ALTS.built, roadsLoaded: () => [...loaded.values()].flatMap((ch) => ch.data.roads), blocked, chunked: CHUNKED, loaded: () => loaded.size, idle: () => !busy && missing().length === 0, stats: () => { let b = 0, r = 0, s = 0; for (const ch of loaded.values()) { b += (ch.data.buildings || []).length + (ch.data.lod2 || []).length; r += ch.data.roads.length; } for (const a of solidGrid.m.values()) s += a.length; return { b, r, solids: s }; }, surfaceAt, car, THREE, scene, camera, renderer, data: D, trains, setView: (v) => { view = v; }, orbit, spawn, fps: () => fps, calls: () => renderer.info.render.calls, tris: () => renderer.info.render.triangles, streetAt, keys, lod: LOD, navi, pickVehicle, tours, dn, vehicle: () => vkind };
+window.__eu = { era: ERA, menu: MENU, life: LIFE, game: GAME, airport: AP, landmarks: () => LM.built.map((b) => b[0]), altstadt: () => ALTS.built, roadsLoaded: () => [...loaded.values()].flatMap((ch) => ch.data.roads), blocked, chunked: CHUNKED, loaded: () => loaded.size, idle: () => !busy && missing().length === 0, stats: () => { let b = 0, r = 0, s = 0; for (const ch of loaded.values()) { b += (ch.data.buildings || []).length + (ch.data.lod2 || []).length; r += ch.data.roads.length; } for (const a of solidGrid.m.values()) s += a.length; return { b, r, solids: s }; }, surfaceAt, car, THREE, scene, camera, renderer, data: D, trains, setView: (v) => { view = v; }, orbit, spawn, fps: () => fps, calls: () => renderer.info.render.calls, tris: () => renderer.info.render.triangles, streetAt, keys, lod: LOD, navi, pickVehicle, tours, dn, vehicle: () => vkind };

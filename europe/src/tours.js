@@ -19,7 +19,7 @@ export function createTours({ THREE, scene, car, D, sights, pickVehicle, toast, 
     card.hidden = false; $('tourstep').textContent = step; $('tourname').textContent = (g.icon ? g.icon + ' ' : '') + g.name; $('tourdesc').textContent = g.desc || '';
     const im = $('tourimg'); im.innerHTML = ''; im.hidden = !g.img; if (g.img) { const i = new Image(); i.referrerPolicy = 'no-referrer'; i.src = g.img; i.alt = g.name; i.onerror = () => (im.hidden = true); im.append(i); }
   };
-  const info = (text) => { card.hidden = false; $('tourimg').hidden = true; $('tourstep').textContent = T.active === 'ship' ? T.cfg.title : '🚁 Rundflug'; $('tourname').textContent = text; $('tourdesc').textContent = ''; };
+  const info = (text) => { card.hidden = false; $('tourimg').hidden = true; $('tourstep').textContent = T.active === 'ship' ? T.cfg.title : (D.era ? '🎈 Ballonfahrt' : '🚁 Rundflug'); $('tourname').textContent = text; $('tourdesc').textContent = ''; };
   $('tourpause').addEventListener('click', () => { T.paused = !T.paused; $('tourpause').textContent = T.paused ? '▶ Weiter fahren' : '⏸ Pause'; if (T.paused) VO.a.pause(); else if (VO.on && VO.a.src && !VO.a.ended) VO.a.play().catch(() => {}); });
   $('tourvo').textContent = VO.on ? '🔊' : '🔇'; $('tourvo').addEventListener('click', () => { VO.on = !VO.on; try { localStorage.setItem('eu-tour-vo', VO.on ? '1' : '0'); } catch (e) {} $('tourvo').textContent = VO.on ? '🔊' : '🔇'; if (!VO.on) voStop(); });
   $('tournext').addEventListener('click', () => next());
@@ -66,8 +66,8 @@ export function createTours({ THREE, scene, car, D, sights, pickVehicle, toast, 
     if (!sights.length) return toast('Keine Sehenswürdigkeiten in dieser Stadt');
     const rest = sights.slice(), list = []; let x = car.x, z = car.z;
     while (rest.length) { let bi = 0, bd = 1e9; rest.forEach((g, i) => { const d = Math.hypot(g.x - x, g.z - z); if (d < bd) { bd = d; bi = i; } }); const g = rest.splice(bi, 1)[0]; list.push(g); x = g.x; z = g.z; }
-    pickVehicle('heli'); Object.assign(T, { active: 'heli', list, i: 0, phase: 'go', t: 0, paused: false }); if (car.y < 5) car.vy = 8;
-    document.documentElement.classList.add('touring'); info('Start – erster Halt: ' + list[0].name); toast('🚁 Rundflug startet: ' + list.length + ' Orte – Maus ziehen zum Umsehen');
+    pickVehicle(D.era ? 'ballon' : 'heli'); Object.assign(T, { active: 'heli', list, i: 0, phase: 'go', t: 0, paused: false }); if (car.y < 5) car.vy = 8;
+    document.documentElement.classList.add('touring'); info('Start – erster Halt: ' + list[0].name); toast((D.era ? '🎈 Die Ballonfahrt beginnt: ' : '🚁 Rundflug startet: ') + '' + list.length + ' Orte – Maus ziehen zum Umsehen');
   }
   /* ---------- Düssel: Flusslauf aus den Linien (meta.streams), Lücken (verrohrte Stücke) bis 60 m überbrückt, längster Zug ---------- */
   function duesselPath() {
@@ -105,7 +105,7 @@ export function createTours({ THREE, scene, car, D, sights, pickVehicle, toast, 
     document.documentElement.classList.add('touring'); info((mode === 'duessel' ? 'Ab ins Boot! ' : 'Leinen los! ') + Math.round((P.len - s0) / 1000 * 10) / 10 + (mode === 'duessel' ? ' km auf der Düssel' : ' km auf dem Rhein')); toast(cfg.title + (mode === 'duessel' ? ' durch die Stadt' : ' auf dem Rhein') + ' – Maus ziehen zum Umsehen, Mausrad zoomt');
   }
   function stop(msg) { if (!T.active) return; Object.assign(look, { yaw: 0, pitch: 0, zoom: 1 }); const was = T.active; T.active = null; card.hidden = true; if (was === 'walk') walkEnd(); document.documentElement.classList.remove('touring'); if (msg) toast(msg); if (was === 'ship') { car.v = 0; } }
-  function next() { if (T.active === 'walk') return walkNext(); if (T.active === 'heli') { T.i++; T.phase = 'go'; if (T.i >= T.list.length) { stop('🏁 Rundflug beendet – alle Orte gesehen!'); return; } info('Weiter zu: ' + T.list[T.i].name); } else if (T.active === 'ship') { T.hold = 0; T.cur = null; info('Weiter geht die Fahrt'); } }
+  function next() { if (T.active === 'walk') return walkNext(); if (T.active === 'heli') { T.i++; T.phase = 'go'; if (T.i >= T.list.length) { stop(D.era ? '🏁 Sanft gelandet – die ganze Residenzstadt gesehen.' : '🏁 Rundflug beendet – alle Orte gesehen!'); return; } info('Weiter zu: ' + T.list[T.i].name); } else if (T.active === 'ship') { T.hold = 0; T.cur = null; info('Weiter geht die Fahrt'); } }
 
   /* ---------- Autopilot je Bild ---------- */
   function step(dt, input) {
@@ -116,18 +116,18 @@ export function createTours({ THREE, scene, car, D, sights, pickVehicle, toast, 
     return T.active === 'walk' ? walk(dt) : T.active === 'heli' ? heli(dt) : ship(dt);
   }
   function heli(dt) {
-    const g = T.list[T.i], tall = /rheinturm|fernseh/i.test(g.name), R = tall ? 130 : 85, alt = tall ? 200 : 95, dx = g.x - car.x, dz = g.z - car.z, d = Math.hypot(dx, dz);
+    const g = T.list[T.i], tall = /rheinturm|fernseh/i.test(g.name), R = D.era ? 70 : tall ? 130 : 85, alt = D.era ? 82 : tall ? 200 : 95, dx = g.x - car.x, dz = g.z - car.z, d = Math.hypot(dx, dz);
     let wantY;
     if (T.phase === 'go') {
       const want = Math.atan2(dx, dz), diff = angDiff(want, car.h), turn = Math.max(-0.75, Math.min(0.75, diff * 1.6));
-      car.h += turn * dt; const vt = Math.abs(diff) > 0.9 ? 12 : Math.min(48, 10 + (d - R) * 0.18); car.v += (vt - car.v) * Math.min(1, dt * 0.8);
+      car.h += turn * dt; const vt = D.era ? (Math.abs(diff) > 0.9 ? 6 : Math.min(20, 6 + (d - R) * 0.1)) : Math.abs(diff) > 0.9 ? 12 : Math.min(48, 10 + (d - R) * 0.18); car.v += (vt - car.v) * Math.min(1, dt * 0.8);
       car.x += Math.sin(car.h) * car.v * dt; car.z += Math.cos(car.h) * car.v * dt; car.roll += (-turn * 0.35 - car.roll) * Math.min(1, dt * 3);
       wantY = alt + (d > 700 ? 40 : 0);
-      if (d < R + 12) { T.phase = 'orbit'; T.t = 0; T.ang = Math.atan2(car.x - g.x, car.z - g.z); showCard(g, '🚁 Station ' + (T.i + 1) + ' von ' + T.list.length); }
+      if (d < R + 12) { T.phase = 'orbit'; T.t = 0; T.ang = Math.atan2(car.x - g.x, car.z - g.z); showCard(g, (D.era ? '🎈 Station ' : '🚁 Station ') + (T.i + 1) + ' von ' + T.list.length); }
     } else {
-      T.t += dt; const w = 13 / R; T.ang += w * dt; const px = g.x + Math.sin(T.ang) * R, pz = g.z + Math.cos(T.ang) * R;
-      const nh = Math.atan2(Math.cos(T.ang), -Math.sin(T.ang)); car.v = 13; car.x += (px - car.x) * Math.min(1, dt * 2); car.z += (pz - car.z) * Math.min(1, dt * 2); car.h += angDiff(nh, car.h) * Math.min(1, dt * 2); car.roll += (0.18 - car.roll) * Math.min(1, dt * 2);
-      wantY = alt - 20; if (T.t > 14) next();
+      T.t += dt; const w = (D.era ? 6 : 13) / R; T.ang += w * dt; const px = g.x + Math.sin(T.ang) * R, pz = g.z + Math.cos(T.ang) * R;
+      const nh = Math.atan2(Math.cos(T.ang), -Math.sin(T.ang)); car.v = D.era ? 7 : 13; car.x += (px - car.x) * Math.min(1, dt * 2); car.z += (pz - car.z) * Math.min(1, dt * 2); car.h += angDiff(nh, car.h) * Math.min(1, dt * 2); car.roll += (0.18 - car.roll) * Math.min(1, dt * 2);
+      wantY = alt - 20; if (T.t > (D.era ? 16 : 14)) next();
     }
     car.y += (wantY - car.y) * Math.min(1, dt * 0.6); car.pitch += (-0.2 * car.v / 60 - car.pitch) * Math.min(1, dt * 3);
     return true;
