@@ -289,5 +289,41 @@
   "wiki": "Lantz’scher Park",
   "icon": "🌳",
   "desc": "Ehemaliger Landschaftsgarten eines Herrenhauses in Lohausen mit altem Baumbestand und dem Herrenhaus, heute ein ruhiger öffentlicher Park."
+ },
+ {
+  "name": "Gerresheimer Glashütte",
+  "wiki": "Gerresheimer Glashütte",
+  "icon": "🏭",
+  "desc": "1864 gegründet und lange eine der größten Glashütten der Welt. Die Produktion endete 2005, das Gelände wird neu bebaut."
+ },
+ {
+  "name": "Galopprennbahn Grafenberg",
+  "wiki": "Galopprennbahn Düsseldorf-Grafenberg",
+  "icon": "🏇",
+  "desc": "Traditionsreiche Galopprennbahn am Rand des Grafenberger Waldes."
+ },
+ {
+  "name": "Wildpark Grafenberger Wald",
+  "wiki": "Wildpark Grafenberg",
+  "icon": "🦌",
+  "desc": "Wildgehege mit heimischen Tieren mitten im Grafenberger Wald."
+ },
+ {
+  "name": "Bahnhof Gerresheim",
+  "wiki": "Bahnhof Düsseldorf-Gerresheim",
+  "icon": "🚉",
+  "desc": "Bahnhof an der 1838 eröffneten Strecke Düsseldorf–Erkrath, einer der ältesten Bahnlinien im Westen Deutschlands."
+ },
+ {
+  "name": "Haus Roland",
+  "wiki": "Haus Roland",
+  "icon": "🏰",
+  "desc": "Historisches Haus in den Wäldern im Osten der Stadt."
+ },
+ {
+  "name": "Grafenberger Wald",
+  "wiki": "Grafenberger Wald",
+  "icon": "🌳",
+  "desc": "Hügeliges Waldgebiet und beliebtes Ausflugsziel der Düsseldorfer."
  }
 ]

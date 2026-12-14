@@ -290,5 +290,41 @@
   "page": "https://commons.wikimedia.org/wiki/File:Nordpark_Wasserspiel.jpg",
   "lat": 51.25665111,
   "lon": 6.74918889
+ },
+ "Gerresheimer Glashütte": {
+  "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/Blick_auf_das_Gel%C3%A4nde_der_Gerresheim_Glas_P3201918.JPG/960px-Blick_auf_das_Gel%C3%A4nde_der_Gerresheim_Glas_P3201918.JPG?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Blick_auf_das_Gel%C3%A4nde_der_Gerresheim_Glas_P3201918.JPG",
+  "lat": 51.221,
+  "lon": 6.86216667
+ },
+ "Bahnhof Düsseldorf-Gerresheim": {
+  "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7a/Bf-d-gerresheim.jpg/960px-Bf-d-gerresheim.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Bf-d-gerresheim.jpg",
+  "lat": 51.220222,
+  "lon": 6.86325
+ },
+ "Wildpark Grafenberg": {
+  "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/Sven_Volkens_-_Wildpark_D%C3%BCsseldorf_Sommerfest_2015_13.JPG/960px-Sven_Volkens_-_Wildpark_D%C3%BCsseldorf_Sommerfest_2015_13.JPG?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Sven_Volkens_-_Wildpark_D%C3%BCsseldorf_Sommerfest_2015_13.JPG",
+  "lat": 51.24909,
+  "lon": 6.84270111
+ },
+ "Grafenberger Wald": {
+  "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/Sven_Volkens_-_Wildpark_D%C3%BCsseldorf_Sommerfest_2015_13.JPG/960px-Sven_Volkens_-_Wildpark_D%C3%BCsseldorf_Sommerfest_2015_13.JPG?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Sven_Volkens_-_Wildpark_D%C3%BCsseldorf_Sommerfest_2015_13.JPG",
+  "lat": 51.248429,
+  "lon": 6.838555
+ },
+ "Haus Roland": {
+  "img": "",
+  "page": "",
+  "lat": 51.25694444,
+  "lon": 6.84905556
+ },
+ "Galopprennbahn Düsseldorf-Grafenberg": {
+  "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/42/Diana18Rennen11.jpg/960px-Diana18Rennen11.jpg?utm_source=de.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Diana18Rennen11.jpg",
+  "lat": 51.252338,
+  "lon": 6.841073
  }
 }

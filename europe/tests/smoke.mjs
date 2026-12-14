@@ -14,7 +14,7 @@ console.log('  Ziel: ' + (process.env.BASE ? 'LIVE ' + base : 'lokal'));
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new', args: ['--no-sandbox', '--ignore-gpu-blocklist'], protocolTimeout: 240000 });
 let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) { pass++; console.log('  ok   ' + n); } else { fail++; console.log('  FAIL ' + n + (x !== undefined ? ' -> ' + JSON.stringify(x) : '')); } };
 const w = (ms) => new Promise((r) => setTimeout(r, ms));
-const RUNS = [['koeln', ''], ['duesseldorf', ''], ['duesseldorf-sued', ''], ['duesseldorf-nord', ''], ['duesseldorf', '&spiel']];
+const RUNS = [['koeln', ''], ['duesseldorf', ''], ['duesseldorf-sued', ''], ['duesseldorf-nord', ''], ['duesseldorf-ost', ''], ['duesseldorf', '&spiel']];
 try {
   for (const [city, extra] of RUNS) {
     const tag = city + (extra ? '-spiel' : ''), p = await browser.newPage(), errors = [];

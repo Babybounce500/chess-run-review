@@ -23,8 +23,8 @@ try {
   await p.screenshot({ path: path.join(out, 's-2-karte.png') });
   await p.click('#sightgo'); await new Promise((r) => setTimeout(r, 600));
   ok('Hinfahren startet Route', await p.evaluate(() => !!window.__eu.navi.state().R && document.getElementById('sightmodal').hidden));
-  await p.type('#navq', 'x').catch(() => {}); await p.keyboard.press('KeyN'); await new Promise((r) => setTimeout(r, 300)); await p.type('#navq', process.env.CITY === 'duesseldorf-sued' ? 'benr' : 'lamb'); await new Promise((r) => setTimeout(r, 300));
-  ok('Suche findet Sehenswürdigkeit', await p.evaluate(() => [...document.querySelectorAll('#navlist li span')].some((s) => /Lambertus|Lyskirchen|Benrath/.test(s.textContent))) || process.env.CITY === 'koeln');
+  await p.type('#navq', 'x').catch(() => {}); await p.keyboard.press('KeyN'); await new Promise((r) => setTimeout(r, 300)); await p.type('#navq', process.env.CITY === 'duesseldorf-sued' ? 'benr' : process.env.CITY === 'duesseldorf-ost' ? 'marg' : 'lamb'); await new Promise((r) => setTimeout(r, 300));
+  ok('Suche findet Sehenswürdigkeit', await p.evaluate(() => [...document.querySelectorAll('#navlist li span')].some((s) => /Lambertus|Lyskirchen|Benrath|Margareta/.test(s.textContent))) || process.env.CITY === 'koeln');
   await p.keyboard.press('Escape');
   // 3D-Stecknadel anklicken
   await p.evaluate(() => { const e = window.__eu, g = e.navi.sights[0]; e.navi.clearDest(); e.car.x = g.x + 150; e.car.z = g.z + 150; e.setView('air'); Object.assign(e.orbit, { yaw: 0.8, pitch: 0.9, dist: 400 }); });

@@ -51,7 +51,7 @@ const fits = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s)
 
 try {
   // 1) Freie Fahrt: alle Karten auf dem iPhone, Düsseldorf zusätzlich auf allen Geräten
-  const RUNS = [['iphone', 'koeln'], ['iphone', 'duesseldorf'], ['iphone', 'duesseldorf-sued'], ['iphone', 'duesseldorf-nord'], ['android-klein', 'duesseldorf'], ['quer', 'duesseldorf'], ['tablet', 'koeln']];
+  const RUNS = [['iphone', 'koeln'], ['iphone', 'duesseldorf'], ['iphone', 'duesseldorf-sued'], ['iphone', 'duesseldorf-nord'], ['iphone', 'duesseldorf-ost'], ['android-klein', 'duesseldorf'], ['quer', 'duesseldorf'], ['tablet', 'koeln']];
   for (const [dev, city] of RUNS) {
     const tag = dev + ' ' + city, { p, errors } = await open(dev, 'city=' + city);
     const L = await layout(p);
