@@ -23,9 +23,12 @@ const HALF = D.half, LOD = CHUNKED || !!(D.lod2 && D.lod2.length);
 for (const a of document.querySelectorAll('#cities a')) a.classList.toggle('on', a.dataset.city === city && a.hasAttribute('data-game') === params.has('spiel'));
 
 /* ---------- Szene ---------- */
-const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: !TEST, logarithmicDepthBuffer: true, powerPreference: 'high-performance' });
+// Sparversion: viele Android-Geräte haben weniger Grafikspeicher als iPhones. Erzwingen mit ?lite, abschalten mit ?lite=0.
+const LITE = params.get('lite') !== '0' && (params.has('lite') || /Android/i.test(navigator.userAgent) || (() => { try { return localStorage.getItem('eu-lite') === '1'; } catch (e) { return false; } })());
+const WEIT = LITE ? 0.6 : 1;   // Umkreis, in dem Kacheln mit Details geladen werden
+const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: !TEST && !LITE, logarithmicDepthBuffer: true, powerPreference: 'high-performance' });
 const COARSE = matchMedia('(pointer: coarse)').matches;
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, COARSE ? 1.6 : 2));   // Handy: 3-fach-Displays kosten sonst nur Bildrate
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, LITE ? 1.15 : COARSE ? 1.6 : 2));   // Handy: 3-fach-Displays kosten sonst nur Bildrate
 const SHADOWS = params.has('shadow');   // Schatten nur auf Wunsch (?shadow): kosten viel Leistung renderer.shadowMap.enabled = SHADOWS; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene(), SKY = 0xc2d8ec;
 scene.background = new THREE.Color(SKY); scene.fog = new THREE.Fog(SKY, 160, 950);
@@ -463,7 +466,7 @@ const missing = () => CHUNKED ? D.chunks.filter((k) => { const [cx, cz] = chunkC
 function stream() {
   if (!CHUNKED) return;
   if (!busy) { let best = null, bd = 1e9; for (const k of missing()) { const [cx, cz] = chunkCenter(k), d = Math.hypot(cx - focus[0], cz - focus[1]); if (d < bd) { bd = d; best = k; } } if (best) loadChunk(best); }
-  for (const k of [...loaded.keys()]) { const [cx, cz] = chunkCenter(k); if (Math.hypot(cx - focus[0], cz - focus[1]) > focus[2] + 500) unloadChunk(k); }
+  for (const k of [...loaded.keys()]) { const [cx, cz] = chunkCenter(k); if (Math.hypot(cx - focus[0], cz - focus[1]) > focus[2] + (LITE ? 250 : 500)) unloadChunk(k); }
 }
 if (CHUNKED) {
   const L = await (await fetch(`data/${city}/lite.json`)).json(), mat = new THREE.MeshLambertMaterial({ vertexColors: true, map: WINDOWS, emissiveMap: NIGHT.get(WINDOWS.uuid), emissive: 0xffffff, emissiveIntensity: 0 }); MATS.set('lite', mat);
@@ -476,7 +479,7 @@ if (CHUNKED) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(s.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(s.c, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(s.u, 2)); g.computeVertexNormals();
     const m = new THREE.Mesh(g, mat); m.material.side = THREE.DoubleSide; scene.add(m); lite.set(k, m);
   }
-  focus = [D.spawn[0], D.spawn[1], 750]; for (const k of missing()) await loadChunk(k);   // Start: Kacheln um den Startpunkt sofort
+  focus = [D.spawn[0], D.spawn[1], 750 * WEIT]; { const start = missing(); let i = 0; for (const k of start) { $('boot').textContent = `Die Stadt wird gebaut … ${++i} von ${start.length}`; await loadChunk(k); } }   // Start: Kacheln um den Startpunkt sofort
 } else loaded.set('all', buildChunk(D, 'all'));
 
 /* ---------- Kirchturmhelme aus OSM (LoD2 schneidet sie ab): Schaft bis zur LoD2-Höhe, achteckiger Helm aus Schiefer oder Kupfer, goldenes Kreuz ---------- */
@@ -786,7 +789,7 @@ function place(dt) {
   cam.lerp(want, k); look.lerp(at, k); camera.position.copy(cam); camera.lookAt(look); scene.userData.sky.position.copy(cam);
   if (SHADOWS) { if (view === 'follow') aimSun(car.x + Math.sin(car.h) * 40, car.z + Math.cos(car.h) * 40, 110); else aimSun(look.x, look.z, Math.min(700, Math.max(120, orbit.dist * 0.9))); }
   const lead = V.fly ? Math.min(350, Math.abs(car.v) * 5) : 0;   // in der Luft: nur nahe Kacheln voll laden, in Flugrichtung voraus; Ferne zeigt die Skyline
-  focus = view === 'follow' ? [car.x + Math.sin(car.h) * lead, car.z + Math.cos(car.h) * lead, V.fly ? (car.y > 40 ? 600 : 800) : 1000] : [look.x, look.z, Math.min(1700, 600 + orbit.dist)];
+  focus = view === 'follow' ? [car.x + Math.sin(car.h) * lead, car.z + Math.cos(car.h) * lead, V.fly ? (car.y > 40 ? 600 : 800) : 1000] : [look.x, look.z, Math.min(1700, 600 + orbit.dist)];  focus[2] *= WEIT;
   const fn = view === 'follow' ? 160 + car.y * 2 : orbit.dist * 2.2, ff = view === 'follow' ? Math.min(3200, 950 + car.y * 6) : orbit.dist * 7; scene.fog.near += (fn - scene.fog.near) * Math.min(1, dt * 3); scene.fog.far += (ff - scene.fog.far) * Math.min(1, dt * 3);
 }
 let last = performance.now(), frames = 0, fpsT = 0, fps = 0;

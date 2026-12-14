@@ -359,8 +359,13 @@ export async function createNavi({ THREE, scene, D, city, CHUNKED, car, view, pl
     $('navarrow').textContent = ARROWS[next.dir] || '⬆';
     $('navdist').textContent = fmtDist(dist);
     $('navinstr').textContent = next.dir === 'ziel' ? 'Ziel: ' + (dest.name || 'Kartenpunkt') : next.text + (next.name ? ' auf ' + next.name : '');
+    { const key = $('navinstr').textContent + (dist < 60); if (key !== card.dataset.key) { card.dataset.key = key; kurz(card); } }   // Handy: nach ein paar Sekunden einklappen
     $('naveta').textContent = `${dest.name || 'Ziel'} · noch ${fmtDist(rest)} · ca. ${Math.max(1, Math.round(rest / 9 / 60))} min`;
   }
+
+  let kurzT = 0;
+  function kurz(card) { card.classList.remove('mini'); clearTimeout(kurzT); kurzT = setTimeout(() => card.classList.add('mini'), 4000); }
+  $('navcard').addEventListener('click', (e) => { if (e.target.id !== 'navstop') kurz($('navcard')); });
 
   /* ---------- Je Bild ---------- */
   let miniT = 0, time = 0;
