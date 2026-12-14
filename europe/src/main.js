@@ -14,6 +14,7 @@ import { createAltstadt, altReplace, altClip } from './altstadt.js';
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search), TEST = params.has('test');
 const city = params.get('city') || 'koeln';
+const Z45 = city === 'duesseldorf' && params.get('zeit') === '1945';   // Zeitstufe Kriegsende (src/era1945.js)
 // Daten: gekachelt (data/<stadt>/meta.json + Kacheln, für große Städte) oder ein Block (data/<stadt>.json)
 let D, CHUNKED = false;
 { const IDX = await (await fetch('data/index.json')).json(); CHUNKED = IDX[city] === 'chunked'; D = await (await fetch(CHUNKED ? `data/${city}/meta.json` : `data/${city}.json`)).json(); }
@@ -117,6 +118,7 @@ const pairs = (f) => { const o = []; for (let i = 0; i + 1 < f.length; i += 2) o
 
 /* ---------- Boden, Wasser, Grün ---------- */
 const PLAZA = hex(0xc4bba8), GROUND = hex(0x9b9588), WATER = hex(0x3f7fae), PARK = hex(0x86b062), FOREST = hex(0x6f9a58), PITCH = hex(0x8fbd6c);
+if (Z45) { GROUND.splice(0, 3, ...hex(0x847a6e)); PLAZA.splice(0, 3, ...hex(0x9a9083)); WATER.splice(0, 3, ...hex(0x5a7078)); PARK.splice(0, 3, ...hex(0x8a8462)); FOREST.splice(0, 3, ...hex(0x6f6c50)); PITCH.splice(0, 3, ...hex(0x8a8462)); }
 if (D.era) { GROUND.splice(0, 3, ...hex(0x8b8a5c)); PLAZA.splice(0, 3, ...hex(0xa8997c)); WATER.splice(0, 3, ...hex(0x55737a)); }
 const ground = new Soup(); { const s = HALF + 600; ground.quad([-s, 0, -s], [s, 0, -s], [s, 0, s], [-s, 0, s], GROUND); }
 { const gm = ground.mesh(); gm.renderOrder = -2; scene.add(gm); }
@@ -146,7 +148,7 @@ const flats = new Soup();
     crowns.computeBoundingSphere(); scene.add(crowns);   // im Wald ohne Stämme: Kronen bis zum Boden sparen Dreiecke
   }
 }
-let SIGHTS = []; try { const r = await fetch(CHUNKED ? `data/${city}/sights.json` : `data/${city}.sights.json`); if (r.ok) SIGHTS = await r.json(); } catch (e) {}
+let SIGHTS = []; try { const r = await fetch(Z45 ? 'data/duesseldorf-1945/sights.json' : CHUNKED ? `data/${city}/sights.json` : `data/${city}.sights.json`); if (r.ok) SIGHTS = await r.json(); } catch (e) {}
 /* ---------- Flutlicht: Wahrzeichen und Kirchen nachts angestrahlt (additive Kopie der Wände, unten hell, nach oben auslaufend) ---------- */
 const FLOODMAT = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
 FLOODMAT.userData.night = 0.6; MATS.set('flood', FLOODMAT);
@@ -161,6 +163,8 @@ function floodMesh(P, y0, y1, warm = [1, 0.8, 0.55]) {
 }
 function footDist(fp, x, z) { let o = false, d = 1e9; for (let i = 0, j = fp.length - 1; i < fp.length; j = i++) { const [ax, az] = fp[j], [bx, bz] = fp[i]; if ((bz > z) !== (az > z) && x < (ax - bx) * (z - bz) / (az - bz) + bx) o = !o; const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); d = Math.min(d, Math.hypot(ax + dx * t - x, az + dz * t - z)); } return o ? 0 : d; }
 const waters = new Soup(); for (const w of D.water) flat(waters, w.p, null, 0.06, WATER);
+const RHEIN = D.water.filter((w) => { let a = 0; for (let i = 0, n = w.p.length; i < n; i++) { const p = w.p[i], q = w.p[(i + 1) % n]; a += p[0] * q[1] - q[0] * p[1]; } return /Rhein/.test(w.name || '') || Math.abs(a / 2) > 250000; });
+const imRhein = (x, z) => RHEIN.some((w) => { const p = w.p; let o = false; for (let a = 0, c = p.length - 1; a < p.length; c = a++) if ((p[a][1] > z) !== (p[c][1] > z) && x < (p[c][0] - p[a][0]) * (z - p[a][1]) / (p[c][1] - p[a][1]) + p[a][0]) o = !o; return o; });
 { const BANK = hex(0x5d6a48); for (const st of D.streams || []) { const p = st.p, n = p.length; if (n < 2) continue;
   for (const [hw, y, col] of [[st.w / 2 + 1.3, 0.064, BANK], [st.w / 2, 0.078, WATER]]) { const L = [], R = [];
     for (let k = 0; k < n; k++) { const a = p[Math.max(0, k - 1)], b = p[Math.min(n - 1, k + 1)]; let dx = b[0] - a[0], dz = b[1] - a[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; L.push([p[k][0] - dz * hw, y, p[k][1] + dx * hw]); R.push([p[k][0] + dz * hw, y, p[k][1] - dx * hw]); }
@@ -259,6 +263,8 @@ function tvTower(cx, cz, top) {
   const m = s.mesh(PLAIN, {}, true); m.frustumCulled = false; scene.add(m);
 }
 
+let WAR = null;
+if (Z45) { const { createWar } = await import('./era1945.js'); WAR = createWar({ THREE, scene, canvasTex, hex, PLAIN, Soup }); }
 // Zeitalter 1758 (src/era1758.js): eigene Farben, Fahrzeuge, Stadtvolk, Kupferstich
 let ERA = null;
 if (D.era === 1758) {
@@ -285,6 +291,16 @@ function buildChunk(C, key) {
     for (let k = 0; k < p.length - 1; k++) { const l = Math.hypot(p[k + 1][0] - p[k][0], p[k + 1][1] - p[k][1]); acc += l; const h = p[k][2] || 0; if (acc < 36 || h < 3.2) continue; acc = 0; const s = Math.min(w * 0.3, 3); bridgeSoup.box(p[k][0] - s, 0, p[k][1] - s, p[k][0] + s, h - T + 0.2, p[k][1] + s, CONCRETE); }
   }
 
+  // 1945: die Rheinbrücken sind gesprengt – Stücke über dem Strom fallen weg, Pfeilerreste und Trümmer bleiben
+  if (Z45 && !C.gesprengt) { C.gesprengt = true;
+    const out = [];
+    for (const r of C.roads) { if (!r.b) { out.push(r); continue; } let cur = [], acc = 0;
+      for (let k = 0; k < r.p.length - 1; k++) { const a = r.p[k], b = r.p[k + 1], mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
+        if (!imRhein(mx, mz)) { if (!cur.length) cur.push(a); cur.push(b); continue; }
+        if (cur.length > 1) out.push({ ...r, p: cur }); cur = [];
+        acc += Math.hypot(b[0] - a[0], b[1] - a[1]); if (acc > 55 && r.c <= 3) { acc = 0; bridgeSoup.box(mx - 3, 0, mz - 3, mx + 3, 1 + ((Math.abs(mx) * 7) % 4), mz + 3, CONCRETE_D); const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1, ux = dx / l * 16, uz = dz / l * 16, nx = -dz / l * 3, nz = dx / l * 3; bridgeSoup.quad([mx - nx, 3.5, mz - nz], [mx + nx, 3.5, mz + nz], [mx + ux + nx, 0.1, mz + uz + nz], [mx + ux - nx, 0.1, mz + uz - nz], CONCRETE); } }
+      if (cur.length > 1) out.push({ ...r, p: cur }); }
+    C.roads = out; }
   // Straßen
   const order = C.roads.map((r, i) => i).sort((a, b) => C.roads[b].c - C.roads[a].c);
   for (const i of order) {
@@ -341,7 +357,7 @@ function buildChunk(C, key) {
     ring(o, false); for (const hole of holes || []) ring(hole, true);
     flat(bflat, o, holes, h, roof);
   }
-  const floodP = [], EC = ERA && ERA.chunk();
+  const floodP = [], EC = (ERA && ERA.chunk()) || (WAR && WAR.chunk());
   function addLod2(b) {
     if (EC) { EC.add(b); const fp = pairs(b.p); if (!b.c && fp.length >= 3) addSolid(fp, bboxOf(fp), b.h); return; }
     const fcode = +(b.f || '').slice(6), sacred = (b.f || '').startsWith('31001_30') && ((fcode >= 3041 && fcode <= 3048 && fcode !== 3044) || (fcode === 3040 && b.h >= 10)), church = sacred && fcode !== 3042 && fcode !== 3046 && fcode !== 3047, copper = church && rnd() < 0.4;
@@ -378,7 +394,7 @@ function buildChunk(C, key) {
   if (floodP.length) { let y1 = 0; for (let i = 1; i < floodP.length; i += 3) y1 = Math.max(y1, floodP[i]); const fm = floodMesh(floodP, 0, Math.max(20, y1 * 1.1)); fm.frustumCulled = CHUNKED; owner.group.add(fm); }
   const hasLod = !!(C.lod2 && C.lod2.length);
   let dom = null;
-  for (const b of C.buildings || NONE) {
+  for (const b of (Z45 ? NONE : C.buildings) || NONE) {
     const wall = shade(pick(WALLS), 0.9 + rnd() * 0.18), roof = pick(SLATE);
     if (b.k === 'dom' && !hasLod) { dom = b; extrudeOsm(b.p, b.i, 46, hex(0xa29c92), hex(0x6a6770), false); addSolid(b.p, bboxOf(b.p)); continue; }
     if (b.k === 'dom') continue;
@@ -411,7 +427,7 @@ function buildChunk(C, key) {
   for (const msh of [roads.mesh(), marks.mesh(), bridgeSoup.mesh(PLAIN, {}, true), rails.mesh(), bwalls.mesh(WINDOWS, {}, true), bmodern.mesh(MODERN, {}, true), bold.mesh(OLDTOWN, {}, true), bstone.mesh(GOTHIC, {}, true), bshops.mesh(SHOPS, OFFSET), bplinth.mesh(PLINTH, OFFSET), broofs.mesh(ROOFTEX, {}, true), bflat.mesh(PLAIN, {}, true)]) if (msh) owner.group.add(msh);
   // Straßenlaternen: Mast, Leuchte, Lichtschein und Lichtkegel auf der Straße (nachts)
   { const poles = new Soup(), heads = new Soup(), glow = [], pool = [], pu = [], idx = []; let acc = 0, side = 1;
-    for (const r of C.roads) { if (ERA || r.c > 3 || r.w < 5 || r.p.length < 2) continue; const hw = r.w / 2 + 0.7;
+    for (const r of C.roads) { if (ERA || Z45 || r.c > 3 || r.w < 5 || r.p.length < 2) continue; const hw = r.w / 2 + 0.7;
       for (let k = 0; k < r.p.length - 1; k++) { const a = r.p[k], b = r.p[k + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 0.1) continue; const ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l;
         for (let t = (34 - acc) % 34; t < l; t += 34) { const yb = (a[2] || 0) + ((b[2] || 0) - (a[2] || 0)) * t / l, x = a[0] + ux * t - uz * hw * side, z = a[1] + uz * t + ux * hw * side; side = -side;
           poles.box(x - 0.09, yb, z - 0.09, x + 0.09, yb + 6.2, z + 0.09, [0.28, 0.29, 0.32]); heads.box(x - 0.35, yb + 6.0, z - 0.25, x + 0.35, yb + 6.25, z + 0.25, [0.95, 0.85, 0.6]); glow.push(x, yb + 5.9, z);
@@ -454,8 +470,9 @@ if (CHUNKED) {
   for (const [k, arr] of Object.entries(L)) {
     const s = new Soup(); seed = 99; for (const ch of k) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
     for (let i = 0; i < arr.length;) { const h = arr[i], n = arr[i + 1], pts = []; for (let j = 0; j < n; j++) pts.push([arr[i + 2 + j * 2], arr[i + 3 + j * 2]]); i += 2 + n * 2;
-      { const tw = slimTower(pts, h); if (tw) { tvTower(tw[0], tw[1], h); continue; } }
-      const wc = shade(pick(WALLS), 0.85), rc = pick(FLATC); for (let j = 0; j < n; j++) { const a = pts[j], b = pts[(j + 1) % n]; s.wall(a, b, h, wc); } for (let j = 1; j < n - 1; j++) s.tri([pts[0][0], h, pts[0][1]], [pts[j][0], h, pts[j][1]], [pts[j + 1][0], h, pts[j + 1][1]], rc); }
+      { const tw = slimTower(pts, h); if (tw) { if (!Z45) tvTower(tw[0], tw[1], h); continue; } }
+      if (Z45 && h > 30) continue;
+      const wc = shade(pick(WALLS), Z45 ? 0.5 : 0.85), rc = Z45 ? wc : pick(FLATC); const hh = Z45 ? h * 0.45 : h; for (let j = 0; j < n; j++) { const a = pts[j], b = pts[(j + 1) % n]; s.wall(a, b, hh, wc); } for (let j = 1; j < n - 1; j++) s.tri([pts[0][0], h, pts[0][1]], [pts[j][0], h, pts[j][1]], [pts[j + 1][0], h, pts[j + 1][1]], rc); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(s.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(s.c, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(s.u, 2)); g.computeVertexNormals();
     const m = new THREE.Mesh(g, mat); m.material.side = THREE.DoubleSide; scene.add(m); lite.set(k, m);
   }
@@ -660,11 +677,12 @@ spawn();
   // auf die nächste Gasse setzen, Fahrtrichtung entlang der Straße (nahe an der alten Blickrichtung)
   let best = null, bd = 1e9; for (const ch of loaded.values()) for (const r of ch.data.roads) { if (r.b) continue; for (let k = 0; k < r.p.length - 1; k++) { const a = r.p[k], b = r.p[k + 1], dx = b[0] - a[0], dz = b[1] - a[1], u = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / (dx * dx + dz * dz || 1))), x = a[0] + dx * u, z = a[1] + dz * u, d = Math.hypot(x - p[0], z - p[1]); if (d < bd && !blocked(x, z)) { bd = d; let h = Math.atan2(dx, dz); if (Math.cos(h - p[2]) < 0) h += Math.PI; best = [x, z, h]; } } }
   if (best) Object.assign(car, { x: best[0], z: best[1], h: best[2] }); } }
-// Zeitschalter Heute | 1758 (beide Karten haben denselben Nullpunkt)
+// Zeitschalter Heute | 1945 | 1758 (alle Karten haben denselben Nullpunkt)
 if (city === 'duesseldorf' || city === 'duesseldorf-1758') {
-  const b = document.createElement('div'); b.id = 'timejump'; b.innerHTML = '<button data-c="duesseldorf">Heute</button><span>⏳</span><button data-c="duesseldorf-1758">1758</button>'; document.body.append(b);
+  const b = document.createElement('div'); b.id = 'timejump'; b.innerHTML = '<button data-c="duesseldorf">Heute</button><button data-c="duesseldorf&zeit=1945">1945</button><button data-c="duesseldorf-1758">1758</button>'; document.body.append(b);
   b.addEventListener('pointerdown', (e) => e.stopPropagation());
-  for (const t of b.querySelectorAll('button')) { t.classList.toggle('on', t.dataset.c === city); t.addEventListener('click', () => { if (t.dataset.c !== city) location.href = '?city=' + t.dataset.c + '&pos=' + [car.x, car.z, car.h].map((v) => v.toFixed(1)).join(',') + (TEST ? '&test' : ''); }); }
+  const hier = Z45 ? 'duesseldorf&zeit=1945' : city;
+  for (const t of b.querySelectorAll('button')) { t.classList.toggle('on', t.dataset.c === hier); t.addEventListener('click', () => { if (t.dataset.c !== hier) location.href = '?city=' + t.dataset.c + '&pos=' + [car.x, car.z, car.h].map((v) => v.toFixed(1)).join(',') + (TEST ? '&test' : ''); }); }
 }
 
 /* ---------- Eingabe ---------- */
@@ -776,14 +794,14 @@ function frame(now) {
   requestAnimationFrame(frame);   // zuerst neu anmelden: ein Fehler in einem Bild friert das Spiel nicht ein
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   dn.update(dt); LM.update(performance.now() / 1000); ALTS.update(dn.st.hours, now / 1000); if (ERA) { ERA.update(dt, now / 1000, loaded); const gait = car.v * 1.4; ERA.horses.forEach((l, i) => (l.rotation.x = Math.sin(now / 1000 * 7 + (i % 4) * 1.6) * Math.min(0.6, Math.abs(gait) * 0.08))); } AP.update(dt, dn.st.night, performance.now() / 1000); updateClocks(dn.st.hours, dn.st.night); { const on = dn.st.night > 0.2 && (now % 1500) < 750; for (const b of BLINK) b.visible = on; }
-  drive(dt); if (GAME) GAME.update(dt); if (LIFE && !V.fly) LIFE.update(dt, !(GAME && GAME.onFoot()) && !(tours && tours.T.active)); moveTrains(dt); place(dt); navi.update(dt); stream(); renderer.render(scene, camera);
+  drive(dt); if (GAME) GAME.update(dt); if (LIFE && !V.fly) LIFE.update(dt, !(GAME && GAME.onFoot()) && !(tours && tours.T.active)); if (!Z45) moveTrains(dt); place(dt); navi.update(dt); stream(); renderer.render(scene, camera);
   frames++; fpsT += dt; if (fpsT > 1) { fps = frames / fpsT; frames = 0; fpsT = 0; }
   hudT += dt; if (hudT > 0.2) { hudT = 0; $('kmh').textContent = Math.round(Math.abs(car.v) * 3.6); $('speed').lastChild.textContent = V.fly ? ' km/h · ' + Math.round(car.y) + ' m Höhe' : ' km/h'; const s = streetAt(car.x, car.z); if (s) $('street').textContent = s; }
 }
 let tours = null;
 const lmSolid = (poly) => { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const q of poly) { x0 = Math.min(x0, q[0]); z0 = Math.min(z0, q[1]); x1 = Math.max(x1, q[0]); z1 = Math.max(z1, q[1]); } const bb = [x0, z0, x1, z1]; solidGrid.add(bb, { p: poly, bb, top: 999 }, { key: 'lm', keys: new Set(), group: null }); };
-const LM = createLandmarks({ THREE, scene, sights: SIGHTS, MATS, addSolid: lmSolid });
-const ALTS = createAltstadt({ THREE, scene, MATS, addSolid: lmSolid, A: ALT, tourPath: ALTPATH });
+const LM = Z45 ? { built: [], update() {} } : createLandmarks({ THREE, scene, sights: SIGHTS, MATS, addSolid: lmSolid });
+const ALTS = Z45 ? { built: [], update() {} } : createAltstadt({ THREE, scene, MATS, addSolid: lmSolid, A: ALT, tourPath: ALTPATH });
 const AP = createAirport({ THREE, scene, D, MATS });   // nur Karten mit meta.aero (Düsseldorf Nord)
 const navi = await createNavi({ THREE, scene, D, city, CHUNKED, car, view: () => ({ view, orbit }), places: PLACES, sights: SIGHTS, camera, onTour: (k) => (k === 'ship' ? tours.startShip() : k === 'duessel' ? tours.startShip('duessel') : k === 'altstadt' ? tours.startWalk() : tours.startHeli()) });
 const toast = (t) => { const el = document.getElementById('navtoast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (el.hidden = true), 2600); };
@@ -793,7 +811,8 @@ if (params.get('tour') === 'altstadt') { if (params.get('lang')) try { localStor
 const dn = createDayNight({ THREE, scene, sun, hemi, sky: scene.userData.sky, MATS });
 if (ERA) { ERA.ui(); ERA.people([...loaded.values()].flatMap((c) => c.data.roads)); if (!TEST && !params.has('pos')) ERA.grow(); }
 // Stadtleben: Verkehr und Passanten (Taste L schaltet um, ?leer startet ohne)
-if (!ERA) { try { const N = await (await fetch(CHUNKED ? 'data/' + city + '/nav.json' : 'data/' + city + '.nav.json')).json(); LIFE = createLife({ THREE, scene, N, car, blocked, surfaceAt, MATS, extra: () => GAME && GAME.obstacles() }); if (params.has('leer')) LIFE.setOn(false); setInterval(() => { if (!LIFE.on() || document.hidden) return; const k = LIFE.density(); if (fps < 26 && k > 0.4) LIFE.density(k - 0.15); else if (fps > 42 && k < 1) LIFE.density(k + 0.1); }, 3000); } catch (e) { console.warn('Stadtleben:', e); } }
+if (WAR) WAR.ui();
+if (!ERA && !Z45) { try { const N = await (await fetch(CHUNKED ? 'data/' + city + '/nav.json' : 'data/' + city + '.nav.json')).json(); LIFE = createLife({ THREE, scene, N, car, blocked, surfaceAt, MATS, extra: () => GAME && GAME.obstacles() }); if (params.has('leer')) LIFE.setOn(false); setInterval(() => { if (!LIFE.on() || document.hidden) return; const k = LIFE.density(); if (fps < 26 && k > 0.4) LIFE.density(k - 0.15); else if (fps > 42 && k < 1) LIFE.density(k + 0.1); }, 3000); } catch (e) { console.warn('Stadtleben:', e); } }
 // Spielbereich RHEINFUNK (?spiel): zu Fuß, Funk, Aufträge, Story – lädt nur auf Wunsch
 if (params.has('spiel')) { try { const { createGame } = await import('./game/index.js'); GAME = await createGame({ autostart: false, THREE, scene, camera, car, keys, blocked, surfaceAt, streetAt, D, city, SIGHTS, navi, dn, toast, tours, getV: () => V, stick: touch }); const { createMenu } = await import('./game/menu.js'); MENU = createMenu({ game: GAME, life: LIFE, dn, toggleGarage }); GAME.setPause(MENU.paused); } catch (e) { console.error('Rheinfunk:', e); } }
 $('boot').remove(); requestAnimationFrame(frame);

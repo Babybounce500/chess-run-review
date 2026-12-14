@@ -21,22 +21,22 @@ export function createEra({ THREE, scene, D, canvasTex, nightTex, NIGHT, hex, PL
     for (let j = 0; j < 16; j++) for (let i = -1; i < 8; i++) { const k = 205 + ((i * 31 + j * 17) % 7) * 7; x.fillStyle = `rgb(${k},${k},${k})`; x.fillRect(i * 17 + (j % 2) * 8, j * 8, 15, 6.5); }
   });
   const BRICKS = [0xa4533c, 0x93452f, 0xb0654a, 0x8d4a38].map(hex), PLASTER = [0xe9dcc0, 0xd9b98a, 0xcaa06c, 0xf1e9d8, 0xc9b9a0, 0xbf7a5c, 0xaebaa8].map(hex);
-  const TILES = [0x9d4630, 0x8a3c2a, 0xa9573a, 0x7c3b2e].map(hex), SLATE = hex(0x474955), WHITE = hex(0xece4d2), STONE = hex(0xc3b79e), COPPER = hex(0x5d9584), GOLD = hex(0xd9ac3a), GRASS = hex(0x6f8f46), WOOD = hex(0x7a5836), BARRACK = hex(0xb08a66), CASTLE = hex(0xd8c29a), BURNT = hex(0x5c4a40), CHAR = hex(0x2a201a), RUBBLE = hex(0x8d7862);
+  const TILES = [0x9d4630, 0x8a3c2a, 0xa9573a, 0x7c3b2e].map(hex), SLATE = hex(0x474955), WHITE = hex(0xece4d2), STONE = hex(0xc3b79e), COPPER = hex(0x5d9584), GOLD = hex(0xd9ac3a), GRASS = hex(0x6f8f46), WOOD = hex(0x7a5836), BARRACK = hex(0xb08a66), CASTLE = hex(0xd8c29a), BURNT = hex(0x5c4a40), CHAR = hex(0x2a201a), RUBBLE = hex(0x8d7862), DARK = hex(0x14100d), MAUER = hex(0xc4775a), CORDON = hex(0xcfc4ab);
 
   // je Kachel: eigene Sammler für Putz und Ziegel
   function chunk() {
     const front = new Soup(7), brick = new Soup(9), plain = new Soup();
     function add(b) {
       const f = b.f.slice(5), W = b.w, R = b.r, v = (a, k) => [a[k] / 10, a[k + 1] / 10, a[k + 2] / 10];
-      const wall = f === 'brick' ? pick(BRICKS) : f === 'plaster' ? pick(PLASTER) : f === 'white' ? WHITE : f === 'stone' ? STONE : f === 'castle' ? CASTLE : f === 'barrack' ? BARRACK : f === 'church' ? BRICKS[1] : f === 'wall' ? BRICKS[0] : f === 'wood' ? WOOD : f === 'burnt' ? BURNT : STONE;
-      const windows = f === 'brick' || f === 'plaster' || f === 'castle' || f === 'barrack', target = windows ? front : f === 'church' || f === 'wall' || f === 'white' || f === 'stone' || f === 'burnt' ? brick : plain;
+      const wall = f === 'brick' ? pick(BRICKS) : f === 'plaster' ? pick(PLASTER) : f === 'white' ? WHITE : f === 'stone' ? STONE : f === 'castle' ? CASTLE : f === 'barrack' ? BARRACK : f === 'church' ? BRICKS[1] : f === 'wall' ? MAUER : f === 'wood' ? WOOD : f === 'burnt' ? BURNT : f === 'dark' ? DARK : f === 'cordon' ? CORDON : STONE;
+      const windows = f === 'brick' || f === 'plaster' || f === 'castle' || f === 'barrack', target = windows ? front : f === 'church' || f === 'wall' || f === 'white' || f === 'stone' || f === 'burnt' || f === 'cordon' ? brick : plain;
       const cw = f === 'castle' ? 3 : f === 'wall' || f === 'stone' || f === 'church' || f === 'white' ? 2.4 : 2.7, fh = f === 'castle' ? 4.4 : windows ? 2.9 : 2.4;
       for (let k = 0; k + 8 < W.length; k += 9) {
         const p0 = v(W, k), p1 = v(W, k + 3), p2 = v(W, k + 6), ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2], vx = p2[0] - p0[0], vy = p2[1] - p0[1], vz = p2[2] - p0[2];
         const nx = uy * vz - uz * vy, nz = ux * vy - uy * vx, l = Math.hypot(nx, nz) || 1, tx = -nz / l, tz = nx / l, uv = (p) => [(p[0] * tx + p[2] * tz) / cw, p[1] / fh];
         target.tri(p0, p1, p2, wall, [...uv(p0), ...uv(p1), ...uv(p2)]);
       }
-      const house = f === 'brick' || f === 'plaster', roof = f === 'char' ? CHAR : f === 'rubble' ? RUBBLE : f === 'wall' ? GRASS : f === 'slate' || f === 'church' || f === 'white' ? SLATE : f === 'copper' ? COPPER : f === 'gold' ? GOLD : f === 'wood' ? WOOD : house ? (rnd() < 0.72 ? pick(TILES) : SLATE) : f === 'barrack' ? TILES[1] : SLATE;
+      const house = f === 'brick' || f === 'plaster', roof = f === 'cordon' ? CORDON : f === 'char' ? CHAR : f === 'rubble' ? RUBBLE : f === 'wall' ? GRASS : f === 'slate' || f === 'church' || f === 'white' ? SLATE : f === 'copper' ? COPPER : f === 'gold' ? GOLD : f === 'wood' ? WOOD : house ? (rnd() < 0.72 ? pick(TILES) : SLATE) : f === 'barrack' ? TILES[1] : SLATE;
       for (let k = 0; k + 8 < R.length; k += 9) plain.tri(v(R, k), v(R, k + 3), v(R, k + 6), shade(roof, 0.9 + ((k / 9) % 4 < 2 ? 0.14 : 0)));
     }
     return { add, meshes: () => [front.mesh(FRONT, {}, true), brick.mesh(BRICK, {}, true), plain.mesh(PLAIN, {}, true)].filter((m) => m.geometry.attributes.position.count) };
@@ -159,6 +159,15 @@ export function createEra({ THREE, scene, D, canvasTex, nightTex, NIGHT, hex, PL
     }); for (const m of [coat, legs, head, hat, gun, drum]) m.instanceMatrix.needsUpdate = true; };
   })();
 
+  /* ---------- Geschütze auf den Wällen ---------- */
+  if (D.kanonen && D.kanonen.length) {
+    const N = D.kanonen.length, part = (geo, color) => { const m = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color }), N); m.frustumCulled = false; scene.add(m); return m; };
+    const parts = [part(new THREE.CylinderGeometry(0.19, 0.3, 2.9, 10).rotateX(Math.PI / 2).translate(0, 1.15, 0.7), 0x24231f), part(new THREE.BoxGeometry(0.75, 0.45, 1.7).translate(0, 0.75, -0.2), 0x6b4a28),
+      part(new THREE.CylinderGeometry(0.55, 0.55, 0.18, 12).rotateZ(Math.PI / 2).translate(0.55, 0.55, 0.1), 0x4a3420), part(new THREE.CylinderGeometry(0.55, 0.55, 0.18, 12).rotateZ(Math.PI / 2).translate(-0.55, 0.55, 0.1), 0x4a3420)];
+    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), ONE = new THREE.Vector3(1.15, 1.15, 1.15);
+    D.kanonen.forEach(([x, y, z, h], i) => { M.compose(V.set(x, y, z), Q.setFromAxisAngle(UP, h), ONE); for (const m of parts) m.setMatrixAt(i, M); });
+  }
+
   /* ---------- Oberfläche ---------- */
   function ui() {
     document.documentElement.classList.add('era'); document.title = 'Düsseldorp, Juni 1758 – Zeitmaschine';
@@ -172,12 +181,15 @@ export function createEra({ THREE, scene, D, canvasTex, nightTex, NIGHT, hex, PL
     q.innerHTML = '<button id="qzu">✕</button><h3>Pläne</h3><ul><li><a href="https://commons.wikimedia.org/wiki/File:1758_D%C3%BCsseldorf,_Plan_der_Stadt_mit_den_Festungsbauten,_der_Extension_und_dem_linksrheinischen_Br%C3%BCckenkopf.jpg" target="_blank" rel="noopener">Plan de Dusseldorp, le Rouge, Paris 1758</a> – Grundlage für Blöcke, Gassen und Wälle (gemeinfrei)</li><li><a href="https://commons.wikimedia.org/wiki/File:Festungsplan_v._D%C3%BCsseldorf,_kolor._Handzeichnung,_1759.jpg" target="_blank" rel="noopener">Plan de Düsseldorf, aufgenommen 1759, mit Legende</a> – Gegenprobe und Gebäudenamen (gemeinfrei)</li></ul>'
       + '<h3>Zum Juni 1758</h3><ul><li><a href="https://www.duesseldorf.de/stadtarchiv/stadtgeschichte/zeitleiste/zeitleiste-04-1700-bis-1800/1758" target="_blank" rel="noopener">Stadtarchiv Düsseldorf: 1758</a> – Beschießung am 27./28. Juni, französisch-pfälzische Besatzung, 144 beschädigte Häuser nach Pigage</li></ul>'
       + '<h3>Belegt</h3><ul><li>Verlauf der Gassen und Wälle nach dem Stich; heutige Straßennamen nur dort, wo die Linien beim Abgleich zusammenfallen (Passpunkte: mittlere Abweichung rund 10 m)</li><li>Lage von Lambertus, Andreas, reformierter Kirche, Franziskanern, Rathaus und Kaserne</li><li>Datum und Umfang der Beschießung</li></ul>'
-      + '<h3>Wahrscheinlich</h3><ul><li>Genaue Lage der Stadttore</li><li>Düssel-Arm in der Stadt und in den Gräben</li></ul>'
-      + '<h3>Angenommen</h3><ul><li>Form, Höhe, Farbe und Zahl der Bürgerhäuser; welche davon getroffen sind; Rauch und Trümmer</li><li>Aufrisse der Kirchen, des Schlosses und der Tore</li><li>Zahl, Standorte und Uniformfarben der Soldaten, Kleidung der Passanten</li><li>Luftballon (den gab es erst ab 1783)</li></ul>'
+      + '<h3>Wahrscheinlich</h3><ul><li>Genaue Lage der Stadttore</li><li>Düssel-Arm in der Stadt und in den Gräben</li><li>Ufermauer am Rhein mit Rheintor (Legende 1759, Nr. 24)</li></ul>'
+      + '<h3>Angenommen</h3><ul><li>Form, Höhe, Farbe und Zahl der Bürgerhäuser; welche davon getroffen sind; Rauch und Trümmer</li><li>Aufrisse der Kirchen, des Schlosses und der Tore</li><li>Höhe der Wälle, Brustwehr, Kanonen, Wachtürmchen und die Lage jeder Kasematten-Öffnung</li><li>Zahl, Standorte und Uniformfarben der Soldaten, Kleidung der Passanten</li><li>Luftballon (den gab es erst ab 1783)</li><li>Die farbigen Stationsbilder: mit KI (Gemini) nach Beschreibungen erzeugt, keine historischen Ansichten</li></ul>'
       + '<h3>Bewusst weggelassen oder noch nicht gebaut</h3><ul><li>Das Fort am linken Ufer: le Rouge zeichnet es noch, laut Legende von 1759 wurde es 1748 geschleift</li><li>Noch nicht gebaut: südlicher Düssel-Arm mit Hafen, mehrere Kirchen und Klöster, Mühlen, Rheinkran, die Häuser südlich der Festung</li></ul>';
     const zeig = (v) => { q.hidden = !v; }; qb.addEventListener('click', () => zeig(q.hidden)); q.querySelector('#qzu').addEventListener('click', () => zeig(false));
     for (const el of [qb, q]) el.addEventListener('pointerdown', (ev) => ev.stopPropagation()); q.addEventListener('wheel', (ev) => ev.stopPropagation());
     for (const el of [b, g]) el.addEventListener('pointerdown', (e) => e.stopPropagation());
+    const v = document.createElement('div'); v.id = 'erabild'; v.hidden = true; document.body.append(v);   // Stationsbild groß ansehen
+    window.__eraBild = (g) => { v.innerHTML = ''; const i = new Image(), t = document.createElement('p'); i.src = g.img; i.alt = g.name; t.textContent = g.name + ' · ' + (g.credit || ''); v.append(i, t); v.hidden = false; };
+    v.addEventListener('click', () => (v.hidden = true)); v.addEventListener('pointerdown', (ev) => ev.stopPropagation()); addEventListener('keydown', (ev) => { if (ev.code === 'Escape') v.hidden = true; });
     const h = document.getElementById('help'); if (h) h.textContent = 'W A S D / Pfeile: fahren · G: Kutsche oder Luftballon (Ballon: Leertaste hoch, Shift runter) · N: Wohin? und Ballonfahrt · X: Kupferstich · V: Vogelschau · T: Tag/Nacht';
     const at = document.getElementById('attr'); if (at) at.textContent = 'Rekonstruktion nach le Rouge 1758 (Wikimedia Commons, gemeinfrei) · Hausformen und Höhen sind angenommen · Prototyp';
   }

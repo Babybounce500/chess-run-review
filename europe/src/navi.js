@@ -241,7 +241,7 @@ export async function createNavi({ THREE, scene, D, city, CHUNKED, car, view, pl
     cur = g; modal.hidden = false; $('sightname').textContent = (g.icon ? g.icon + ' ' : '') + g.name; $('sightdesc').textContent = g.desc || 'Noch keine Beschreibung.';
     $('sighthere').textContent = here ? '🏁 Du bist da!' : fmtDist(Math.hypot(g.x - car.x, g.z - car.z)) + ' entfernt · ' + dirName(g.x - car.x, g.z - car.z);
     const im = $('sightimg'); im.innerHTML = ''; im.hidden = !g.img; if (g.img) { const i = new Image(); i.alt = g.name; i.referrerPolicy = 'no-referrer'; i.src = g.img; i.onerror = () => (im.hidden = true); im.append(i); }
-    $('sightcredit').innerHTML = g.img ? 'Bild: <a href="' + esc(g.page || g.img) + '" target="_blank" rel="noopener">Wikimedia Commons</a> (Urheber und Lizenz auf der Dateiseite)' : '';
+    $('sightcredit').innerHTML = g.credit ? esc(g.credit) + (g.page ? ' <a href="' + esc(g.page) + '" target="_blank" rel="noopener">Dateiseite</a>' : '') : g.img ? 'Bild: <a href="' + esc(g.page || g.img) + '" target="_blank" rel="noopener">Wikimedia Commons</a> (Urheber und Lizenz auf der Dateiseite)' : '';
     $('sightgo').hidden = here; setTimeout(() => (here ? $('sightback') : $('sightgo')).focus(), 30);
   }
   function closeSight() { modal.hidden = true; cur = null; if (document.activeElement && modal.contains(document.activeElement)) document.activeElement.blur(); }

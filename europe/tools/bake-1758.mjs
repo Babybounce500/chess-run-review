@@ -138,24 +138,69 @@ const today = (n) => { const s = SIGHT_M.find((q) => q.name.includes(n)); return
 const water = [], green = [];
 const offset = (a, b, d) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l * d, (b[0] - a[0]) / l * d]; };
 const gates = L.GATES.map(([n, p, q]) => ({ n, c: W(p), dir: W(q) }));
+const kanonen = [];   // [x, y, z, Blickrichtung] – Zahl und Standorte angenommen
+const flach = (code, pts) => { const r = []; quad(r, ...pts); add(code, [[pts[0][0], pts[0][2]], [pts[1][0], pts[1][2]], [pts[2][0], pts[2][2]]], Math.max(...pts.map((q) => q[1])), [], r, true); };
+const wand = (code, pts) => { const w = []; quad(w, ...pts); add(code, [[pts[0][0], pts[0][2]], [pts[1][0], pts[1][2]], [pts[2][0], pts[2][2]]], Math.max(...pts.map((q) => q[1])), w, [], true); };
+// Gewölbeöffnung (Kasematte/Scharte) in einer Wandfläche: Mitte m, Richtung längs u, leicht vor der Fläche (vor = aus der Wand heraus)
+function bogen(m, u, vor, y0, br, ho) {
+  const w = [], at = (s2, y, d = 0.14) => [m[0] + u[0] * s2 + vor[0] * d, y, m[1] + u[1] * s2 + vor[1] * d], R = br / 2, ky = y0 + ho - R;
+  quad(w, at(-R, y0), at(R, y0), at(R, ky), at(-R, ky));
+  for (let k = 0; k < 6; k++) { const t0 = k / 6 * Math.PI, t1 = (k + 1) / 6 * Math.PI; tri(w, at(0, ky), at(Math.cos(t0) * R, ky + Math.sin(t0) * R), at(Math.cos(t1) * R, ky + Math.sin(t1) * R)); }
+  add('1758_dark', [[m[0] - 1, m[1] - 1], [m[0] + 1, m[1] - 1], [m[0], m[1] + 1]], y0 + ho, w, [], true);
+  const s3 = []; for (let k = 0; k < 6; k++) { const t0 = k / 6 * Math.PI, t1 = (k + 1) / 6 * Math.PI, p = (t, rr) => at(Math.cos(t) * rr, ky + Math.sin(t) * rr, 0.18); quad(s3, p(t0, R), p(t0, R + 0.32), p(t1, R + 0.32), p(t1, R)); }
+  add('1758_cordon', [[m[0] - 1, m[1] - 1], [m[0] + 1, m[1] - 1], [m[0], m[1] + 1]], y0 + ho + 0.3, s3, [], true);
+}
+let oeffnungen = 0;
 for (const wl of L.WALLS) {
-  const p = ring(wl.p), main = wl.kind === 1, H = main ? 7.5 : 4.2, T = main ? 9 : 6;
+  const p = ring(wl.p), main = wl.kind === 1, H = main ? 9.5 : 5.2, T = main ? 11 : 7;
   const ccw = area(p) > 0 ? 1 : -1;   // Außenseite: weg von der Stadt
+  let lauf = 0;
   for (let i = 0; i < p.length - 1; i++) {
     const a = p[i], b = p[i + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < 1) continue;
-    const [ox, oz] = offset(a, b, ccw), n = Math.ceil(len / 8);   // (ox,oz): Einheitsvektor nach innen
-    for (let k = 0; k < n; k++) {
+    const [ox, oz] = offset(a, b, ccw), n = Math.ceil(len / 8), u = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];   // (ox,oz): Einheitsvektor nach innen
+    for (let k = 0; k < n; k++, lauf++) {
       const s = [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n], e = [a[0] + (b[0] - a[0]) * (k + 1) / n, a[1] + (b[1] - a[1]) * (k + 1) / n];
       if (gates.some((g) => Math.hypot(g.c[0] - (s[0] + e[0]) / 2, g.c[1] - (s[1] + e[1]) / 2) < 7)) continue;
-      const si = [s[0] + ox * T, s[1] + oz * T], ei = [e[0] + ox * T, e[1] + oz * T], so = [s[0] + ox * 1.4, s[1] + oz * 1.4], eo = [e[0] + ox * 1.4, e[1] + oz * 1.4], w = [], r = [];
-      quad(w, [s[0], 0, s[1]], [e[0], 0, e[1]], [eo[0], H, eo[1]], [so[0], H, so[1]]);   // geböschte Ziegelfront
-      quad(r, [so[0], H, so[1]], [eo[0], H, eo[1]], [ei[0], H * 0.55, ei[1]], [si[0], H * 0.55, si[1]]);
-      quad(r, [si[0], H * 0.55, si[1]], [ei[0], H * 0.55, ei[1]], [ei[0] + ox * 3, 0, ei[1] + oz * 3], [si[0] + ox * 3, 0, si[1] + oz * 3]);
-      add('1758_wall', [s, e, ei, si], H, w, r);
-      if (main && (i + k) % 3 === 0 && rnd() < 0.5) water.tree = 1;
+      const at = (q, d, y) => [q[0] + ox * d, y, q[1] + oz * d], band = (d0, y0, d1, y1) => [at(s, d0, y0), at(e, d0, y0), at(e, d1, y1), at(s, d1, y1)], mid = [(s[0] + e[0]) / 2, (s[1] + e[1]) / 2];
+      const scharte = main && lauf % 4 === 1 && len / n > 5, HG = H - 0.7;   // HG: Wallgang hinter der Brustwehr
+      const w = [], r = [];
+      quad(w, ...band(0, 0, 1.4, H));                                                    // geböschte Ziegelfront
+      quad(r, ...band(1.6, H, 2.4, H + (main ? 1.5 : 0.9))); quad(r, ...band(2.4, H + (main ? 1.5 : 0.9), 4.2, HG));  // Brustwehr aus Erde
+      quad(r, ...band(4.2, HG, T - 1.5, HG)); quad(r, ...band(T - 1.5, HG, T, H * 0.52));   // Wallgang und innere Böschung
+      if (scharte) { r.length = 0; quad(r, ...band(1.6, H, T - 1.5, HG)); quad(r, ...band(T - 1.5, HG, T, H * 0.52)); }
+      add('1758_wall', [s, e, [e[0] + ox * T, e[1] + oz * T], [s[0] + ox * T, s[1] + oz * T]], H, w, r);
+      wand('1758_wall', band(T, 0, T, H * 0.52));                                         // innere Stützmauer zur Stadt
+      wand('1758_cordon', band(1.28, H - 0.35, 1.28, H + 0.15)); flach('1758_cordon', band(1.28, H + 0.15, 1.75, H + 0.15));   // Kordonstein
+      wand('1758_cordon', band(T + 0.08, H * 0.52 - 0.3, T + 0.08, H * 0.52 + 0.15));
+      if (scharte) kanonen.push([...[mid[0] + ox * 4.4, HG, mid[1] + oz * 4.4].map((q) => Math.round(q * 10) / 10), Math.round(Math.atan2(-ox, -oz) * 100) / 100]);
+      if (main && lauf % 3 === 0 && len / n > 5) { bogen([mid[0] + ox * T, mid[1] + oz * T], u, [ox, oz], 0, 2.6, 3.4); oeffnungen++; }   // Kasematten-Eingang, Stadtseite
+      if (lauf % (main ? 5 : 2) === 2 && len / n > 5) { const y = 1.6, d = 1.4 * (y + 0.6) / H; bogen([mid[0] + ox * d, mid[1] + oz * d], u, [-ox, -oz], y, main ? 1.3 : 1.1, 1.2); oeffnungen++; }   // Kasematten-Scharte über dem Graben
     }
     if (wl.moat) { const w0 = main ? 26 : 16, o = (q, d) => [q[0] - ox * d, q[1] - oz * d]; water.push({ p: [o(a, 1), o(b, 1), o(b, w0), o(a, w0)], name: 'Festungsgraben' }); for (const q of [a, b]) water.push({ p: Array.from({ length: 8 }, (_, k) => [q[0] - ox * w0 / 2 + Math.cos(k / 8 * 6.283) * w0 / 2.1, q[1] - oz * w0 / 2 + Math.sin(k / 8 * 6.283) * w0 / 2.1]), name: '' }); }
+    // Wachtürmchen an den vorspringenden Ecken
+    if (main && i > 0) { const o0 = p[i - 1], v1 = [a[0] - o0[0], a[1] - o0[1]], v2 = [b[0] - a[0], b[1] - a[1]], dreh = (v1[0] * v2[1] - v1[1] * v2[0]) / (Math.hypot(...v1) * Math.hypot(...v2) || 1);
+      if (dreh * ccw > 0.55 && Math.hypot(...v1) > 14 && len > 14 && !gates.some((g) => Math.hypot(g.c[0] - a[0], g.c[1] - a[1]) < 14)) {
+        const c = [a[0] + ox * 0.6, a[1] + oz * 0.6], okt = (rr) => Array.from({ length: 8 }, (_, k) => [c[0] + Math.cos(k / 8 * 6.283) * rr, c[1] + Math.sin(k / 8 * 6.283) * rr]);
+        prism('1758_cordon', okt(1.5), H - 1.6, H + 2.4, { pass: true }); roofRings('1758_slate', c[0], c[1], [[H + 2.4, 1.9], [H + 3.6, 0.9], [H + 4.6, 0.08]]); roofRings('1758_gold', c[0], c[1], [[H + 4.6, 0.22], [H + 5.3, 0.03]]); } }
   }
+}
+{ // Rheinfront: senkrechte Ufermauer mit Steinkrone, Rheintor und Rundtürmen
+  const p = ring(L.RHEINMAUER), H = 5.6, T = 3.2;
+  for (let i = 0; i < p.length - 1; i++) {
+    const a = p[i], b = p[i + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < 1) continue;
+    let [ox, oz] = offset(a, b, 1); if (W([962, 900])[0] * ox + W([962, 900])[1] * oz < a[0] * ox + a[1] * oz) { ox = -ox; oz = -oz; }   // nach innen = zur Stadt
+    const n = Math.ceil(len / 6), u = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
+    for (let k = 0; k < n; k++) {
+      const s = [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n], e = [a[0] + (b[0] - a[0]) * (k + 1) / n, a[1] + (b[1] - a[1]) * (k + 1) / n], mid = [(s[0] + e[0]) / 2, (s[1] + e[1]) / 2];
+      if (gates.some((g) => Math.hypot(g.c[0] - mid[0], g.c[1] - mid[1]) < 6)) continue;
+      const at = (q, d, y) => [q[0] + ox * d, y, q[1] + oz * d], band = (d0, y0, d1, y1) => [at(s, d0, y0), at(e, d0, y0), at(e, d1, y1), at(s, d1, y1)], w = [], r = [];
+      quad(w, ...band(0, 0, 0.5, H)); quad(w, ...band(T, 0, T, H)); quad(r, ...band(0.5, H, T, H));
+      add('1758_wall', [s, e, [e[0] + ox * T, e[1] + oz * T], [s[0] + ox * T, s[1] + oz * T]], H, w, r);
+      wand('1758_cordon', band(0.3, H - 0.3, 0.3, H + 1.0)); flach('1758_cordon', band(0.3, H + 1.0, 1.1, H + 1.0)); wand('1758_cordon', band(1.1, H, 1.1, H + 1.0));
+      if (k % 4 === 1) { bogen([mid[0] + ox * 0.2, mid[1] + oz * 0.2], u, [-ox, -oz], 1.4, 1.2, 1.3); oeffnungen++; }
+    }
+  }
+  for (const px of L.RHEINTUERME) { const c = W(px), okt = Array.from({ length: 10 }, (_, k) => [c[0] + Math.cos(k / 10 * 6.283) * 4, c[1] + Math.sin(k / 10 * 6.283) * 4]); prism('1758_wall', okt, 0, 9); roofRings('1758_slate', c[0], c[1], [[9, 4.5], [13.5, 1.4], [15, 0.1]], 10); }
 }
 for (const g of gates) {   // Torbauten: zwei Pfeiler mit Durchfahrt
   const ang = angOf(g.c, g.dir), u = [Math.cos(ang), Math.sin(ang)], v = [-u[1], u[0]], at = (a, b) => [g.c[0] + u[0] * a + v[0] * b, g.c[1] + u[1] * a + v[1] * b];
@@ -204,7 +249,7 @@ fs.writeFileSync(dir + '/lite.json', JSON.stringify(lite));
 const spawn = W([925, 884]), mk = W([950, 905]);
 fs.writeFileSync(dir + '/meta.json', JSON.stringify({ id: ID, name: 'Düsseldorp, Ende Juni 1758', era: 1758, half: HALF, chunk: CH, n: N, chunks: [...chunks.keys()], bridges: [], water: water.map((w) => ({ p: w.p.map((q) => q.map((v) => Math.round(v * 10) / 10)), name: w.name })), green, rails: [], spawn, landmark: mk,
   attribution: 'Nach dem Plan von le Rouge, Paris 1758', profiled: 1,
-  brand, posten, trupps, stich: { a: A, b: B, w: 1920, h: 1687 }, faehre: { anker: W(L.FERRY.anker), stadt: W(L.FERRY.stadt), land: W(L.FERRY.land) } }));
+  brand, posten, trupps, kanonen, stich: { a: A, b: B, w: 1920, h: 1687 }, faehre: { anker: W(L.FERRY.anker), stadt: W(L.FERRY.stadt), land: W(L.FERRY.land) } }));
 fs.copyFileSync('design/plan-1758.jpg', dir + '/plan.jpg');
 
 /* ---------- Stationen der Ballonfahrt (mit Ausschnitt aus dem Stich; das Zuschneiden macht tools/crop-1758.py) ---------- */
@@ -219,8 +264,14 @@ const ST = [
   ['Flinger Tor und Wall', '🏯', gates[0].c, [960, 600], 'Am Ende der Flinger Straße geht es durch den Wall nach Osten. Davor Graben, Ravelins und Glacis. Ab 1801 wird der Gürtel geschleift.\n\nBelegt: Wall und Straße. Wahrscheinlich: genaue Lage des Tors. Angenommen: Torbau und Wachen.'],
   ['Zitadelle und Franziskaner', '✝️', mAt([1255, 900]), [1262, 915], 'Die Zitadelle im Süden mit dem Franziskanerkloster; die Backsteinkirche von 1737 ist die heutige Maxkirche.\n\nBelegt: Lage und Kirche. Angenommen: Klosterflügel und Höhen.'],
   ['Die Kaserne', '🛡️', mAt([1437, 522]), [1437, 522], 'Im Außenwerk liegt der große Bau, den der Stich „Cazerne“ nennt: vier Flügel um einen Hof. Ende Juni 1758 liegen französische und pfälzische Truppen in der Stadt.\n\nBelegt: Lage und Grundriss nach dem Stich. Angenommen: Höhe, Dach, Uniformen.'],
+  ['Wälle und Kasematten', '🧱', mAt([990, 575]), [1000, 590], 'Erdwälle mit Ziegelfront, davor nasse Gräben. In den Wällen liegen Kasematten: gewölbte, beschusssichere Räume für Geschütze, Pulver und Mannschaft. Die Legende von 1759 nennt kasemattierte Werke ausdrücklich (Nr. 49, 55, 57, 63).\n\nBelegt: Verlauf der Wälle, Gräben, Kasematten in einzelnen Werken. Angenommen: Höhe, Lage jeder Öffnung, Kanonen, Wachtürmchen.'],
+  ['Rheinfront und Rheintor', '⚓', mAt([962, 992]), [962, 1000], 'Zum Strom hin schließt eine Ufermauer die Stadt. Der Plan von 1759 nennt ein Rheintor („porte du Rhin“, Nr. 24). Davor legt die fliegende Brücke an.\n\nBelegt: Tor und Uferbefestigung. Angenommen: Mauerhöhe, Türme, genaue Torlage.'],
   ['Die fliegende Brücke', '⛴️', mAt([962, 1100]), [1050, 1180], 'Eine Gierfähre an langer Kette: Die Strömung selbst drückt sie über den Rhein. In Düsseldorf seit dem späten 17. Jahrhundert. Im Stich: „Pont volant“.\n\nBelegt: Fähre und Ankerkette nach dem Stich. Angenommen: Aussehen der Boote.']
 ];
-fs.writeFileSync(dir + '/sights.json', JSON.stringify(ST.map(([name, icon, m, px, desc], i) => ({ name, x: Math.round(m[0] * 10) / 10, z: Math.round(m[1] * 10) / 10, icon, type: '1758', desc, img: `data/${ID}/img/${i}.jpg`, page: '', secret: false, guide: '1758', px }))));
+// KI-Bilder (mit PostEverywhere, Modell gemini-3-pro, 14.12.2026 nach den belegten Angaben erzeugt); alle anderen Stationen zeigen den Stich-Ausschnitt
+const KI = { 'Markt und Jan-Wellem': 'markt', 'Die Beschießung': 'beschiessung', 'Schloss und Galerie': 'schloss', 'Wälle und Kasematten': 'waelle', 'Die fliegende Brücke': 'beschiessung' };
+const HINWEIS = { waelle: 'KI-Bild: zeigt das Bauprinzip einer bastionierten Festung, nicht den Grundriss Düsseldorfs.' };
+const bild = (name, i) => KI[name] ? { img: `data/${ID}/ki/${KI[name]}.jpg`, credit: HINWEIS[KI[name]] || 'KI-Bild: freie Rekonstruktion nach Beschreibungen, keine historische Ansicht.' } : { img: `data/${ID}/img/${i}.jpg`, credit: 'Ausschnitt aus dem Plan von le Rouge, Paris 1758 (gemeinfrei).' };
+fs.writeFileSync(dir + '/sights.json', JSON.stringify(ST.map(([name, icon, m, px, desc], i) => ({ name, x: Math.round(m[0] * 10) / 10, z: Math.round(m[1] * 10) / 10, icon, type: '1758', desc, ...bild(name, i), page: '', secret: false, guide: '1758', px }))));
 const IDX = JSON.parse(fs.readFileSync('data/index.json', 'utf8')); IDX[ID] = 'chunked'; fs.writeFileSync('data/index.json', JSON.stringify(IDX));
 console.log('Häuser', houses.length, 'Körper', solids.length, 'Wasser', water.length, 'Bäume', trees.length, 'Kacheln', chunks.size, (bytes / 1e6).toFixed(2), 'MB  Start', spawn);

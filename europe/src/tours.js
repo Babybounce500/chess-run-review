@@ -17,9 +17,10 @@ export function createTours({ THREE, scene, car, D, sights, pickVehicle, toast, 
   document.body.append(card);
   const showCard = (g, step) => {
     card.hidden = false; $('tourstep').textContent = step; $('tourname').textContent = (g.icon ? g.icon + ' ' : '') + g.name; $('tourdesc').textContent = g.desc || '';
-    const im = $('tourimg'); im.innerHTML = ''; im.hidden = !g.img; if (g.img) { const i = new Image(); i.referrerPolicy = 'no-referrer'; i.src = g.img; i.alt = g.name; i.onerror = () => (im.hidden = true); im.append(i); }
+    const im = $('tourimg'); im.innerHTML = ''; im.hidden = !g.img; if (g.img) { const i = new Image(); i.referrerPolicy = 'no-referrer'; i.src = g.img; i.alt = g.name; i.onerror = () => (im.hidden = true); im.append(i); i.onclick = () => window.__eraBild && window.__eraBild(g); }
+    { const c = $('tourcredit'); c.hidden = !g.credit; c.textContent = g.credit || ''; }
   };
-  const info = (text) => { card.hidden = false; $('tourimg').hidden = true; $('tourstep').textContent = T.active === 'ship' ? T.cfg.title : (D.era ? '🎈 Ballonfahrt' : '🚁 Rundflug'); $('tourname').textContent = text; $('tourdesc').textContent = ''; };
+  const info = (text) => { card.hidden = false; $('tourimg').hidden = true; $('tourcredit').hidden = true; $('tourstep').textContent = T.active === 'ship' ? T.cfg.title : (D.era ? '🎈 Ballonfahrt' : '🚁 Rundflug'); $('tourname').textContent = text; $('tourdesc').textContent = ''; };
   $('tourpause').addEventListener('click', () => { T.paused = !T.paused; $('tourpause').textContent = T.paused ? '▶ Weiter fahren' : '⏸ Pause'; if (T.paused) VO.a.pause(); else if (VO.on && VO.a.src && !VO.a.ended) VO.a.play().catch(() => {}); });
   $('tourvo').textContent = VO.on ? '🔊' : '🔇'; $('tourvo').addEventListener('click', () => { VO.on = !VO.on; try { localStorage.setItem('eu-tour-vo', VO.on ? '1' : '0'); } catch (e) {} $('tourvo').textContent = VO.on ? '🔊' : '🔇'; if (!VO.on) voStop(); });
   $('tournext').addEventListener('click', () => next());

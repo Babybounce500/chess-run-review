@@ -176,3 +176,18 @@ html.era #tourcard #tourdesc{font-size:13px;line-height:1.35;max-height:30vh;ove
 @media (max-width:700px),(max-height:500px){html.era #tourcard{box-sizing:border-box!important;left:8px!important;right:8px!important;width:auto!important;max-width:none!important}#timejump{top:auto;left:12px;transform:none;bottom:auto;top:242px}}
 @media (max-height:500px){#timejump{left:50%;transform:translateX(-50%);top:6px}}
 html.era #tourdesc, html.era #sightdesc { white-space: pre-line; }
+html.era #tourimg img{width:220px;height:172px;cursor:zoom-in}
+@media (max-width:700px),(max-height:500px){html.era #tourimg img{width:104px;height:104px}}
+#erabild{position:fixed;inset:0;z-index:60;background:rgba(20,14,8,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:14px;cursor:zoom-out}
+#erabild[hidden]{display:none}#erabild img{max-width:100%;max-height:84vh;border-radius:6px}#erabild p{margin:0;color:#f1e7cf;font-size:.85rem;text-align:center}
+/* Zeitstufe 1945 */
+#w45titel{position:fixed;left:50%;transform:translateX(-50%);top:10px;z-index:6;text-align:center;background:#e9e4da;color:#1f1c19;border:2px solid #1f1c19;padding:5px 18px;border-radius:6px;box-shadow:0 3px 14px #0006;max-width:60vw}
+#w45titel b{display:block;font:700 20px/1.1 Georgia,serif}#w45titel small{font-size:11px;opacity:.75}
+#w45knopf{position:fixed;right:14px;top:300px;z-index:6;font:600 13px Georgia,serif;background:#e9e4da;color:#1f1c19;border:2px solid #1f1c19;border-radius:8px;padding:8px 12px;cursor:pointer}
+#w45info{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:50;width:min(520px,92vw);max-height:84vh;overflow:auto;background:#f1ede4;color:#1f1c19;border:2px solid #1f1c19;border-radius:10px;padding:18px 22px;font:15px/1.45 Georgia,serif;box-shadow:0 8px 40px #000a}
+#w45info[hidden]{display:none}#w45info h3{margin:8px 0}#w45zu{float:right;border:0;background:#1f1c19;color:#fff;border-radius:6px;padding:6px 10px;cursor:pointer}
+html.w45 #tourdesc,html.w45 #sightdesc{white-space:pre-line}html.w45 #tourimg img{width:220px;height:172px;cursor:zoom-in}
+@media (max-width:700px),(max-height:500px){#w45titel{top:max(6px,env(safe-area-inset-top));padding:3px 10px}#w45titel b{font-size:15px}#w45titel small{display:none}#w45knopf{top:196px;font-size:11px;padding:6px 8px}html.w45 #tourimg img{width:104px;height:104px}}
+html.w45 #cities { display: none }
+html.w45 #tourcard #tourdesc, html.era #tourcard #tourdesc { max-height: 34vh; overflow-y: auto }
+html.w45 #tourcard { width: min(520px, 92vw); max-width: none }

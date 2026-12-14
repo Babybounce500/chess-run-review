@@ -2,3 +2,6 @@ Kartendaten (Straßen, Gleise, Wasser, Grün, Bäume): © OpenStreetMap-Mitwirke
 Gebäudemodelle (Köln, Düsseldorf): © Land NRW (Geobasis NRW), 3D-Gebäudemodell LoD2, Datenlizenz Deutschland – Zero – Version 2.0, https://www.govdata.de/dl-de/zero-2-0
 Die Dateien koeln.json und duesseldorf.json sind aus diesen Daten abgeleitet. Der OpenStreetMap-Anteil bleibt unter der ODbL.
 Fehlende Gebäudehöhen (nur OpenStreetMap-Gebäude ohne Landesmodell) sind geschätzt.
+
+Zeitstufe 1945 (data/duesseldorf-1945/img): Fotos nacht, strassenbahn, derendorf: Royal Air Force Bomber Command 1942-1945, gemeinfrei; bruecke: unbekannt / Bundesanstalt fuer Wasserbau Karlsruhe, CC BY 4.0; alle via Wikimedia Commons.
+Zeitstufe 1758 (data/duesseldorf-1758/ki): KI-erzeugte Bilder (Gemini), keine historischen Ansichten.
