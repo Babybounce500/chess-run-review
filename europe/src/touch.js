@@ -46,10 +46,7 @@ export function createTouch(keys, { onCam }) {
   addEventListener('blur', clear); document.addEventListener('visibilitychange', () => { if (document.hidden) clear(); });
   for (const el of [root, $('gl')]) el.addEventListener('contextmenu', (e) => e.preventDefault());
 
-  // ---------- Vollbild und Bildschirm wachhalten ----------
-  const full = $('full'), doc = document.documentElement;
-  if (!doc.requestFullscreen) full.hidden = true;   // iPhone-Safari kann das nicht
-  full.addEventListener('click', () => { const p = document.fullscreenElement ? document.exitFullscreen() : doc.requestFullscreen({ navigationUI: 'hide' }); if (p) p.catch(() => {}); });
+  // ---------- Bildschirm wachhalten ----------
   let lock = null;
   const awake = async () => { if (lock || !navigator.wakeLock || document.hidden) return; try { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => (lock = null)); } catch (e) { /* Akkusparmodus */ } };
   addEventListener('pointerup', (e) => { if (e.pointerType === 'touch') awake(); }, true);

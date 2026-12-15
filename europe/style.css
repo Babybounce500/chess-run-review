@@ -24,8 +24,10 @@ html.clean #hud,html.clean #help,html.clean #touch{display:none}
 #brake{--c:#ff5a6e;right:calc(116px + var(--sr));bottom:calc(30px + var(--sb));width:74px;height:74px}
 #hand{--c:#c58bff;right:calc(24px + var(--sr));bottom:calc(134px + var(--sb));width:64px;height:64px}
 #cam{right:calc(114px + var(--sr));bottom:calc(116px + var(--sb));width:48px;height:48px;font-size:19px!important}
-#full{right:calc(100px + var(--sr));bottom:calc(174px + var(--sb));width:40px;height:40px;font-size:18px!important}
-#full[hidden],#touch #touch[data-mode=fly] #sink{display:block;--c:#38c6ff;right:calc(24px + var(--sr));bottom:calc(208px + var(--sb));width:60px;height:60px}
+#touch[data-mode=fly] #sink{display:block;--c:#38c6ff;right:calc(24px + var(--sr));bottom:calc(208px + var(--sb));width:60px;height:60px}
+#koll{--c:#ffb347;right:calc(100px + var(--sr));bottom:calc(174px + var(--sb));width:44px;height:44px;font-size:16px!important;line-height:1}
+#koll small{display:block;font:800 9px system-ui,Segoe UI,sans-serif;letter-spacing:.04em}
+#touch[data-mode=fly] #koll,#touch[data-mode=foot] #koll{display:none}
 #touch[data-mode=foot] #gas,#touch[data-mode=foot] #brake{display:none}
 #touch[data-mode=foot] #stick{width:128px;height:128px}
 #touch[data-mode=foot] #stick span{display:none}
@@ -125,7 +127,7 @@ html.clean #timebtn,html.clean #tourcard{display:none}
 @media (max-width:700px),(max-height:500px){#attr{font-size:.55rem;padding:2px 6px;max-width:70vw;opacity:.7}}
 @media (max-height:500px){#navcard{bottom:10px;min-width:0;max-width:46vw;padding:5px 8px;gap:8px}#navcard *{font-size:.8rem}#street{max-width:28vw}}
 /* Tablet und schmale Fenster: Städteleiste einzeilig */
-@media (min-width:701px) and (max-width:1100px){#cities a{flex:none;white-space:nowrap;font-size:.8rem;padding:5px 10px}#cities{gap:5px;left:196px;right:120px;transform:none;justify-content:center;overflow-x:auto;scrollbar-width:none}#street{max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+@media (min-width:701px) and (max-width:1100px){#cities a{flex:none;white-space:nowrap;font-size:.8rem;padding:5px 10px}#cities{gap:5px;left:218px;right:120px;transform:none;justify-content:center;overflow-x:auto;scrollbar-width:none}#street{max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 /* Altstadt-Tour zu Fuß: längere Texte mit Fakt und Bildnachweis */
 html.walktour #tourcard{width:min(560px,94vw);max-height:62vh}html.walktour #tourtxt{overflow:auto}
 html.walktour #tourdesc{font-size:.92rem;line-height:1.45;max-height:40vh;overflow:auto;margin:4px 0 8px}
@@ -144,7 +146,7 @@ html.walktour #navcard{display:none!important}
 #touch #brake{right:calc(106px + var(--sr));width:70px;height:70px;bottom:calc(10px + var(--sb))}
 #touch #hand{right:calc(26px + var(--sr));bottom:calc(102px + var(--sb));width:60px;height:60px}
 #touch #cam{right:calc(100px + var(--sr));bottom:calc(92px + var(--sb));width:44px;height:44px}
-#touch #full{right:calc(154px + var(--sr));bottom:calc(92px + var(--sb))}
+#touch #koll{right:calc(154px + var(--sr));bottom:calc(92px + var(--sb))}
 #touch[data-mode=fly] #sink{right:calc(204px + var(--sr));bottom:calc(92px + var(--sb));width:56px;height:56px}
 #touch[data-mode=foot] #hand{bottom:calc(10px + var(--sb));right:calc(20px + var(--sr));width:80px;height:80px}
 #touch[data-mode=foot] #cam{bottom:calc(30px + var(--sb))}}

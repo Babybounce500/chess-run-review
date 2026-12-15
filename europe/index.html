@@ -18,7 +18,7 @@
   <div id="speed"><b id="kmh">0</b> km/h</div>
 </div>
 <div id="help">W A S D / Pfeile: fahren · N: Navi · M oder Radar antippen: Stadtplan · G: Garage (Hubschrauber: Leertaste hoch, Shift runter) · T: Tag/Nacht · Leertaste: Handbremse · V: Kamera (Folgen / Luftbild) · R: zurück zum Start · K: Kollision an/aus · L: Verkehr und Passanten · P: Foto-Ansicht</div>
-<div id="touch" data-mode="car"><div id="stickZone"><div id="stick"><i></i><span>◀ LENKEN ▶</span></div></div><button id="gas">GAS</button><button id="brake">BREMSE</button><button id="hand">DRIFT</button><button id="sink">TIEF</button><button id="cam" aria-label="Kamera">📷</button><button id="full" aria-label="Vollbild">⛶</button></div>
+<div id="touch" data-mode="car"><div id="stickZone"><div id="stick"><i></i><span>◀ LENKEN ▶</span></div></div><button id="gas">GAS</button><button id="brake">BREMSE</button><button id="hand">DRIFT</button><button id="sink">TIEF</button><button id="cam" aria-label="Kamera">📷</button><button id="koll" aria-label="Kollision mit Gebäuden an oder aus" aria-pressed="false">🧱<small>AUS</small></button></div>
 <div id="attr">Kartendaten © OpenStreetMap-Mitwirkende (ODbL) · Gebäudemodelle Geobasis NRW (dl-de/zero-2.0) · Prototyp</div>
 <p id="boot">Die Stadt wird gebaut …</p>
 <script>
@@ -41,6 +41,5 @@
 })();
 </script>
 <script type="module" src="src/main.js"></script>
-<script src="../musik/player.js" data-musik="rennen" defer></script>
 </body>
 </html>

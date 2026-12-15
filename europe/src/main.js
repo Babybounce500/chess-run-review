@@ -699,7 +699,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyR') { spawn(); car.vy = 0; }
   if (e.code === 'KeyG') toggleGarage();
   if (!garage.hidden) { const n = +e.key; { const vis = Object.keys(VEHICLES).filter((k) => !VEHICLES[k].hidden); if (n >= 1 && n <= Math.min(9, vis.length)) pickVehicle(vis[n - 1]); } if (e.code === 'Escape') toggleGarage(false); }
-  if (e.code === 'KeyK') { SOLID = !SOLID; $('street').textContent = SOLID ? 'Kollision an' : 'Freie Fahrt (Kollision aus)'; hudT = -1.5; }
+  if (e.code === 'KeyK') toggleSolid();
   if (e.code === 'KeyL' && LIFE) { LIFE.setOn(!LIFE.on()); $('street').textContent = LIFE.on() ? 'Stadtleben an' : 'Stadtleben aus'; hudT = -1.5; }
   if (e.code === 'KeyP') document.documentElement.classList.toggle('clean');
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
@@ -711,6 +711,11 @@ addEventListener('pointerup', () => { drag = null; });
 addEventListener('pointermove', (e) => { if (!drag || view !== 'air') return; orbit.yaw -= (e.clientX - drag.x) * 0.006; orbit.pitch = Math.max(0.25, Math.min(1.5, orbit.pitch + (e.clientY - drag.y) * 0.005)); drag = { x: e.clientX, y: e.clientY }; });
 addEventListener('wheel', (e) => { if (e.target.closest && e.target.closest('#navpanel')) return; orbit.dist = Math.max(40, Math.min(1400, orbit.dist * (1 + e.deltaY * 0.001))); }, { passive: true });
 const touch = createTouch(keys, { onCam: () => { view = view === 'follow' ? 'air' : 'follow'; } });
+// Kollision mit Gebäuden an/aus: Taste K oder Knopf 🧱 am Handy
+function showSolid() { const b = $('koll'); if (!b) return; b.classList.toggle('on', SOLID); b.setAttribute('aria-pressed', SOLID); b.querySelector('small').textContent = SOLID ? 'AN' : 'AUS'; }
+function toggleSolid() { SOLID = !SOLID; showSolid(); $('street').textContent = SOLID ? 'Kollision an' : 'Freie Fahrt (Kollision aus)'; hudT = -1.5; }
+$('koll').addEventListener('pointerdown', (e) => { e.preventDefault(); toggleSolid(); });
+showSolid();
 
 /* ---------- Garage ---------- */
 const garage = document.createElement('div'); garage.id = 'garage'; garage.hidden = true; document.body.append(garage);
@@ -745,7 +750,7 @@ function drive(dt) {
   car.steer += (target - car.steer) * Math.min(1, dt * 7);
   const dh = car.v / V.wb * Math.tan(car.steer) * dt, nh = car.h + dh;
   const nx = car.x + Math.sin(nh) * car.v * dt, nz = car.z + Math.cos(nh) * car.v * dt;
-  if (!hits(nx, nz, nh)) { car.x = nx; car.z = nz; car.h = nh; }
+  if (hits(car.x, car.z, car.h) || !hits(nx, nz, nh)) { car.x = nx; car.z = nz; car.h = nh; }
   else if (!hits(nx, car.z, nh)) { car.x = nx; car.h = nh; car.v *= 0.82; }
   else if (!hits(car.x, nz, nh)) { car.z = nz; car.h = nh; car.v *= 0.82; }
   else car.v *= -0.25;
