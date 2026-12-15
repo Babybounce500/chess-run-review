@@ -210,3 +210,6 @@ html.w45 #tourcard { width: min(520px, 92vw); max-width: none }
 }
 @media (max-width:700px) and (orientation:portrait){ html:not(:has(#rf-hud)) #navcard{left:10px!important;transform:none!important;top:292px!important;bottom:auto!important} }
 @media (max-height:500px){ html:not(:has(#rf-hud)) #navcard{left:50%!important;transform:translateX(-50%)!important;top:46px!important;bottom:auto!important} }
+
+/* Rheinfunk: der Zeitschalter lag auf der Spielanzeige */
+html:has(#rf-hud) #timejump { display: none; }

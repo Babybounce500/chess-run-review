@@ -96,6 +96,8 @@ const PLAIN = canvasTex(4, 4, (x) => { x.fillStyle = '#fff'; x.fillRect(0, 0, 4,
 const hex = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 const shade = (c, k) => [Math.min(1, c[0] * k), Math.min(1, c[1] * k), Math.min(1, c[2] * k)];
 const MATS = new Map();
+// Gebäude nie ganz schwarz: nachts (oder wenn ein Handy-Grafikchip beim Licht patzt) bleibt ein Rest der Fassadenfarbe sichtbar
+const nieSchwarz = (m) => { m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = max(outgoingLight, diffuseColor.rgb * 0.11);\n#include <opaque_fragment>'); }; return m; };
 class Soup {
   constructor(ao = 0) { this.p = []; this.c = []; this.u = []; this.ao = ao; }
   tri(a, b, c, col, uv) { this.p.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]); if (this.ao) for (const q of [a, b, c]) { const k = 0.66 + 0.34 * Math.min(1, q[1] / this.ao); this.c.push(col[0] * k, col[1] * k, col[2] * k); } else for (let i = 0; i < 3; i++) this.c.push(col[0], col[1], col[2]); if (uv) this.u.push(...uv); else this.u.push(0.03, 0.03, 0.03, 0.03, 0.03, 0.03); }
@@ -104,8 +106,8 @@ class Soup {
   box(x0, y0, z0, x1, y1, z1, c) { const P = (x, y, z) => [x, y, z]; this.quad(P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1), c); this.quad(P(x1, y0, z0), P(x0, y0, z0), P(x0, y1, z0), P(x1, y1, z0), c); this.quad(P(x0, y1, z0), P(x0, y1, z1), P(x1, y1, z1), P(x1, y1, z0), c); this.quad(P(x0, y0, z0), P(x1, y0, z0), P(x1, y0, z1), P(x0, y0, z1), c); this.quad(P(x0, y0, z0), P(x0, y0, z1), P(x0, y1, z1), P(x0, y1, z0), c); this.quad(P(x1, y0, z1), P(x1, y0, z0), P(x1, y1, z0), P(x1, y1, z1), c); }
   mesh(map = PLAIN, extra = {}, cast = false, phong = null) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); g.computeVertexNormals();
-    const mk = map.uuid + JSON.stringify(extra) + JSON.stringify(phong); let mat = MATS.get(mk);   // Materialien teilen (keine neuen Shader je Kachel)
-    if (!mat) { mat = phong ? new THREE.MeshPhongMaterial({ vertexColors: true, side: THREE.DoubleSide, map, ...phong, ...extra }) : new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map, ...extra }); const nm = NIGHT.get(map.uuid); if (nm) { mat.emissiveMap = nm; mat.emissive = new THREE.Color(0xffffff); mat.emissiveIntensity = 0; } MATS.set(mk, mat); }
+    const mk = map.uuid + JSON.stringify(extra) + JSON.stringify(phong) + (cast ? 'b' : ''); let mat = MATS.get(mk);   // Materialien teilen (keine neuen Shader je Kachel)
+    if (!mat) { mat = phong ? new THREE.MeshPhongMaterial({ vertexColors: true, side: THREE.DoubleSide, map, ...phong, ...extra }) : new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map, ...extra }); const nm = NIGHT.get(map.uuid); if (nm) { mat.emissiveMap = nm; mat.emissive = new THREE.Color(0xffffff); mat.emissiveIntensity = 0; } if (cast) nieSchwarz(mat); MATS.set(mk, mat); }
     const m = new THREE.Mesh(g, mat); m.frustumCulled = CHUNKED; m.receiveShadow = SHADOWS; m.castShadow = SHADOWS && cast; return m;
   }
 }
@@ -469,7 +471,7 @@ function stream() {
   for (const k of [...loaded.keys()]) { const [cx, cz] = chunkCenter(k); if (Math.hypot(cx - focus[0], cz - focus[1]) > focus[2] + (LITE ? 250 : 500)) unloadChunk(k); }
 }
 if (CHUNKED) {
-  const L = await (await fetch(`data/${city}/lite.json`)).json(), mat = new THREE.MeshLambertMaterial({ vertexColors: true, map: WINDOWS, emissiveMap: NIGHT.get(WINDOWS.uuid), emissive: 0xffffff, emissiveIntensity: 0 }); MATS.set('lite', mat);
+  const L = await (await fetch(`data/${city}/lite.json`)).json(), mat = new THREE.MeshLambertMaterial({ vertexColors: true, map: WINDOWS, emissiveMap: NIGHT.get(WINDOWS.uuid), emissive: 0xffffff, emissiveIntensity: 0 }); MATS.set('lite', nieSchwarz(mat));
   for (const [k, arr] of Object.entries(L)) {
     const s = new Soup(); seed = 99; for (const ch of k) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
     for (let i = 0; i < arr.length;) { const h = arr[i], n = arr[i + 1], pts = []; for (let j = 0; j < n; j++) pts.push([arr[i + 2 + j * 2], arr[i + 3 + j * 2]]); i += 2 + n * 2;
